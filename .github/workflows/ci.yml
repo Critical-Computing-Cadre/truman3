@@ -1,14 +1,16 @@
 name: CI
 
 # Every job runs on a pull request, which tests the code as it would be merged. A merge into main
-# runs only the quick checks, since the pull request already ran the rest. Changes to docs alone
-# skip CI. This keeps within the account's Actions minutes.
+# runs only the quick checks, since the pull request already ran the rest.
+#
+# A pull request that only changes docs runs the quick checks too, and skips the slow jobs. The
+# quick checks include the formatter, which reads Markdown. They also have to run on every pull
+# request so that main can require them: a required check that never runs can never pass.
 on:
   push:
     branches: [main]
     paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
-    paths-ignore: ["docs/**", "**/*.md"]
 
 # The jobs only read the repository. None of them can push, comment, or release.
 permissions:
@@ -37,9 +39,32 @@ jobs:
       # Proves the infrastructure code builds with no AWS credentials. Nothing is sent to AWS.
       - run: pnpm --filter @truman3/infra synth
 
+  # Whether a pull request changes anything but docs. The slow jobs below wait for the answer.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.look.outputs.code }}
+    steps:
+      # A pull request is checked out as a merge into its base, so two commits are enough: the
+      # merge, and the base it was made on, which is its first parent.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Look for changes outside docs
+        id: look
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- . ':(exclude,glob)docs/**' ':(exclude,glob)**/*.md'; then
+            echo "Only docs changed. The slow jobs are skipped."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
   # The API's container, the way production runs it.
   container:
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,7 +72,8 @@ jobs:
 
   # Tests that need real services: migrations, database rules, and the API reaching Postgres.
   integration:
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,7 +100,8 @@ jobs:
   # setup, so a third can run alone.
   e2e:
     name: e2e (${{ matrix.apps }}, ${{ matrix.shard }}/3)
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
