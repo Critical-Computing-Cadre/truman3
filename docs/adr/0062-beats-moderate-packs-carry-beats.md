@@ -3,6 +3,7 @@
 ## Context
 
 Three loose ends from Christof (ADRs 51 and 55), listed in section 13 of the vault note `Christof design`, which Dominic chose to finish before Phase 4:
+
 - **Beats couldn't moderate.** Moderation could only be written ahead of time in sheets, at set times or in answer to flags, reports, and automatic rules. A study couldn't say "a moderator removes their reply to Jake five minutes later, in this condition."
 - **Packs left out beats** (ADR 51). A pack copied another study's posts and people, but not what the cast does.
 - **The Monitor page counted people by the condition they started in,** so a study with decision points couldn't see where people are now.

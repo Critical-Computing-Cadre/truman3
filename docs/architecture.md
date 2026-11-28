@@ -107,6 +107,7 @@ browser ─ /api/... ─▶ apps/api ─▶ packages/db ─▶ Postgres
 A study definition is checked by `packages/core/src/study/validate.ts`, wherever it came from: a folder, the builder, or a pack.
 
 A study folder has:
+
 - `study.yaml`: settings, conditions, the flow, and pages such as consent
 - sheets such as `actors.csv`, `posts.csv`, `comments.csv`, and `reactions.csv`, plus one for each feature that needs it, like `spaces.csv` or `removals.csv`
 - `beats.yaml`, `scenarios.yaml`, and `personas.yaml`, if the study uses Christof

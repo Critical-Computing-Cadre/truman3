@@ -27,6 +27,7 @@ The first design, a large heading over four screenshots, was "too corp". The one
 ## The other pages
 
 Added after the home page:
+
 - **Studies:** a page for each example study in `studies/examples`, by the question it answers.
 - **Guide:** for researchers, who mostly use the admin app in a browser. It covers building, testing, and running a study, the data, and ethics.
 - **Developers:** for people who run or extend Truman. It's an overview that links to the fuller docs in this repo, so those stay the one place for detail.

@@ -3,6 +3,7 @@
 ## Context
 
 Until now, each participant had a world of their own, and everyone else in it was the study's cast (ADR 7). Some studies need real participants to meet: group discussion, norms that spread, people moderating each other. The vault note `Shared worlds design` set out the choices, and Dominic took the default for each:
+
 - **Worlds of a fixed size,** that start when they're full, or after a wait with whoever's there.
 - **One condition per world.**
 - **Beats:** what a participant sets off is theirs, and timed beats happen once for the world. A beat can say otherwise.

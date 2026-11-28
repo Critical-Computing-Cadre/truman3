@@ -3,6 +3,7 @@
 ## Context
 
 ADR 67 put several participants in one world, but they only saw each other's posts when they loaded a page. The vault note `Shared worlds design` planned a second part:
+
 - **real-time updates**
 - **a researcher removing things live,** which Dominic chose over approving every post
 - **a consent check**

@@ -27,6 +27,7 @@ A study is a **draft** while it's being written, and a **version** once it's sav
   - The consent page and other pages are Markdown.
 
 `docs/architecture.md` and the ADRs in `docs/adr/` explain the rest. The reference studies in `studies/examples` are complete examples:
+
 - `bystander` uses beats
 - `flag-source` is about moderation notices
 - `vaccine-frames` changes pictures by condition
@@ -36,6 +37,7 @@ A study is a **draft** while it's being written, and a **version** once it's sav
 ## What you can do
 
 With the researcher's token:
+
 - **Read:** list their studies and packs, and read a draft: everything in it, and the problems found when checking it.
 - **Write:** start a study, open a draft, add, change, and remove items, save settings, and write pages. Each is checked as it's saved, and refused with a reason if it isn't valid.
 - **Check:** save a version, run its scenario tests, and simulate participants, at random for free, or with personas a model plays within a budget.
@@ -45,6 +47,7 @@ With the researcher's token:
 ## What you can't do
 
 These reach real participants or their data, so they're for the researcher, in the admin app. The server refuses them from a token:
+
 - launching, stopping, or deleting a study
 - withdrawing a participant
 - downloading data, or participants' photos

@@ -24,6 +24,7 @@ You need an account first. `pnpm admin setup` makes one, with a team of your own
 4. **You approve it.** It gets the starting limits: 1,000 new participants in any 30 days, 10 studies open at once, and a $5 starter budget on your Claude key.
 
 Email keeps everyone told (ADR 72), once it's set up (see Email in `docs/guides/deploying.md`):
+
 - **The applicant** is told their application arrived.
 - **You and every other operator** are told there's one to look at, with what the lab wants to study.
 - **The lab's owners** are told when it's approved, with its limits, and when it's suspended or reinstated.
@@ -33,6 +34,7 @@ A lab invites its own people, and resets its own passwords, by email, so you don
 ## What you can see
 
 The Labs page shows, for each lab:
+
 - its application
 - its owners
 - how many members, studies, open studies, and participants it has
@@ -42,6 +44,7 @@ It never shows what's in a study or anything a participant did. That's on purpos
 ## Limits
 
 Each lab has these limits, and you can change any of them on the Labs page:
+
 - **New participants a month:** people entering any of its studies in the last 30 days. Once it's reached, a study takes nobody new until the oldest of those are more than 30 days ago. People already in a study can always come back. Test participants don't count.
 - **Studies open at once:** launching another is refused until one is stopped.
 - **Participants' photos, in GB:** what participants in all its studies have uploaded and that's still stored (ADR 80). Once it's reached, participants can't add photos. Deleting a participant's data, or a study, gives the room back. The Labs page shows how much each lab is using.
@@ -52,6 +55,7 @@ Leave a box blank for no limit. Teams made with `pnpm admin setup` have no limit
 ## Paying for Claude
 
 Live writing, rehearsing lines, personas, and agents call Claude ([ADR 71](../adr/0071-each-labs-own-claude-key.md)):
+
 - **A lab with its own key pays for its own use.** An owner adds it under **Your lab**. It's stored encrypted with `TRUMAN_SECRET_KEY`, so that has to be set.
 - **A lab without one uses your key** (`ANTHROPIC_API_KEY`) up to its **starter budget**: $5 when it's approved, which you can change on the Labs page. After that, its studies use their fixed and fallback lines until it adds a key.
 - **A lab waiting for approval** can't use your key at all.
@@ -145,6 +149,7 @@ By default Amazon may keep what its AI services are sent, to improve them. To st
 ## Suspending a lab
 
 **Suspend** stops a lab's studies at once:
+
 - its participants can't continue
 - nobody new can enter
 - it can't launch anything

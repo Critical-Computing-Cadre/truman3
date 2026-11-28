@@ -3,6 +3,7 @@
 ## Context
 
 Live writing, rehearsing lines, personas, and agents all call Claude. Until now, one key on the server, `ANTHROPIC_API_KEY`, paid for everything. On a hosted Truman (ADR 70), that would mean the host pays for every lab's use. Dominic chose:
+
 - each lab brings its own key
 - each approved lab also gets $5 on his key to get started
 - he can change the $5 for any lab

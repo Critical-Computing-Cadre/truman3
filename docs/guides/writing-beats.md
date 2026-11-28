@@ -55,6 +55,7 @@ Give exactly one of these:
 | `ask`     | `questions`, and optionally `title`, `required` | The site asks the participant up to three questions, over whatever page they're on. Nobody in the cast asks, so there's no `actor`. Needs `questions` on |
 
 `on` says what it's done to:
+
 - `trigger`: what set the beat off. That's what the participant wrote or acted on, or what the beat before made.
 - `{ beat: jake-mocks }`: what that beat made in this world.
 - `{ post: maya-art }`: one of the study's own posts, by its id in `posts.csv`.
@@ -88,6 +89,7 @@ If a beat needs something that's off in a condition, like comments, it's skipped
 ## In a shared world
 
 In a shared world, several participants are in one world (see [Shared worlds](shared-worlds.md)). A beat then happens either once for the whole world, or once for each participant:
+
 - **Set off by a participant:** theirs. Each person's first post can get its own reply from Jake, and `max` counts for each of them.
 - **Doing something to the participant,** like `message`, `follow`, `warn`, or `ask`: once for each of them, so everyone gets Jake's message.
 - **Anything else, like a timed post:** once for the world, since everyone sees the same post.
@@ -106,6 +108,7 @@ Decision points aren't available in shared worlds yet.
 ## What's recorded
 
 Every time Christof considers a beat in someone's world, it's a row in `beat_runs.csv` in the export:
+
 - what set it off
 - when it was due
 - whether it happened, and if not, why
@@ -176,6 +179,7 @@ do:
 ```
 
 How rehearsed lines are used:
+
 - **Live writing off:** one is drawn for each participant's world. The same world always gets the same line. No model is called, so there's no cost, and every line was read before launch.
 - **Live writing on:** the model picks the line that fits what's happening.
 - **When none fits:** `stray` in `live` decides.
@@ -189,6 +193,7 @@ How rehearsed lines are used:
 ### What the model sees
 
 The model is told:
+
 - who the actor is, from their card
 - what they've already said in this participant's world, which is their memory between visits
 - the post they're on, with up to ten comments
@@ -201,6 +206,7 @@ It sees nothing else in the database.
 ### When the fallback line is used
 
 The fallback line, or a rehearsed line if the beat has them, is used, and the reason is recorded, when:
+
 - live writing is off
 - the server has no key
 - a researcher paused it, for the study or for that actor, from the Monitor page
@@ -211,6 +217,7 @@ The fallback line, or a rehearsed line if the beat has them, is used, and the re
 ### Checking what's written
 
 Every line a model writes is checked by a second call before it's posted. The check allows rudeness a study intends, and blocks only lines that cross a limit:
+
 - the limits every study has: no slurs, sexual content, threats, real people's information, dangerous instructions, or saying it's an AI or a study
 - the study's `redLines`
 - the actor's own red lines
