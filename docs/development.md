@@ -55,7 +55,7 @@ Every workflow starts with no permissions, or read-only ones, and a job asks for
 [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml), described in [ADR 88](adr/0088-deploys-from-github.md) and [cloud.md](cloud.md):
 
 1. **A merge into `main` deploys staging,** after the quick checks pass on the merged code.
-2. **Production waits for a person,** who approves the run in GitHub. Only the newest merge can be approved, so production can't be put back by approving an old run.
+2. **Production waits for a person,** who approves the run in GitHub. Only the newest merge that deploys can be approved, so production can't be put back by approving an old run. A docs-only merge after it doesn't get in the way.
 3. **GitHub holds no AWS keys.** Each job proves to AWS which repository and environment it's running in, and gets a short-lived role for that stage only. A pull request can't deploy, and neither can a fork.
 4. **A deploy that would widen access is refused in CI.** Changes to permissions or network rules need a person at a terminal, who reads the difference first.
 5. **The database is updated by the deploy,** before the new API starts. Migrations only add things ([ADR 86](adr/0086-a-deploy-updates-the-database-itself.md)), so the old API keeps working on the new tables while the new one starts. There are 75 migrations, and the rule is that one is never edited after it's merged.
