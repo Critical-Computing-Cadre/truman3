@@ -223,6 +223,53 @@ Events come oldest first. Pass a page's `next` back as `after` to read on. An em
 - Sessions, devices, and a member's private settings aren't in the record. Nor is what someone wrote for a moderator or the research team: an appeal, a report's reason, answers to the study's questions. Scripted posts that come due by their time aren't either: they're in the saved version.
 - When someone withdraws, their events are deleted and one `member.withdrawn` event appears, with their pseudonym. Delete your copy of theirs when you see it.
 
+### Simulated worlds: a clock you move
+
+To rehearse a study before real people join, run its worlds with models playing the participants, on a clock you move ([ADR 116](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/adr/0116-a-clock-the-caller-moves.md)). This needs a **simulation copy**: a second Truman with its own database, which no participant is ever sent to. A Truman that isn't one refuses everything in this section, and its `about` says `"clock": false`.
+
+```sh
+pnpm simulation        # makes the copy's database and starts it on port 3200
+pnpm simulation url    # the copy's DATABASE_URL, for the commands below
+pnpm simulation drop   # deletes the copy's database
+
+# Set the copy up as you would any Truman, with its own database
+DATABASE_URL=$(pnpm -s simulation url) pnpm admin setup "My lab" my-lab you@example.edu "Your name"
+DATABASE_URL=$(pnpm -s simulation url) pnpm study import studies/commons
+DATABASE_URL=$(pnpm -s simulation url) pnpm study launch commons
+```
+
+Sign in to the copy's admin app to make a grant, as on any Truman. Then:
+
+```sh
+BASE=http://localhost:3200/api/commons/v0
+
+# A simulated world. Its time starts at opensAt and stays there until you move it.
+curl -H "$AUTH" -H 'content-type: application/json' $BASE/worlds -d '{
+  "studyVersion": "commons@1", "arm": "few", "size": 12, "simulated": true,
+  "opensAt": "2027-01-11T14:00:00Z",
+  "arrivalsCloseAt": "2027-01-12T02:00:00Z",
+  "closesAt": "2027-01-14T14:00:00Z"
+}'
+
+# A stand-in: a seat that plays a participant. Only a simulated world takes one.
+curl -H "$AUTH" -H 'content-type: application/json' $BASE/worlds/<id>/seats \
+  -d '{ "username": "played_1", "kind": "stand-in" }'
+
+# Move the world's clock forward
+curl -H "$AUTH" -H 'content-type: application/json' $BASE/worlds/<id>/clock \
+  -d '{ "to": "2027-01-11T21:00:00Z" }'
+```
+
+- **A simulated world's `now` is its own.** Its state, what a seat sees, and the time on everything a seat does all follow it. Other worlds are untouched.
+- **Moving the clock makes what came due happen:** the cast's beats, oldest first, each stamped with the time it was due. Scripted posts appear by their time, as always. Moving to the same time again does nothing more.
+- **It only goes forward.** An earlier time is refused with `clock-backwards`. A world that isn't simulated is refused with `not-simulated`.
+- **It closes by its own clock,** when that reaches `closesAt`. The cast does nothing after that.
+- **No real person can be in one.** A join link that names a simulated world is refused.
+- **In one simulated world, moves and actions happen one at a time,** in the order they arrive. Different worlds don't wait for each other.
+- **A stand-in is a seat like a resident for now.** It gets the same catalog and rules, and the record marks it `stand-in`. It doesn't get what a study does to each participant: consent and the flow, beats for each participant, decision points, or questions in the feed.
+- **The cast's improvised lines are their fallback or rehearsed lines,** so a rehearsal costs nothing. Start the copy with `SIMULATION_WRITER=true` to have a model write them.
+- **A copy doesn't count a grant's calls,** and sends no push notifications.
+
 ### When a call is refused
 
 The reply is `{ "error": "<code>", "message": "<why>" }`:
@@ -234,6 +281,7 @@ The reply is `{ "error": "<code>", "message": "<why>" }`:
 | 404    | `not-found`                                                     | A world or seat that isn't this grant's: another study's, removed, or never there. The answer is the same for each   |
 | 409    | `world-not-open`, `world-paused`, `world-closed`, `seat-paused` | The world or the seat can't take that now                                                                            |
 | 409    | `rule`                                                          | The site refused the action, with its own message                                                                    |
+| 409    | `not-simulated`, `clock-backwards`                              | Moving the clock of a world that isn't simulated, or to a time before its present                                    |
 | 422    | `unknown-action`                                                | An action that isn't in the seat's catalog                                                                           |
 | 422    | `invalid`                                                       | Input that doesn't fit, such as a condition the version doesn't have, or a world that would outlast the study's days |
 | 429    | `too-many-calls`                                                | More than 600 calls in a minute. Nothing was done, so the same call can be made again later                          |

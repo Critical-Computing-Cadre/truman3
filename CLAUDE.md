@@ -28,6 +28,7 @@ pnpm study withdraw <slug> <id> <your name> [reason]   # delete a participant's 
 pnpm admin setup <team name> <team slug> <email> <name>   # create a team and its first researcher
 pnpm admin operator <email>   # on a hosted Truman (HOSTED=true), let them approve labs; see docs/guides/hosting.md
 pnpm admin counts   # how many rows the main tables have
+pnpm simulation     # starts a simulation copy on :3200 with its own database, for simulated worlds (ADR 116); pnpm simulation drop deletes it; needs Docker services
 pnpm admin check-restore <host>   # compares this database with a copy restored from a backup; see docs/guides/restoring.md
 docker compose up --detach --wait   # local Postgres and S3-compatible storage
 ```
