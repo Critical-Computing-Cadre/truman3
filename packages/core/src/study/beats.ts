@@ -33,6 +33,8 @@ export const PARTICIPANT_ACTIONS = [
   "message",
   // Watching a post's video (ADR 100). Once for each video, when they've watched enough of it.
   "watch",
+  // Saying something in a stream's chat, on a live stream site (ADR 113).
+  "chat",
 ] as const;
 
 export const idSchema = z
@@ -44,8 +46,8 @@ export const idSchema = z
   .max(60);
 
 /**
- * When a beat happens: at a set time, when the participant does something, or when another beat
- * does. It's read as one shape, so a mistake in it gets a plain message, and then split by kind.
+ * When a beat happens: at a set time, when the participant does something, when another beat
+ * does, or at a moment in a stream (ADR 113). It's read as one shape, so a mistake in it gets a plain message, and then split by kind.
  */
 const triggerSchema = z
   .strictObject({
@@ -61,20 +63,51 @@ const triggerSchema = z
     under: idSchema.optional(),
     /** For watch: only this one of the study's posts, by its id. Leave out for any video. */
     post: z.string().min(1).optional(),
-    /** For watch: once they've watched this many seconds of it in all. */
-    seconds: z.number().positive().max(600).optional(),
+    /**
+     * A stream, by its post's id. With `participant: chat`, only their lines in that stream's chat.
+     * With `seconds` and nothing else, the moment that many seconds into that stream.
+     */
+    stream: z.string().min(1).optional(),
+    /**
+     * For watch: once they've watched this many seconds of it in all. For a stream: how far into
+     * it, by the stream's own clock.
+     */
+    seconds: z.number().nonnegative().max(3600).optional(),
     /** For watch: once it's played to its end. */
     finished: z.literal(true).optional(),
     /** When another beat happens. */
     beat: idSchema.optional(),
   })
   .superRefine((when, ctx) => {
-    const kinds = [when.time, when.participant, when.beat].filter((kind) => kind !== undefined);
+    // A stream with nothing else to say when is the fourth kind: a moment in that stream.
+    const atStream =
+      when.stream !== undefined && when.participant === undefined ? when.stream : undefined;
+    const kinds = [when.time, when.participant, when.beat, atStream].filter(
+      (kind) => kind !== undefined,
+    );
     if (kinds.length !== 1) {
       ctx.addIssue({
         code: "custom",
-        message: "Give exactly one of time, participant, or beat.",
+        message: "Give exactly one of time, participant, beat, or stream.",
       });
+    }
+    if (atStream !== undefined && when.seconds === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A beat at a moment in a stream needs seconds: how far into the stream.",
+      });
+    }
+    if (
+      when.stream !== undefined &&
+      when.participant !== undefined &&
+      when.participant !== "chat"
+    ) {
+      ctx.addIssue({ code: "custom", message: "stream only goes with participant: chat." });
+    }
+    if (when.participant === "watch" && when.seconds !== undefined) {
+      if (when.seconds <= 0 || when.seconds > 600) {
+        ctx.addIssue({ code: "custom", message: "For watch, seconds is from just over 0 to 600." });
+      }
     }
     if (
       when.participant === undefined &&
@@ -82,13 +115,16 @@ const triggerSchema = z
     ) {
       ctx.addIssue({ code: "custom", message: "nth, on, and under only go with participant." });
     }
-    if (
-      when.participant !== "watch" &&
-      (when.post !== undefined || when.seconds !== undefined || when.finished !== undefined)
-    ) {
+    if (when.participant !== "watch" && (when.post !== undefined || when.finished !== undefined)) {
       ctx.addIssue({
         code: "custom",
-        message: "post, seconds, and finished only go with participant: watch.",
+        message: "post and finished only go with participant: watch.",
+      });
+    }
+    if (when.seconds !== undefined && when.participant !== "watch" && atStream === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "seconds only goes with participant: watch, or with stream.",
       });
     }
     if (when.seconds !== undefined && when.finished !== undefined) {
@@ -111,15 +147,20 @@ const triggerSchema = z
           post?: string;
           seconds?: number;
           finished?: true;
+          stream?: string;
         }
-      | { beat: string } => {
+      | { beat: string }
+      | { stream: string; seconds: number } => {
       if (when.time !== undefined) {
         return { time: when.time };
       }
       if (when.beat !== undefined) {
         return { beat: when.beat };
       }
-      const { participant, nth, on, under, post, seconds, finished } = when;
+      if (when.participant === undefined) {
+        return { stream: when.stream as string, seconds: when.seconds as number };
+      }
+      const { participant, nth, on, under, post, seconds, finished, stream } = when;
       return {
         participant: participant as (typeof PARTICIPANT_ACTIONS)[number],
         ...(nth === undefined ? {} : { nth }),
@@ -128,6 +169,7 @@ const triggerSchema = z
         ...(post === undefined ? {} : { post }),
         ...(seconds === undefined ? {} : { seconds }),
         ...(finished === undefined ? {} : { finished }),
+        ...(stream === undefined ? {} : { stream }),
       };
     },
   );

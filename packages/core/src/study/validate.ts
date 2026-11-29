@@ -4,6 +4,7 @@ import { MAX_ATTACHMENTS } from "../feed.ts";
 import { BEATS_FILE, type DecisionDefinition } from "./beats.ts";
 import { hasPlaceholderConsent } from "./consent.ts";
 import {
+  MAX_CHAT_LINES,
   MAX_LABEL_LENGTH,
   madeOnRequest,
   PARTICIPANT_TAG,
@@ -795,6 +796,44 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     }
   }
 
+  // A stream's scripted chat (ADR 113).
+  if (study.chat.length > 0 && siteLayout !== "live") {
+    error(
+      "chat.csv is a stream's chat, which only a Live stream site has. Take it out, or choose that kind of site.",
+    );
+  }
+  const chatRefs = new Set<string>();
+  const linesIn = new Map<string, number>();
+  for (const line of study.chat) {
+    const label = `Chat line "${line.ref}"`;
+    if (chatRefs.has(line.ref)) {
+      error(`The chat line ID "${line.ref}" is used more than once.`, line.source);
+    }
+    chatRefs.add(line.ref);
+    checkActor(line.actor, label, line.source);
+    checkConditions(line.conditions, label, line.source);
+    const stream = posts.get(line.stream);
+    if (!stream?.stream) {
+      error(`${label} is on "${line.stream}", which isn't a stream in posts.csv.`, line.source);
+      continue;
+    }
+    linesIn.set(line.stream, (linesIn.get(line.stream) ?? 0) + 1);
+    const length = stream.videoDetails?.seconds;
+    if (length !== undefined && line.seconds > length) {
+      error(
+        `${label} is ${line.seconds} seconds into "${line.stream}", which is only ${Math.round(length)} seconds long, so it would never show.`,
+        line.source,
+      );
+    }
+  }
+  for (const [stream, total] of linesIn) {
+    if (total > MAX_CHAT_LINES) {
+      error(
+        `The stream "${stream}" has ${total} chat lines. A stream can have up to ${MAX_CHAT_LINES}.`,
+      );
+    }
+  }
+
   const commentRefs = new Set<string>();
   for (const comment of study.comments) {
     const label = `Comment "${comment.ref}"`;
@@ -1176,6 +1215,36 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     if ("time" in when && when.time >= beatLengthMs) {
       beatProblem("warning", `${label} is set for after the study ends, so it won't happen.`);
     }
+    // A moment in a stream, or a line in a stream's chat (ADR 113).
+    const streamOf = (ref: string) => study.posts.find((post) => post.ref === ref && post.stream);
+    if ("stream" in when && !("participant" in when)) {
+      const stream = streamOf(when.stream);
+      const length = stream?.videoDetails?.seconds;
+      if (!stream) {
+        beatProblem(
+          "error",
+          `${label} is set for a moment in "${when.stream}", which isn't a stream in posts.csv.`,
+        );
+      } else if (length !== undefined && when.seconds >= length) {
+        beatProblem(
+          "warning",
+          `${label} is set for ${when.seconds} seconds into "${when.stream}", which is only ${Math.round(length)} seconds long, so it won't happen.`,
+        );
+      }
+    }
+    if ("participant" in when && when.participant === "chat") {
+      if (siteLayout !== "live") {
+        beatProblem(
+          "warning",
+          `${label} waits for a line in a stream's chat, which only a Live stream site has, so it won't happen.`,
+        );
+      } else if (when.stream && !streamOf(when.stream)) {
+        beatProblem(
+          "error",
+          `${label} waits for a line in the chat of "${when.stream}", which isn't a stream in posts.csv.`,
+        );
+      }
+    }
     if ("participant" in when) {
       if (when.on && !usernames.has(when.on)) {
         beatProblem(
@@ -1268,7 +1337,9 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     for (const arm of settings.conditions.arms) {
       const inArm = beat.conditions.length === 0 || beat.conditions.includes(arm.key);
       const on = featuresFor(settings, arm.key);
-      if (inArm && !on[feature]) {
+      // On a live stream site a comment is a line in chat, which every such site has (ADR 113).
+      const inChat = action.action === "comment" && siteLayout === "live";
+      if (inArm && !on[feature] && !inChat) {
         beatProblem(
           "warning",
           `${label} needs ${feature}, which is off in "${arm.key}", so it won't happen there.`,

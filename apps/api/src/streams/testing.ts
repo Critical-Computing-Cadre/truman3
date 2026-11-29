@@ -64,12 +64,18 @@ export async function createStreamsTest() {
     clock: () => now,
   });
 
+  const cookies = new WeakMap<object, string>();
+
   /** A launched live stream study, in one condition unless told otherwise. */
   async function study(
     options: {
       arms?: string;
       extra?: string;
       posts?: string;
+      /** A chat.csv, for the streams' scripted chat. */
+      chat?: string;
+      /** A beats.yaml. */
+      beats?: string;
       /** How long a video says it is, by file name, in seconds. */
       seconds?: Record<string, number>;
     } = {},
@@ -103,6 +109,8 @@ ${options.extra ?? ""}
       "actors.csv":
         "username,name,bio,followers\nann,Ann,Rockets and coffee,1200\nben,Ben,,40\ncal,Cal,,\n",
       "posts.csv": options.posts ?? POSTS,
+      ...(options.chat ? { "chat.csv": options.chat } : {}),
+      ...(options.beats ? { "beats.yaml": options.beats } : {}),
     };
     for (const [name, text] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
@@ -130,7 +138,15 @@ ${options.extra ?? ""}
       method: "POST",
       headers: { cookie },
     });
-    return { slug, versionId: result.studyVersionId };
+    /** Calls the admin API as the study's researcher. */
+    const admin = (method: string, url: string, body?: object) =>
+      app.request(url, {
+        method,
+        headers: { cookie, ...(body ? { "content-type": "application/json" } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    cookies.set(admin, cookie);
+    return { slug, versionId: result.studyVersionId, admin };
   }
 
   /** Someone who has entered a study, and what they can ask for. */
@@ -169,6 +185,8 @@ ${options.extra ?? ""}
   return {
     app,
     db: database.db,
+    /** The sign-in cookie behind a study's `admin`, for a request it can't make, such as a file. */
+    cookieOf: (admin: object) => cookies.get(admin) ?? "",
     study,
     person,
     now: () => now,

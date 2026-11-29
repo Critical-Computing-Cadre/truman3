@@ -29,7 +29,9 @@ export const eventPayloadSchemas = {
   "flow.exited": z.strictObject({ outcome: z.string() }),
   /** `crosspostOf` is the post a crosspost came from. */
   "content.created": z.strictObject({
-    kind: z.enum(["post", "comment", "story", "message"]),
+    kind: z.enum(["post", "comment", "story", "message", "chat"]),
+    /** For a line in a stream's chat, how far into the stream it was sent, in seconds (ADR 113). */
+    secondsIn: z.number().nonnegative().optional(),
     /** For a message, who it's to, by username. */
     to: z.string().optional(),
     crosspostOf: z.string().optional(),
@@ -214,6 +216,11 @@ export const eventPayloadSchemas = {
    * stream it was, and `visit` which of their visits. How long they stayed is in the stream's
    * spells, which the server keeps, since a browser can't be relied on to say when it left.
    */
+  /**
+   * They sent a heart on a stream (ADR 113). It can be sent again and again, so it isn't a like,
+   * which is once for each person. `secondsIn` is how far into the stream it was.
+   */
+  "stream.hearted": z.strictObject({ secondsIn: z.number().nonnegative() }),
   "stream.joined": z.strictObject({
     secondsIn: z.number().nonnegative(),
     visit: z.number().int().positive(),

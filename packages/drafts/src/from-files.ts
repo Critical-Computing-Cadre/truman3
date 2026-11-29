@@ -113,6 +113,7 @@ export type FileTables = Pick<
   | "removals"
   | "labels"
   | "stories"
+  | "chat"
   | "contextNotes"
   | "autoRules"
   | "appealAnswers"
@@ -200,6 +201,22 @@ export function itemsFromTables(
         targetId: targetOf(labeling.on, target),
       },
     })),
+    // A line on a stream that isn't there is left out.
+    ...tables.chat
+      .filter(({ stream }) => ids.posts.has(stream))
+      .map(({ actor, stream, ...line }) => ({
+        kind: "chat" as const,
+        provenanceKey: null,
+        data: {
+          ...withoutSource(line),
+          // A line without an ID is named by its row in the file, which another upload would reuse.
+          ...(/^\(row \d+\)$/.test(line.ref)
+            ? { ref: `chat-${crypto.randomUUID().slice(0, 8)}` }
+            : {}),
+          actorId: actorId(actor),
+          streamId: ids.posts.get(stream) as string,
+        },
+      })),
     ...tables.stories.map(({ actor, ...story }) => ({
       kind: "story" as const,
       provenanceKey: null,

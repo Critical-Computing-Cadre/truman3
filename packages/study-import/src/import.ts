@@ -82,6 +82,7 @@ function hashStudy(study: StudyDefinition, mediaKeys: Map<string, string>): stri
       : {}),
     ...(study.contextNotes.length > 0 ? { contextNotes: withoutSource(study.contextNotes) } : {}),
     ...(study.stories.length > 0 ? { stories: withoutSource(study.stories) } : {}),
+    ...(study.chat.length > 0 ? { chat: withoutSource(study.chat) } : {}),
     media: [...mediaKeys.entries()].sort(([a], [b]) => a.localeCompare(b)),
   };
   return createHash("sha256").update(stableStringify(identity)).digest("hex");
@@ -607,6 +608,25 @@ export async function freezeStudy(
           conditions: comment.conditions,
           class: comment.class,
           sourceRef: comment.ref,
+        })),
+      );
+    }
+
+    // A stream's scripted chat (ADR 113): each line under its stream's post, timed in the stream's
+    // own seconds, not the study's.
+    for (const batch of chunks(study.chat, INSERT_BATCH_SIZE)) {
+      await tx.insert(schema.content).values(
+        batch.map((line) => ({
+          studyVersionId,
+          parentId: postIds.get(line.stream) as string,
+          authorActorId: actorId(line.actor),
+          kind: "chat",
+          body: line.text,
+          offsetMs: Math.round(line.seconds * 1000),
+          provenance: provenanceFor("comment", line.ref),
+          conditions: line.conditions,
+          class: line.class,
+          sourceRef: line.ref,
         })),
       );
     }

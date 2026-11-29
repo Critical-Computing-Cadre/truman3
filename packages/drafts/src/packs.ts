@@ -39,6 +39,7 @@ type FlagAnswer = StudyDefinition["flagAnswers"][number];
 type Ban = StudyDefinition["bans"][number];
 type ContextNote = StudyDefinition["contextNotes"][number];
 type Story = StudyDefinition["stories"][number];
+type ChatLine = StudyDefinition["chat"][number];
 type AutoRule = StudyDefinition["autoRules"][number];
 type AppealAnswer = StudyDefinition["appealAnswers"][number];
 type ReportAnswer = StudyDefinition["reportAnswers"][number];
@@ -75,6 +76,8 @@ export interface PackContents {
   contextNotes?: ContextNote[];
   /** Packs saved before stories don't have this. */
   stories?: Story[];
+  /** Packs saved before streams had chat don't have this. */
+  chat?: ChatLine[];
   /** beats.yaml, scenarios.yaml, and personas.yaml, as written. Older packs don't have these. */
   pages?: Partial<Record<(typeof PACKED_PAGES)[number], string>>;
   /** Each post and comment's history before the pack, by kind and reference. */
@@ -117,6 +120,7 @@ export function packContents(
     appealAnswers,
     contextNotes,
     stories,
+    chat,
     pages,
   }: StudyDefinition,
   mediaKeys: Map<string, string>,
@@ -208,6 +212,7 @@ export function packContents(
           })),
         }
       : {}),
+    ...(chat.length > 0 ? { chat: chat.map(withoutSource) } : {}),
     ...(Object.keys(packed).length > 0 ? { pages: packed } : {}),
     provenance: Object.fromEntries(provenance),
   };
@@ -420,6 +425,7 @@ export async function startStudy(
   const autoRules = everywhere(contents?.autoRules ?? []);
   const appealAnswers = everywhere(contents?.appealAnswers ?? []);
   const stories = everywhere(contents?.stories ?? []);
+  const chat = everywhere(contents?.chat ?? []).filter(({ stream }) => keptPosts.has(stream));
   const contextNotes = everywhere(contents?.contextNotes ?? []).filter(({ post }) =>
     keptPosts.has(post),
   );
@@ -500,6 +506,7 @@ export async function startStudy(
         removals,
         labels,
         stories,
+        chat,
         contextNotes,
         autoRules,
         appealAnswers,

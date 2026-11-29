@@ -15,6 +15,7 @@ import type {
   AppealAnswerData,
   AutoRuleData,
   BanData,
+  ChatData,
   CommentData,
   ContextNoteData,
   DraftItem,
@@ -65,6 +66,7 @@ export function draftToDefinition(
   const bans = ofKind<BanData>("ban");
   const contextNotes = ofKind<ContextNoteData>("contextNote");
   const stories = ofKind<StoryData>("story");
+  const chat = ofKind<ChatData>("chat");
   const autoRules = ofKind<AutoRuleData>("autoRule");
   const appealAnswers = ofKind<AppealAnswerData>("appealAnswer");
   const reportAnswers = ofKind<ReportAnswerData>("reportAnswer");
@@ -245,6 +247,14 @@ export function draftToDefinition(
       ...answer,
       actor: usernameOf(actorId),
     })),
+    // A line whose stream has been taken out of the draft goes with it.
+    chat: chat
+      .filter(({ data }) => postRefs.has(data.streamId))
+      .map(({ data: { actorId, streamId, ...line } }) => ({
+        ...line,
+        stream: postRefs.get(streamId) as string,
+        actor: usernameOf(actorId),
+      })),
     stories: stories.map(({ data: { actorId, picture, ...story } }) => ({
       ...story,
       picture: picture ?? "",

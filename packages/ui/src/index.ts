@@ -25,6 +25,12 @@ export {
 } from "./features/preroll.tsx";
 export { QuestionCard } from "./features/questions.tsx";
 export {
+  type ChatLineView,
+  dueLines,
+  mergeLines,
+  StreamChat,
+} from "./features/stream-chat.tsx";
+export {
   liveTarget,
   StreamPlayer,
   type StreamWatching,
