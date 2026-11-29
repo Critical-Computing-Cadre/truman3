@@ -113,9 +113,10 @@ A beat can't yet wait for a participant to _see_ a post, only for something they
 
 ## Limits on a beat
 
-Three optional settings narrow down when a beat happens:
+Four optional settings narrow down when a beat happens:
 
 - `conditions: [silent]` makes it happen only in those conditions. Leave it out for all.
+- `world: { script: a }` makes it happen only in worlds with that value. Only [worlds made for your study](/guide/commons) have values.
 - `max: 3` lets it happen up to three times in one participant's world. The default is once.
 - `unless: [sam-defends]` cancels it if any of those beats has happened by the time it's due.
 

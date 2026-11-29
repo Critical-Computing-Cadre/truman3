@@ -180,6 +180,7 @@ Participant screens never say this is a research platform unless the study does,
 - **What a participant writes** belongs to their world, so nobody else sees it. Everyone else is the study's cast.
 - **A world has a seed,** so anything drawn at random, such as a beat's delay, can be worked out again.
 - **A shared world** has several participants, who see each other, like and reply to each other, and message each other ([ADR 67](adr/0067-shared-worlds.md)). It fills up to the study's size, and starts when it's full or after a wait. Until then, they're in a waiting room. Everyone in it has its condition. Beats happen once for the world, or once for each participant (`beat_runs.for_actor_id`).
+- **A world made on request** is a shared world that something outside Truman made ahead of time, with a commons grant ([ADR 110](adr/0110-worlds-made-on-request.md)). The routes are under `/commons/v0` (`apps/api/src/commons/`). It has its own size, opening and closing times, and named values, and people arrive through a join link. It has no waiting room: its time starts when it opens.
 - **Live updates** in a shared world come as server-sent events from `GET /api/live` (`apps/api/src/live.ts`, [ADR 68](adr/0068-shared-worlds-live-safety-and-load.md)). Every two seconds, each copy of the API catches up the worlds of the people listening to it, and tells them what kind of thing is new. Their page then fetches it as usual.
 
 ### Conditions and assignment

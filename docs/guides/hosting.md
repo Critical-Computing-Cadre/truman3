@@ -49,6 +49,7 @@ Each lab has these limits, and you can change any of them on the Labs page:
 - **Studies open at once:** launching another is refused until one is stopped.
 - **Participants' photos, in GB:** what participants in all its studies have uploaded and that's still stored (ADR 80). Once it's reached, participants can't add photos. Deleting a participant's data, or a study, gives the room back. The Labs page shows how much each lab is using.
 - **Starter budget on your key:** see Paying for Claude, below.
+- **May make commons grants:** off unless you tick it. A commons grant lets software outside Truman make worlds for one of the lab's studies, and later put accounts in them that participants meet ([ADR 110](../adr/0110-worlds-made-on-request.md)). Turn it on for a lab that has told you what it's for.
 
 Leave a box blank for no limit. Teams made with `pnpm admin setup` have no limits.
 
