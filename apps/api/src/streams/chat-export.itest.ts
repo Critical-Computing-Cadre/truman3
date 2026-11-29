@@ -169,6 +169,24 @@ describe("chat in the export", () => {
     }
   });
 
+  it("times a line by the stream's own clock, whatever part of a second they joined at", async () => {
+    const { slug } = await t.study({ chat: "stream,actor,seconds,text\nlaunch,ann,725,hi\n" });
+    const someone = await t.person(slug);
+    // Their visit starts with the stream 720 seconds in. They leave, and come back to it 60.9
+    // seconds later, which is partway through a second of the stream.
+    await someone.post("/streams/ann/here");
+    t.wait(60.9 * SECOND);
+    await someone.post("/streams/ann/here");
+    t.wait(9.1 * SECOND);
+    expect((await someone.post("/streams/ann/chat", { text: "hello" })).status).toBe(200);
+    await someone.post("/streams/ann/here");
+    const { folder } = await exported(slug);
+    expect(sheet(folder, "chat.csv").map(({ seconds_in }) => seconds_in)).toEqual(["790"]);
+    expect(
+      sheet(folder, "chat_seen.csv").map(({ from, seconds_in }) => `${from} ${seconds_in}`),
+    ).toEqual(["participant 790"]);
+  });
+
   it("isn't written for a study nobody chatted or watched in", async () => {
     const { slug } = await t.study();
     await t.person(slug);

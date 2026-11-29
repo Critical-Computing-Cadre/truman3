@@ -10,7 +10,7 @@ import {
 } from "@truman3/core";
 import { type Database, schema, type Transaction } from "@truman3/db";
 import { MEDIA_FOLDERS, UPLOAD_SHEETS } from "@truman3/study-files";
-import { and, eq, inArray, max } from "drizzle-orm";
+import { and, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import { draftToDefinition } from "./definition.ts";
 import { type EditProblem, loadDraft, writeHistory } from "./drafts.ts";
 import { type FileTables, type ItemIds, itemsFromTables } from "./from-files.ts";
@@ -192,8 +192,9 @@ export async function addSheets(
     const drawLikes = (explicit: number | undefined, distribution: number[] | undefined) =>
       explicit ?? (distribution ? pickFrom(distribution, random) : 0);
 
-    // A stream's chat is one sheet, with no editor to tidy it in yet, so uploading it again gives
-    // that stream the new lines in place of the old ones (ADR 113). Other streams keep theirs.
+    // Uploading a stream's chat gives that stream the new lines in place of the old ones
+    // (ADR 113). Other streams keep theirs. The old lines stay in the history, as anything
+    // deleted does, so undoing the upload brings them back.
     const rechatted = new Set(tables.chat.map(({ stream }) => ids.posts.get(stream)));
     const replaced =
       rechatted.size === 0
@@ -203,28 +204,27 @@ export async function addSheets(
               .select()
               .from(schema.draftItems)
               .where(
-                and(eq(schema.draftItems.draftId, draftId), eq(schema.draftItems.kind, "chat")),
+                and(
+                  eq(schema.draftItems.draftId, draftId),
+                  eq(schema.draftItems.kind, "chat"),
+                  isNull(schema.draftItems.deletedAt),
+                ),
               )
           ).filter((item) => rechatted.has((item.data as { streamId: string }).streamId));
     if (replaced.length > 0) {
-      await tx.delete(schema.draftItems).where(
-        inArray(
-          schema.draftItems.id,
-          replaced.map(({ id }) => id),
-        ),
-      );
-      await writeHistory(
-        tx,
-        replaced.map((row) => ({
-          itemId: row.id,
-          draftId,
-          revision: row.revision + 1,
-          action: "delete" as const,
-          data: row.data as Record<string, unknown>,
-          previousData: row.data as Record<string, unknown>,
-          researcherId,
-        })),
-      );
+      await tx
+        .update(schema.draftItems)
+        .set({
+          deletedAt: new Date(),
+          updatedBy: researcherId,
+          revision: sql`${schema.draftItems.revision} + 1`,
+        })
+        .where(
+          inArray(
+            schema.draftItems.id,
+            replaced.map(({ id }) => id),
+          ),
+        );
     }
 
     // What's added goes after what each kind already has.
@@ -252,9 +252,18 @@ export async function addSheets(
         .insert(schema.draftItems)
         .values(batch.map((row) => ({ ...row, draftId, provenance, updatedBy: researcherId })));
     }
-    await writeHistory(
-      tx,
-      rows.map(({ id, data }) => ({
+    // One change, so undoing the upload takes out what it added and brings back what it replaced.
+    await writeHistory(tx, [
+      ...replaced.map((row) => ({
+        itemId: row.id,
+        draftId,
+        revision: row.revision + 1,
+        action: "delete" as const,
+        data: row.data as Record<string, unknown>,
+        previousData: row.data as Record<string, unknown>,
+        researcherId,
+      })),
+      ...rows.map(({ id, data }) => ({
         itemId: id,
         draftId,
         revision: 1,
@@ -262,7 +271,7 @@ export async function addSheets(
         data,
         researcherId,
       })),
-    );
+    ]);
     await tx
       .update(schema.studyDrafts)
       .set({ updatedAt: new Date() })

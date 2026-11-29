@@ -594,6 +594,21 @@ export async function exportStudy(
         )
     : [];
   const notesByWorld = Map.groupBy(chatNotes, ({ worldId }) => worldId);
+  // A stream began its `minutesIn` before the visit it's on did (ADR 112). A spell alone gives
+  // that only to the second, so the visit is used where it's there.
+  const visits = worldIds.length
+    ? await db.select().from(schema.visits).where(inArray(schema.visits.worldId, worldIds))
+    : [];
+  const visitOf = new Map(
+    visits.map((visit) => [`${visit.worldId}:${visit.actorId}:${visit.number}`, visit]),
+  );
+  const startOf = (spell: (typeof streamSpells)[number]) => {
+    const visit = visitOf.get(`${spell.worldId}:${spell.actorId}:${spell.visit}`);
+    const stream = contentById.get(spell.contentId)?.stream as { minutesIn?: number } | null;
+    return visit && typeof stream?.minutesIn === "number"
+      ? visit.startedAt.getTime() - stream.minutesIn * 60_000
+      : streamStartMs(spell);
+  };
   const said = chatLines
     .filter((line) => line.worldId && worldIds.includes(line.worldId))
     .sort(
@@ -611,7 +626,7 @@ export async function exportStudy(
         CHAT_COLUMNS,
         said.map((line) => {
           const worldId = line.worldId as string;
-          // Every spell on a stream in one visit gives the same start, so the nearest one does.
+          // The spell it was said in, for which visit's showing of the stream this was.
           const spells = streamSpells.filter(
             (spell) => spell.worldId === worldId && spell.contentId === line.parentId,
           );
@@ -632,7 +647,7 @@ export async function exportStudy(
             said_at: iso(line.visibleAt),
             seconds_in:
               spell && line.visibleAt
-                ? seconds((line.visibleAt.getTime() - streamStartMs(spell)) / 1000)
+                ? seconds((line.visibleAt.getTime() - startOf(spell)) / 1000)
                 : "",
             text: safeText(line.body),
             beat: beatOf.get(line.id)?.beat ?? "",
@@ -650,6 +665,7 @@ export async function exportStudy(
     const participantId = participantByActor.get(spell.actorId);
     const assignment = assignments.findLast((a) => a.participantId === participantId);
     const rows = linesSeen(spell, {
+      startMs: startOf(spell),
       scripted: chatLines.filter(
         ({ worldId, parentId }) => worldId === null && parentId === spell.contentId,
       ),

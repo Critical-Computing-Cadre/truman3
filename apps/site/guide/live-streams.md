@@ -20,7 +20,7 @@ The video then plays as if it were happening now. A participant can't pause it o
 
 ## Writing the chat
 
-There are two ways, and you can use both on the same stream.
+There are two ways. Pick one for each stream: uploading a sheet for a stream replaces whatever chat that stream had, including lines written in the builder.
 
 ### In the builder
 
@@ -32,7 +32,7 @@ Under a stream's **Details**, press **Write its chat** or **Edit its chat**. The
 
 To add a line, move the video to the moment, choose who says it, type it, and press **Add a line**.
 
-The playback shows what's written on that page. It doesn't show what beats do, such as an answer to the participant, a pinned message, or slow mode. Use **Try as a participant** to see those.
+The playback shows what's written on that page, from the stream's start. A participant who arrives partway through sees only the last 30 seconds of it. It doesn't show what beats do, such as an answer to the participant, a pinned message, or slow mode. Use **Try as a participant** to see those.
 
 ### In a sheet
 
@@ -48,7 +48,7 @@ For a long chat, a sheet is quicker. Fill in `chat.csv` and upload it with **Add
 | `condition`  | Optional. Limits the line to some conditions                      |
 | `removed_at` | Optional. When a moderator removes it, in seconds into the stream |
 
-Uploading `chat.csv` again replaces the chat of every stream it names, and leaves other streams' chats alone. A stream can have up to 5,000 lines.
+Uploading `chat.csv` replaces the chat of every stream it names, and leaves other streams' chats alone. If that wasn't what you meant, undo the upload under **Recent changes** and the old lines come back. A stream can have up to 5,000 lines.
 
 ## Answering the participant, and moderating
 

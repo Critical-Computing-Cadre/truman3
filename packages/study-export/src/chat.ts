@@ -46,9 +46,7 @@ export interface ChatRow {
 export interface ChatSpell {
   actorId: string;
   joinedAt: Date;
-  joinedSecondsIn: number;
   lastSeenAt: Date;
-  lastSecondsIn: number;
 }
 
 /** A moderator's removal or timeout in a world (a row of `notifications`). */
@@ -68,8 +66,11 @@ export interface SeenLine {
   removedSecondsIn: number | null;
 }
 
-/** When a stream began, by the clock, from a spell of being on it. */
-export const streamStartMs = (spell: Pick<ChatSpell, "joinedAt" | "joinedSecondsIn">) =>
+/**
+ * When a stream began, by the clock, from a spell of being on it. A spell keeps whole seconds, so
+ * this can be up to a second late. It's for a spell whose visit can't be found.
+ */
+export const streamStartMs = (spell: { joinedAt: Date; joinedSecondsIn: number }) =>
   spell.joinedAt.getTime() - spell.joinedSecondsIn * 1000;
 
 /** To a thousandth of a second, which is as fine as times are kept. */
@@ -84,11 +85,14 @@ export const seconds = (value: number) => Math.round(value * 1000) / 1000;
 export function linesSeen(
   spell: ChatSpell,
   {
+    startMs,
     scripted,
     said,
     notes,
     condition,
   }: {
+    /** When the stream began, by the clock. */
+    startMs: number;
     /** The stream's scripted lines. */
     scripted: readonly ChatRow[];
     /** What was said on the stream in this world. */
@@ -98,9 +102,9 @@ export function linesSeen(
     condition: string;
   },
 ): SeenLine[] {
-  const startMs = streamStartMs(spell);
-  const left = spell.lastSecondsIn;
   const sinceStart = (at: Date) => (at.getTime() - startMs) / 1000;
+  const joined = sinceStart(spell.joinedAt);
+  const left = sinceStart(spell.lastSeenAt);
   const inForce = notes.filter(({ dueAt }) => dueAt.getTime() <= spell.lastSeenAt.getTime());
   const timeouts = inForce.flatMap((note) =>
     note.type === "timeout" && note.amountMs && note.targetActorId !== spell.actorId
@@ -119,7 +123,7 @@ export function linesSeen(
       .filter(({ conditions }) => conditions.length === 0 || conditions.includes(condition))
       .map((line) => ({ line, at: (line.offsetMs ?? 0) / 1000 })),
     ...said.flatMap((line) => (line.visibleAt ? [{ line, at: sinceStart(line.visibleAt) }] : [])),
-  ].filter(({ at }) => at >= spell.joinedSecondsIn - CHAT_BACK_SECONDS && at <= left);
+  ].filter(({ at }) => at >= joined - CHAT_BACK_SECONDS && at <= left);
 
   return candidates
     .flatMap(({ line, at }) => {

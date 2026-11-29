@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { chatAsSeen, formatStreamTime, parseStreamTime } from "@truman3/core";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { type DraftChat, type DraftInfo, get } from "../api.ts";
 import { SavedCheckbox } from "../components/SavedCheckbox.tsx";
 import { type DraftEdits, SaveStatus, useDraftEdits, useDraftPresence } from "./DraftPage.tsx";
@@ -81,6 +81,12 @@ function LineRow({
 }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
+  // Kept here between saves, so ticking two boxes quickly doesn't lose the first: each save sends
+  // the whole list, and the line as fetched is a moment behind.
+  const [picked, setPicked] = useState(line.conditions);
+  const fetched = line.conditions.join("|");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows the saved list when that changes.
+  useEffect(() => setPicked(line.conditions), [fetched]);
   const author = info.actors.find(({ id }) => id === line.actorId);
   const conditions = info.conditions.map(({ key }) => key);
   const save = (changes: object) => {
@@ -183,16 +189,16 @@ function LineRow({
                 {conditions.map((key) => (
                   <SavedCheckbox
                     key={key}
-                    checked={line.conditions.includes(key)}
+                    checked={picked.includes(key)}
                     disabled={!info.canEdit}
                     className="flex items-center gap-1"
-                    onChange={(on) =>
-                      save({
-                        conditions: on
-                          ? [...line.conditions, key]
-                          : line.conditions.filter((item) => item !== key),
-                      })
-                    }
+                    onChange={(on) => {
+                      const next = on
+                        ? [...picked.filter((item) => item !== key), key]
+                        : picked.filter((item) => item !== key);
+                      setPicked(next);
+                      save({ conditions: next });
+                    }}
                   >
                     {key}
                   </SavedCheckbox>
@@ -278,51 +284,48 @@ function Playback({
   );
 }
 
+/** What the list of lines can ask of the video. */
+interface StageHandle {
+  seek: (seconds: number) => void;
+}
+
 /**
- * A stream's scripted chat (ADR 113): the video, the chat as a participant would have it at the
- * video's moment, and every line by time. Scrub to a moment and add a line there.
+ * The video, the chat at its moment, and the box that adds a line there. The video's clock is
+ * kept in here, so the list of every line beside it isn't drawn again as the video plays.
  */
-export function ChatPage() {
-  const { draftId, postId } = useParams({ from: "/drafts/$draftId/chat/$postId" });
-  const info = useQuery({
-    queryKey: ["draft", draftId, "info"],
-    queryFn: () => get<DraftInfo>(`/admin/drafts/${draftId}`),
-  });
-  const chat = useQuery({
-    queryKey: ["draft", draftId, "chat", postId],
-    queryFn: () => get<DraftChat>(`/admin/drafts/${draftId}/chat/${postId}`),
-  });
-  const edits = useDraftEdits(draftId);
-  useDraftPresence(draftId, null);
+function Stage({
+  handle,
+  postId,
+  chat,
+  info,
+  edits,
+}: {
+  handle: RefObject<StageHandle | null>;
+  postId: string;
+  chat: DraftChat;
+  info: DraftInfo;
+  edits: DraftEdits;
+}) {
+  const { stream, lines } = chat;
   const video = useRef<HTMLVideoElement>(null);
   const [secondsIn, setSecondsIn] = useState(0);
   const [condition, setCondition] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [actorId, setActorId] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-
-  if (chat.isError) {
-    return (
-      <div className="page page-narrow">
-        <p role="alert">This post isn't a stream, so it has no chat.</p>
-      </div>
-    );
-  }
-  if (!info.data || !chat.data) {
-    return null;
-  }
-  const data = info.data;
-  const { stream, lines } = chat.data;
-  const conditions = data.conditions.map(({ key }) => key);
-  const shownFor = condition ?? conditions[0] ?? "";
-  const speaker = actorId ?? data.actors[0]?.id;
-  const seek = (seconds: number) => {
-    setSecondsIn(seconds);
-    if (video.current) {
-      video.current.currentTime = seconds;
-    }
+  handle.current = {
+    seek: (seconds) => {
+      setSecondsIn(seconds);
+      if (video.current) {
+        video.current.currentTime = seconds;
+      }
+    },
   };
+  const conditions = info.conditions.map(({ key }) => key);
+  const shownFor = condition ?? conditions[0] ?? "";
+  const speaker = actorId ?? info.actors[0]?.id;
+  // To a tenth of a second, which is as fine as the page shows.
+  const at = Math.round(secondsIn * 10) / 10;
   const add = (event: FormEvent) => {
     event.preventDefault();
     const said = text.trim();
@@ -333,37 +336,14 @@ export function ChatPage() {
     edits.create.mutate(
       {
         kind: "chat",
-        fields: {
-          streamId: postId,
-          actorId: speaker,
-          // To a tenth of a second, which is as fine as the page shows.
-          seconds: Math.round(secondsIn * 10) / 10,
-          text: said,
-          conditions: [],
-        },
+        fields: { streamId: postId, actorId: speaker, seconds: at, text: said, conditions: [] },
       },
       { onSuccess: () => setText(""), onError: (error) => setProblem(error.message) },
     );
   };
 
   return (
-    <div className="page space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto">
-          <Link to="/drafts/$draftId" params={{ draftId }} className="text-sm underline">
-            Back to the feed
-          </Link>
-          <h1 className="text-2xl font-semibold">Chat for {stream.title}</h1>
-        </div>
-        {data.canEdit && <SaveStatus draftId={draftId} />}
-      </div>
-      <p className="text-sm text-stone-500">
-        Lines the cast says beside {stream.authorName}'s stream, each at its moment. Move the video
-        to a moment to see the chat as someone would have it then, and to add a line there. This
-        plays what's written here. What beats do, such as answering a participant, a pin, or slow
-        mode, isn't played.
-      </p>
-
+    <>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div>
           {stream.videoUrl ? (
@@ -407,11 +387,11 @@ export function ChatPage() {
               </label>
             )}
           </div>
-          <Playback lines={lines} actors={data.actors} condition={shownFor} secondsIn={secondsIn} />
+          <Playback lines={lines} actors={info.actors} condition={shownFor} secondsIn={secondsIn} />
         </section>
       </div>
 
-      {data.canEdit && (
+      {info.canEdit && (
         <form onSubmit={add} className="card flex flex-wrap items-end gap-3 p-3">
           <label className={LABEL}>
             Who says it
@@ -420,7 +400,7 @@ export function ChatPage() {
               onChange={(event) => setActorId(event.target.value)}
               className={INPUT}
             >
-              {data.actors.map((actor) => (
+              {info.actors.map((actor) => (
                 <option key={actor.id} value={actor.id}>
                   {actor.name}
                 </option>
@@ -439,10 +419,10 @@ export function ChatPage() {
           <button
             type="submit"
             disabled={!text.trim() || !speaker || edits.create.isPending}
-            title={data.actors.length === 0 ? "Add someone to the cast first." : undefined}
+            title={info.actors.length === 0 ? "Add someone to the cast first." : undefined}
             className="btn btn-primary"
           >
-            Add a line at {formatStreamTime(Math.round(secondsIn * 10) / 10)}
+            Add a line at {formatStreamTime(at)}
           </button>
         </form>
       )}
@@ -451,6 +431,61 @@ export function ChatPage() {
           {problem}
         </p>
       )}
+    </>
+  );
+}
+
+/**
+ * A stream's scripted chat (ADR 113): the video, the chat as a participant would have it at the
+ * video's moment, and every line by time. Scrub to a moment and add a line there.
+ */
+export function ChatPage() {
+  const { draftId, postId } = useParams({ from: "/drafts/$draftId/chat/$postId" });
+  const info = useQuery({
+    queryKey: ["draft", draftId, "info"],
+    queryFn: () => get<DraftInfo>(`/admin/drafts/${draftId}`),
+  });
+  const chat = useQuery({
+    queryKey: ["draft", draftId, "chat", postId],
+    queryFn: () => get<DraftChat>(`/admin/drafts/${draftId}/chat/${postId}`),
+  });
+  const edits = useDraftEdits(draftId);
+  useDraftPresence(draftId, null);
+  const stage = useRef<StageHandle | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  if (chat.isError) {
+    return (
+      <div className="page page-narrow">
+        <p role="alert">This post isn't a stream, so it has no chat.</p>
+      </div>
+    );
+  }
+  if (!info.data || !chat.data) {
+    return null;
+  }
+  const data = info.data;
+  const { stream, lines } = chat.data;
+
+  return (
+    <div className="page space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="mr-auto">
+          <Link to="/drafts/$draftId" params={{ draftId }} className="text-sm underline">
+            Back to the feed
+          </Link>
+          <h1 className="text-2xl font-semibold">Chat for {stream.title}</h1>
+        </div>
+        {data.canEdit && <SaveStatus draftId={draftId} />}
+      </div>
+      <p className="text-sm text-stone-500">
+        Lines the cast says beside {stream.authorName}'s stream, each at its moment. Move the video
+        to a moment to see the chat as it would stand then, from the stream's start, and to add a
+        line there. This plays what's written here. What beats do, such as answering a participant,
+        a pin, or slow mode, isn't played.
+      </p>
+
+      <Stage handle={stage} postId={postId} chat={chat.data} info={data} edits={edits} />
 
       <section aria-label="Every line" className="space-y-2">
         <h2 className="font-semibold">{lines.length === 1 ? "1 line" : `${lines.length} lines`}</h2>
@@ -466,7 +501,7 @@ export function ChatPage() {
                 line={line}
                 open={openId === line.id}
                 onOpen={(open) => setOpenId(open ? line.id : null)}
-                onSeek={seek}
+                onSeek={(seconds) => stage.current?.seek(seconds)}
                 info={data}
                 edits={edits}
               />

@@ -4,7 +4,7 @@ import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createStreamsTest, type StreamsTest } from "./testing.ts";
 
-/** A stream's scripted chat goes through the builder untouched, until it has an editor of its own. */
+/** A stream's scripted chat in the builder: carried through a draft, and made and changed there. */
 
 let t: StreamsTest;
 beforeAll(async () => {
@@ -270,5 +270,85 @@ describe("a stream's chat, in the builder", () => {
     ).json()) as { items: Record<string, { chatLines: number }> };
     expect(preview.items[post("Launch day")]?.chatLines).toBe(2);
     expect(preview.items[post("Starting soon")]?.chatLines).toBe(1);
+  });
+
+  const latestChange = async (
+    admin: (m: string, u: string) => Response | Promise<Response>,
+    draftId: string,
+  ) =>
+    (
+      (await (await admin("GET", `/admin/drafts/${draftId}/changes`)).json()) as {
+        changes: { changeId: string }[];
+      }
+    ).changes[0]?.changeId as string;
+
+  it("gets its lines back when deleting its stream's post is undone", async () => {
+    const { draftId, admin, post, chat } = await drafted();
+    const streamId = post("Launch day");
+    expect((await admin("DELETE", `/admin/drafts/${draftId}/items/${streamId}`)).status).toBe(200);
+    const undone = await admin(
+      "POST",
+      `/admin/drafts/${draftId}/changes/${await latestChange(admin, draftId)}/undo`,
+    );
+    expect(undone.status, await undone.clone().text()).toBe(200);
+    expect((await chat(streamId)).lines.map(({ text }) => text)).toEqual([
+      "hello chat",
+      "welcome in",
+    ]);
+  });
+
+  it("gets back the lines an upload of chat.csv replaced, when the upload is undone", async () => {
+    const { draftId, admin, post, chat } = await drafted();
+    const form = new FormData();
+    form.set(
+      "file",
+      new File(
+        [
+          zipSync({
+            "chat.csv": strToU8("stream,actor,seconds,text\nlaunch,ben,5,from the sheet\n"),
+          }),
+        ],
+        "chat.zip",
+        { type: "application/zip" },
+      ),
+    );
+    const uploaded = await t.app.request(`/admin/drafts/${draftId}/sheets`, {
+      method: "POST",
+      headers: { cookie: t.cookieOf(admin) },
+      body: form,
+    });
+    expect(uploaded.status).toBe(200);
+    expect((await chat(post("Launch day"))).lines.map(({ text }) => text)).toEqual([
+      "from the sheet",
+    ]);
+    const undone = await admin(
+      "POST",
+      `/admin/drafts/${draftId}/changes/${await latestChange(admin, draftId)}/undo`,
+    );
+    expect(undone.status, await undone.clone().text()).toBe(200);
+    expect((await chat(post("Launch day"))).lines.map(({ text }) => text)).toEqual([
+      "hello chat",
+      "welcome in",
+    ]);
+  });
+
+  it("won't stop being a stream while it has chat lines", async () => {
+    const { draftId, admin, post, chat } = await drafted();
+    const streamId = post("Launch day");
+    const unmarked = await admin("PATCH", `/admin/drafts/${draftId}/items/${streamId}`, {
+      changes: { stream: null },
+    });
+    expect(unmarked.status).toBe(400);
+    expect(await unmarked.json()).toEqual({
+      error: "This stream's chat has 2 lines. Delete them first, or delete the post.",
+    });
+    // With its lines gone, it can.
+    for (const { id } of (await chat(streamId)).lines) {
+      await admin("DELETE", `/admin/drafts/${draftId}/items/${id}`);
+    }
+    const again = await admin("PATCH", `/admin/drafts/${draftId}/items/${streamId}`, {
+      changes: { stream: null },
+    });
+    expect(again.status).toBe(200);
   });
 });

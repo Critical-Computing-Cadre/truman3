@@ -1088,6 +1088,18 @@ export async function updateItem(
       return { problem: "invalid" as const, message: problem };
     }
 
+    // A stream's chat belongs to it, so it can't stop being a stream while it has lines: they'd
+    // be left with nowhere to be seen or changed.
+    if (item.kind === "post" && (item.data as { stream?: unknown }).stream && !merged.stream) {
+      const lines = await chatLinesOf(tx, draftId, itemId);
+      if (lines > 0) {
+        return {
+          problem: "invalid" as const,
+          message: `This stream's chat has ${lines === 1 ? "1 line" : `${lines} lines`}. Delete them first, or delete the post.`,
+        };
+      }
+    }
+
     const revision = item.revision + 1;
     await tx
       .update(schema.draftItems)
