@@ -1,10 +1,11 @@
-import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
-import { About, COMMONS_CONTRACT, Refusal } from "@truman3/core";
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { About, COMMONS_CONTRACT, NewWorld, Refusal, World } from "@truman3/core";
 import type { MiddlewareHandler } from "hono";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { realClock } from "../participants/session.ts";
 import { createRateLimiter } from "../rate-limit.ts";
 import { type Grant, grantFromRequest, refuse } from "./grant.ts";
+import { changeWorld, describeWorld, findMadeWorld, makeWorld } from "./worlds.ts";
 
 /**
  * What Truman offers something outside it that holds a commons grant, under /commons/v0. The
@@ -40,6 +41,42 @@ const aboutRoute = createRoute({
     ...refusals,
   },
 });
+
+const worldReply = {
+  200: { description: "The world", content: { "application/json": { schema: World } } },
+  ...refusals,
+};
+const worldParams = z.object({ worldId: z.string() });
+
+const makeWorldRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/worlds",
+  summary: "Make a shared world from a saved version of the grant's study",
+  security: [{ grant: [] }],
+  request: { body: { required: true, content: { "application/json": { schema: NewWorld } } } },
+  responses: worldReply,
+});
+
+const readWorldRoute = createRoute({
+  method: "get",
+  path: "/commons/v0/worlds/{worldId}",
+  summary: "How a made world is now",
+  security: [{ grant: [] }],
+  request: { params: worldParams },
+  responses: worldReply,
+});
+
+const changeWorldRoute = (action: "pause" | "resume" | "close", summary: string) =>
+  createRoute({
+    method: "post",
+    path: `/commons/v0/worlds/{worldId}/${action}`,
+    summary,
+    security: [{ grant: [] }],
+    request: { params: worldParams },
+    responses: worldReply,
+  });
+
+const WRONG_STUDY = "That isn't a world of this grant's study.";
 
 export function createCommonsRoutes({ db, clock = realClock }: ParticipantRouteDependencies) {
   const app = new OpenAPIHono<CommonsEnv>({
@@ -89,6 +126,40 @@ export function createCommonsRoutes({ db, clock = realClock }: ParticipantRouteD
       200,
     ),
   );
+
+  app.openapi(makeWorldRoute, async (c) => {
+    const made = await makeWorld(db, c.get("grant"), c.req.valid("json"));
+    if ("problem" in made) {
+      return refuse(c, 422, "invalid", made.problem);
+    }
+    return c.json(await describeWorld(db, made.world, clock()), 200);
+  });
+
+  app.openapi(readWorldRoute, async (c) => {
+    const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
+    if (!world) {
+      return refuse(c, 403, "wrong-study", WRONG_STUDY);
+    }
+    return c.json(await describeWorld(db, world, clock()), 200);
+  });
+
+  for (const [action, summary] of [
+    ["pause", "Stop everyone in a world from acting, until it's resumed. Its time keeps running"],
+    ["resume", "Let a paused world carry on"],
+    ["close", "Close a world for good, before its closing time"],
+  ] as const) {
+    app.openapi(changeWorldRoute(action, summary), async (c) => {
+      const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
+      if (!world) {
+        return refuse(c, 403, "wrong-study", WRONG_STUDY);
+      }
+      const changed = await changeWorld(db, world, action, clock());
+      if (changed === "closed") {
+        return refuse(c, 409, "world-closed", "This world has closed, and can't be opened again.");
+      }
+      return c.json(await describeWorld(db, changed, clock()), 200);
+    });
+  }
 
   return app;
 }

@@ -1,0 +1,208 @@
+import { randomInt } from "node:crypto";
+import {
+  madeOnRequest,
+  type NewWorld,
+  studySettingsSchema,
+  type World,
+  worldState,
+} from "@truman3/core";
+import { type Database, schema, type Transaction } from "@truman3/db";
+import { and, count, eq, isNull } from "drizzle-orm";
+import type { Grant } from "./grant.ts";
+
+/** Worlds made on request through a commons grant: making one, and saying how it is. ADR 110. */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_SEED = 2 ** 31;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type WorldRow = typeof schema.worlds.$inferSelect;
+/** A world's row, with the columns every made world has filled in. */
+export type MadeWorldRow = WorldRow & {
+  size: number;
+  opensAt: Date;
+  arrivalsCloseAt: Date;
+  closesAt: Date;
+  conditionId: string;
+};
+
+export const isMade = (world: WorldRow): world is MadeWorldRow =>
+  world.size !== null &&
+  world.opensAt !== null &&
+  world.arrivalsCloseAt !== null &&
+  world.closesAt !== null &&
+  world.conditionId !== null;
+
+/**
+ * A made world in this grant's study. Null for a made-up ID, another study's world, and a world
+ * that wasn't made on request, so a caller can't tell which of those it asked about.
+ */
+export async function findMadeWorld(
+  db: Database | Transaction,
+  grant: Grant,
+  worldId: string,
+  lock = false,
+): Promise<MadeWorldRow | null> {
+  if (!UUID.test(worldId)) {
+    return null;
+  }
+  const query = db
+    .select({ world: schema.worlds })
+    .from(schema.worlds)
+    .innerJoin(schema.studyVersions, eq(schema.studyVersions.id, schema.worlds.studyVersionId))
+    .where(and(eq(schema.worlds.id, worldId), eq(schema.studyVersions.studyId, grant.studyId)));
+  const [row] = await (lock ? query.for("update", { of: schema.worlds }) : query);
+  return row && isMade(row.world) ? row.world : null;
+}
+
+/** How many people are in a world now. Seats don't count. */
+export async function peopleIn(db: Database | Transaction, worldId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(schema.worldMemberships)
+    .where(
+      and(eq(schema.worldMemberships.worldId, worldId), isNull(schema.worldMemberships.leftAt)),
+    );
+  return row?.total ?? 0;
+}
+
+/** A made world as the contract describes one. */
+export async function describeWorld(
+  db: Database | Transaction,
+  world: MadeWorldRow,
+  now: Date,
+): Promise<World> {
+  const [found] = await db
+    .select({
+      slug: schema.studies.slug,
+      version: schema.studyVersions.version,
+      arm: schema.conditions.key,
+    })
+    .from(schema.studyVersions)
+    .innerJoin(schema.studies, eq(schema.studies.id, schema.studyVersions.studyId))
+    .innerJoin(schema.conditions, eq(schema.conditions.id, world.conditionId))
+    .where(eq(schema.studyVersions.id, world.studyVersionId));
+  if (!found) {
+    throw new Error(`World ${world.id} has no version or condition.`);
+  }
+  const people = await peopleIn(db, world.id);
+  return {
+    id: world.id,
+    studyVersion: `${found.slug}@${found.version}`,
+    arm: found.arm,
+    values: world.values,
+    size: world.size,
+    opensAt: world.opensAt.toISOString(),
+    arrivalsCloseAt: world.arrivalsCloseAt.toISOString(),
+    closesAt: world.closesAt.toISOString(),
+    simulated: false,
+    state: worldState(world, people, now),
+    people,
+    // Seats come with the next door.
+    seats: 0,
+    now: now.toISOString(),
+  };
+}
+
+/** Makes a world as asked, or says why it can't be. */
+export async function makeWorld(
+  db: Database,
+  grant: Grant,
+  asked: NewWorld,
+): Promise<{ world: MadeWorldRow } | { problem: string }> {
+  if (asked.simulated) {
+    return { problem: "This Truman doesn't run simulated worlds yet." };
+  }
+  const [, slug, number] = /^(.+)@(\d+)$/.exec(asked.studyVersion) ?? [];
+  if (!slug || !number) {
+    return { problem: 'studyVersion names a saved version as "slug@number", like "commons@1".' };
+  }
+  if (slug !== grant.studySlug) {
+    return { problem: `This grant is for the study "${grant.studySlug}", not "${slug}".` };
+  }
+  const [version] = await db
+    .select()
+    .from(schema.studyVersions)
+    .where(
+      and(
+        eq(schema.studyVersions.studyId, grant.studyId),
+        eq(schema.studyVersions.version, Number(number)),
+      ),
+    );
+  if (!version?.frozenAt) {
+    return { problem: `"${slug}" has no saved version ${number}.` };
+  }
+  const settings = studySettingsSchema.parse(version.settings);
+  if (!madeOnRequest(settings)) {
+    return {
+      problem:
+        'This version doesn\'t have its worlds made on request. Its study.yaml needs "worlds: { made: on-request }".',
+    };
+  }
+  const [condition] = await db
+    .select()
+    .from(schema.conditions)
+    .where(
+      and(eq(schema.conditions.studyVersionId, version.id), eq(schema.conditions.key, asked.arm)),
+    );
+  if (!condition) {
+    return { problem: `This version has no condition called "${asked.arm}".` };
+  }
+  const opensAt = new Date(asked.opensAt);
+  const closesAt = new Date(asked.closesAt);
+  const { days } = settings.length;
+  if (closesAt.getTime() > opensAt.getTime() + days * DAY_MS) {
+    return {
+      problem: `This study runs for ${days} ${days === 1 ? "day" : "days"}, so a world can't stay open longer.`,
+    };
+  }
+  const [world] = await db
+    .insert(schema.worlds)
+    .values({
+      studyVersionId: version.id,
+      mode: "shared",
+      seed: randomInt(MAX_SEED),
+      // Its study time starts when it opens, for everyone, whenever they arrive.
+      startedAt: opensAt,
+      conditionId: condition.id,
+      size: asked.size,
+      opensAt,
+      arrivalsCloseAt: new Date(asked.arrivalsCloseAt),
+      closesAt,
+      values: asked.values,
+      madeByGrantId: grant.id,
+    })
+    .returning();
+  if (!world || !isMade(world)) {
+    throw new Error("The world wasn't made.");
+  }
+  return { world };
+}
+
+/** Pauses, resumes, or closes a world. Each is fine to repeat. A closed world stays closed. */
+export async function changeWorld(
+  db: Database,
+  world: MadeWorldRow,
+  action: "pause" | "resume" | "close",
+  now: Date,
+): Promise<MadeWorldRow | "closed"> {
+  const closed = world.closedAt !== null || now >= world.closesAt;
+  if (closed) {
+    return action === "close" ? world : "closed";
+  }
+  const change =
+    action === "pause"
+      ? { pausedAt: world.pausedAt ?? now }
+      : action === "resume"
+        ? { pausedAt: null }
+        : { closedAt: now };
+  const [changed] = await db
+    .update(schema.worlds)
+    .set(change)
+    .where(eq(schema.worlds.id, world.id))
+    .returning();
+  if (!changed || !isMade(changed)) {
+    throw new Error("The world wasn't changed.");
+  }
+  return changed;
+}
