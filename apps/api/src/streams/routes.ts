@@ -14,6 +14,7 @@ import { actionMetaSchema } from "../actions/request.ts";
 import { feedAttachment, mediaUrl, pictureUrlOf } from "../feed/build.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { type PersonContext, personFromRequest, realClock } from "../participants/session.ts";
+import { chatAskSchema, chatSchema, loadChat } from "./chat.ts";
 import { currentVisit } from "./visits.ts";
 
 /**
@@ -266,10 +267,18 @@ const hereRoute = createRoute({
     "Say a channel's page is open. Answers with the channel, and keeps the record of being there",
   request: {
     params: z.object({ username: z.string() }),
-    body: { required: true, content: { "application/json": { schema: actionMetaSchema } } },
+    body: {
+      required: true,
+      content: { "application/json": { schema: actionMetaSchema.extend(chatAskSchema.shape) } },
+    },
   },
   responses: {
-    200: { description: "The channel", content: { "application/json": { schema: channelSchema } } },
+    200: {
+      description: "The channel, with its chat while it's live",
+      content: {
+        "application/json": { schema: channelSchema.extend({ chat: chatSchema.optional() }) },
+      },
+    },
     ...errors,
   },
 });
@@ -387,16 +396,21 @@ export function createStreamRoutes({
     if (!channel) {
       return c.json(notHere, 404);
     }
-    if (channel.stream?.status === "live") {
-      await noteHere(
-        db,
-        context,
-        { id: channel.stream.id, secondsIn: channel.stream.secondsIn, visit },
-        c.req.valid("json").clientEventId,
-        now,
-      );
+    const asked = c.req.valid("json");
+    if (channel.stream?.status !== "live") {
+      return c.json(forPage(channel), 200);
     }
-    return c.json(forPage(channel), 200);
+    const { id, secondsIn, startedAt } = channel.stream;
+    await noteHere(db, context, { id, secondsIn, visit }, asked.clientEventId, now);
+    const chat = await loadChat(
+      db,
+      context,
+      { id, secondsIn, startedAt: new Date(startedAt) },
+      asked,
+      mediaPublicUrl,
+      now,
+    );
+    return c.json({ ...forPage(channel), chat }, 200);
   });
 
   return app;
