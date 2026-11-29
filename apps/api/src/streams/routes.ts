@@ -9,7 +9,7 @@ import {
   viewersAt,
 } from "@truman3/core";
 import { type Database, recordEvent, schema } from "@truman3/db";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { actionMetaSchema } from "../actions/request.ts";
 import { catchUp, noticeStream, onParticipantAct } from "../director/director.ts";
 import { feedAttachment, mediaUrl, pictureUrlOf } from "../feed/build.ts";
@@ -386,6 +386,31 @@ const chatRoute = createRoute({
   },
 });
 
+const heartRoute = createRoute({
+  method: "post",
+  path: "/streams/{username}/heart",
+  summary:
+    "Send a heart on a live stream. It can be sent again and again, and counts once a second",
+  request: {
+    params: z.object({ username: z.string() }),
+    body: { required: true, content: { "application/json": { schema: actionMetaSchema } } },
+  },
+  responses: {
+    200: {
+      description: "Whether this one was counted",
+      content: { "application/json": { schema: z.object({ counted: z.boolean() }) } },
+    },
+    409: {
+      description: "The stream isn't live",
+      content: { "application/json": { schema: errorSchema } },
+    },
+    ...errors,
+  },
+});
+
+/** The most often a heart counts, for each participant. */
+const HEART_EVERY_MS = 1000;
+
 export function createStreamRoutes({
   db,
   mediaPublicUrl,
@@ -532,6 +557,47 @@ export function createStreamRoutes({
       },
     );
     return c.json(line, 200);
+  });
+
+  app.openapi(heartRoute, async (c) => {
+    const context = await personFromRequest(c, db, clock());
+    if (!context) {
+      return c.json(pleaseSignIn, 401);
+    }
+    const now = clock();
+    const found = await liveStream(context, c.req.valid("param").username, now);
+    if ("problem" in found) {
+      const [body, status] = found.problem;
+      return c.json(body, status);
+    }
+    const [recent] = await db
+      .select({ id: schema.events.id })
+      .from(schema.events)
+      .where(
+        and(
+          eq(schema.events.participantId, context.participantId),
+          eq(schema.events.type, "stream.hearted"),
+          gt(schema.events.occurredAt, new Date(now.getTime() - HEART_EVERY_MS)),
+        ),
+      )
+      .limit(1);
+    if (recent) {
+      return c.json({ counted: false }, 200);
+    }
+    const recorded = await recordEvent(db, {
+      type: "stream.hearted",
+      payload: { secondsIn: Math.max(0, Math.floor(found.stream.secondsIn)) },
+      worldId: context.worldId,
+      studyVersionId: context.studyVersionId,
+      participantId: context.participantId,
+      conditionId: context.conditionId,
+      actorId: context.actorId,
+      targetContentId: found.stream.id,
+      source: "participant",
+      occurredAt: now,
+      clientEventId: c.req.valid("json").clientEventId,
+    });
+    return c.json({ counted: recorded !== null }, 200);
   });
 
   return app;

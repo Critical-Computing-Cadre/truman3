@@ -228,3 +228,44 @@ describe("chatting", () => {
     expect(await sent(context.worldId)).toEqual([]);
   });
 });
+
+describe("hearts", () => {
+  const hearts = async (worldId: string) =>
+    (await t.db.select().from(schema.events).where(eq(schema.events.worldId, worldId))).filter(
+      ({ type }) => type === "stream.hearted",
+    );
+
+  it("are recorded each time, with how far in the stream was", async () => {
+    const { someone } = await setUp();
+    const context = await someone.context();
+    const first = await someone.post("/streams/ann/heart");
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ counted: true });
+    t.wait(2 * SECOND);
+    expect(await (await someone.post("/streams/ann/heart")).json()).toEqual({ counted: true });
+    const recorded = await hearts(context.worldId);
+    expect(recorded.map(({ payload }) => payload)).toEqual([
+      { secondsIn: 720 },
+      { secondsIn: 722 },
+    ]);
+    expect(recorded[0]?.targetContentId).toBeTruthy();
+    t.wait(-2 * SECOND);
+  });
+
+  it("count once a second at most, however fast they're sent", async () => {
+    const { someone } = await setUp();
+    const context = await someone.context();
+    const answers = [];
+    for (let n = 0; n < 5; n++) {
+      answers.push(await (await someone.post("/streams/ann/heart")).json());
+    }
+    expect(answers.filter((answer) => (answer as { counted: boolean }).counted)).toHaveLength(1);
+    expect(await hearts(context.worldId)).toHaveLength(1);
+  });
+
+  it("aren't taken for a stream that isn't live", async () => {
+    const { someone } = await setUp();
+    expect((await someone.post("/streams/ben/heart")).status).toBe(409);
+    expect((await someone.post("/streams/nobody/heart")).status).toBe(404);
+  });
+});
