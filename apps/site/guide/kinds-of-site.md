@@ -115,7 +115,22 @@ A stream is a video you upload, played as if it were happening now:
 
 A visit you gave no stream has every channel offline. Checking your study warns you if that's the first visit.
 
-Chat beside the stream, and what moderators do in it, are coming. For now a channel has a stream and no chat. This kind of site is one participant to a world.
+#### Chat
+
+A chat runs beside each stream. The lines you script go by in step with the video, the participant can join in, and people in your cast can answer them.
+
+- **Scripted lines** go in a sheet, `chat.csv`: which stream (`stream`, the post's id), who says it (`actor`), how far into the stream (`seconds`, such as `90` or `1:30`), and what they say (`text`). A `condition` column limits a line to some conditions. A stream can have up to 5,000.
+- **Someone who arrives partway through** sees the last 30 seconds of chat, and then each line as the stream reaches it.
+- **The participant's own lines** can be up to 200 characters, and show at once.
+- **Answers** are beats. A beat can wait for the participant to chat, or for a moment in the stream. See [Making things happen](/guide/beats).
+- **Hearts.** A participant can send hearts, which float up over the video. Each is recorded.
+- **Report and Block** are on a menu on each line, where your study has those turned on.
+- **A moderator in your cast** has a Mod mark beside their name.
+- **What's recorded:** each line the participant sends, with how far into the stream it was, and each heart. Which scripted lines they could have seen follows from when they were on the stream.
+
+For now, `chat.csv` is uploaded with your other sheets or kept in your study's folder. The builder keeps a stream's chat but can't edit it yet. Removing lines, timing someone out, pinned messages, and slow mode are coming.
+
+This kind of site is one participant to a world.
 
 ## Choosing
 

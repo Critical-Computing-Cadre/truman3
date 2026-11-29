@@ -31,7 +31,7 @@ interface ActorPage {
   posts: FeedPost[];
 }
 
-const REPORT_REASONS = [
+export const REPORT_REASONS = [
   ["interested", "I'm not interested in this account."],
   ["spam", "They are posting spam."],
   ["bully", "They're being abusive or harmful."],
