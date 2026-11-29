@@ -39,12 +39,8 @@
           "name": "actor_relations_world_id_worlds_id_fk",
           "tableFrom": "actor_relations",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -52,12 +48,8 @@
           "name": "actor_relations_actor_id_actors_id_fk",
           "tableFrom": "actor_relations",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -65,12 +57,8 @@
           "name": "actor_relations_target_actor_id_actors_id_fk",
           "tableFrom": "actor_relations",
           "tableTo": "actors",
-          "columnsFrom": [
-            "target_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["target_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -78,12 +66,7 @@
       "compositePrimaryKeys": {
         "actor_relations_world_id_actor_id_target_actor_id_kind_pk": {
           "name": "actor_relations_world_id_actor_id_target_actor_id_kind_pk",
-          "columns": [
-            "world_id",
-            "actor_id",
-            "target_actor_id",
-            "kind"
-          ]
+          "columns": ["world_id", "actor_id", "target_actor_id", "kind"]
         }
       },
       "uniqueConstraints": {},
@@ -216,12 +199,8 @@
           "name": "actors_study_version_id_study_versions_id_fk",
           "tableFrom": "actors",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -229,12 +208,8 @@
           "name": "actors_world_id_worlds_id_fk",
           "tableFrom": "actors",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -242,12 +217,8 @@
           "name": "actors_participant_id_participants_id_fk",
           "tableFrom": "actors",
           "tableTo": "participants",
-          "columnsFrom": [
-            "participant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -380,12 +351,8 @@
           "name": "agent_runs_draft_id_study_drafts_id_fk",
           "tableFrom": "agent_runs",
           "tableTo": "study_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -393,12 +360,8 @@
           "name": "agent_runs_started_by_researchers_id_fk",
           "tableFrom": "agent_runs",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "started_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["started_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -502,12 +465,8 @@
           "name": "ai_spending_team_id_teams_id_fk",
           "tableFrom": "ai_spending",
           "tableTo": "teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -515,12 +474,8 @@
           "name": "ai_spending_study_id_studies_id_fk",
           "tableFrom": "ai_spending",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -560,12 +515,8 @@
           "name": "assignment_counters_study_version_id_study_versions_id_fk",
           "tableFrom": "assignment_counters",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -654,12 +605,8 @@
           "name": "assignments_participant_id_participants_id_fk",
           "tableFrom": "assignments",
           "tableTo": "participants",
-          "columnsFrom": [
-            "participant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -667,14 +614,8 @@
           "name": "assignments_condition_id_study_version_id_conditions_id_study_version_id_fk",
           "tableFrom": "assignments",
           "tableTo": "conditions",
-          "columnsFrom": [
-            "condition_id",
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id",
-            "study_version_id"
-          ],
+          "columnsFrom": ["condition_id", "study_version_id"],
+          "columnsTo": ["id", "study_version_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -809,12 +750,8 @@
           "name": "beat_asks_beat_run_id_beat_runs_id_fk",
           "tableFrom": "beat_asks",
           "tableTo": "beat_runs",
-          "columnsFrom": [
-            "beat_run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["beat_run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -822,12 +759,8 @@
           "name": "beat_asks_world_id_worlds_id_fk",
           "tableFrom": "beat_asks",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -835,12 +768,8 @@
           "name": "beat_asks_recipient_actor_id_actors_id_fk",
           "tableFrom": "beat_asks",
           "tableTo": "actors",
-          "columnsFrom": [
-            "recipient_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recipient_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -850,9 +779,7 @@
         "beat_asks_once": {
           "name": "beat_asks_once",
           "nullsNotDistinct": false,
-          "columns": [
-            "beat_run_id"
-          ]
+          "columns": ["beat_run_id"]
         }
       },
       "policies": {},
@@ -989,12 +916,8 @@
           "name": "beat_runs_world_id_worlds_id_fk",
           "tableFrom": "beat_runs",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1002,12 +925,8 @@
           "name": "beat_runs_actor_id_actors_id_fk",
           "tableFrom": "beat_runs",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1015,12 +934,8 @@
           "name": "beat_runs_content_id_content_id_fk",
           "tableFrom": "beat_runs",
           "tableTo": "content",
-          "columnsFrom": [
-            "content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["content_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1028,12 +943,8 @@
           "name": "beat_runs_target_content_id_content_id_fk",
           "tableFrom": "beat_runs",
           "tableTo": "content",
-          "columnsFrom": [
-            "target_content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["target_content_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1041,12 +952,8 @@
           "name": "beat_runs_for_actor_id_actors_id_fk",
           "tableFrom": "beat_runs",
           "tableTo": "actors",
-          "columnsFrom": [
-            "for_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["for_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1056,12 +963,7 @@
         "beat_runs_once": {
           "name": "beat_runs_once",
           "nullsNotDistinct": true,
-          "columns": [
-            "world_id",
-            "beat",
-            "for_actor_id",
-            "run"
-          ]
+          "columns": ["world_id", "beat", "for_actor_id", "run"]
         }
       },
       "policies": {},
@@ -1156,12 +1058,8 @@
           "name": "commons_grants_study_id_studies_id_fk",
           "tableFrom": "commons_grants",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1169,12 +1067,8 @@
           "name": "commons_grants_created_by_researchers_id_fk",
           "tableFrom": "commons_grants",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1184,9 +1078,7 @@
         "commons_grants_token_hash_unique": {
           "name": "commons_grants_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -1223,12 +1115,8 @@
           "name": "community_day_worlds_day_id_community_days_id_fk",
           "tableFrom": "community_day_worlds",
           "tableTo": "community_days",
-          "columnsFrom": [
-            "day_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["day_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1236,12 +1124,8 @@
           "name": "community_day_worlds_world_id_worlds_id_fk",
           "tableFrom": "community_day_worlds",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1249,10 +1133,7 @@
       "compositePrimaryKeys": {
         "community_day_worlds_day_id_world_id_pk": {
           "name": "community_day_worlds_day_id_world_id_pk",
-          "columns": [
-            "day_id",
-            "world_id"
-          ]
+          "columns": ["day_id", "world_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1398,12 +1279,8 @@
           "name": "community_days_study_version_id_study_versions_id_fk",
           "tableFrom": "community_days",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1411,12 +1288,8 @@
           "name": "community_days_world_id_worlds_id_fk",
           "tableFrom": "community_days",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1424,12 +1297,8 @@
           "name": "community_days_decided_by_researchers_id_fk",
           "tableFrom": "community_days",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["decided_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1439,11 +1308,7 @@
         "community_days_study_version_id_condition_day_unique": {
           "name": "community_days_study_version_id_condition_day_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "study_version_id",
-            "condition",
-            "day"
-          ]
+          "columns": ["study_version_id", "condition", "day"]
         }
       },
       "policies": {},
@@ -1547,12 +1412,8 @@
           "name": "community_runs_draft_id_study_drafts_id_fk",
           "tableFrom": "community_runs",
           "tableTo": "study_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1560,12 +1421,8 @@
           "name": "community_runs_started_by_researchers_id_fk",
           "tableFrom": "community_runs",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "started_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["started_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1620,12 +1477,8 @@
           "name": "conditions_study_version_id_study_versions_id_fk",
           "tableFrom": "conditions",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1635,18 +1488,12 @@
         "conditions_study_version_id_key_unique": {
           "name": "conditions_study_version_id_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "study_version_id",
-            "key"
-          ]
+          "columns": ["study_version_id", "key"]
         },
         "conditions_id_study_version_id_unique": {
           "name": "conditions_id_study_version_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "study_version_id"
-          ]
+          "columns": ["id", "study_version_id"]
         }
       },
       "policies": {},
@@ -2039,12 +1886,8 @@
           "name": "content_study_version_id_study_versions_id_fk",
           "tableFrom": "content",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2052,12 +1895,8 @@
           "name": "content_world_id_worlds_id_fk",
           "tableFrom": "content",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2065,12 +1904,8 @@
           "name": "content_parent_id_content_id_fk",
           "tableFrom": "content",
           "tableTo": "content",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2078,12 +1913,8 @@
           "name": "content_space_id_spaces_id_fk",
           "tableFrom": "content",
           "tableTo": "spaces",
-          "columnsFrom": [
-            "space_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["space_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2091,12 +1922,8 @@
           "name": "content_author_actor_id_actors_id_fk",
           "tableFrom": "content",
           "tableTo": "actors",
-          "columnsFrom": [
-            "author_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2104,12 +1931,8 @@
           "name": "content_crosspost_of_content_id_fk",
           "tableFrom": "content",
           "tableTo": "content",
-          "columnsFrom": [
-            "crosspost_of"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["crosspost_of"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2117,12 +1940,8 @@
           "name": "content_repost_of_content_id_fk",
           "tableFrom": "content",
           "tableTo": "content",
-          "columnsFrom": [
-            "repost_of"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["repost_of"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2130,12 +1949,8 @@
           "name": "content_quote_of_content_id_fk",
           "tableFrom": "content",
           "tableTo": "content",
-          "columnsFrom": [
-            "quote_of"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quote_of"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2143,12 +1958,8 @@
           "name": "content_liked_by_actor_id_actors_id_fk",
           "tableFrom": "content",
           "tableTo": "actors",
-          "columnsFrom": [
-            "liked_by_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["liked_by_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2156,12 +1967,8 @@
           "name": "content_recipient_actor_id_actors_id_fk",
           "tableFrom": "content",
           "tableTo": "actors",
-          "columnsFrom": [
-            "recipient_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recipient_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2234,12 +2041,8 @@
           "name": "content_interactions_world_id_worlds_id_fk",
           "tableFrom": "content_interactions",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2247,12 +2050,8 @@
           "name": "content_interactions_actor_id_actors_id_fk",
           "tableFrom": "content_interactions",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2260,12 +2059,8 @@
           "name": "content_interactions_content_id_content_id_fk",
           "tableFrom": "content_interactions",
           "tableTo": "content",
-          "columnsFrom": [
-            "content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["content_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2273,12 +2068,7 @@
       "compositePrimaryKeys": {
         "content_interactions_world_id_actor_id_content_id_kind_pk": {
           "name": "content_interactions_world_id_actor_id_content_id_kind_pk",
-          "columns": [
-            "world_id",
-            "actor_id",
-            "content_id",
-            "kind"
-          ]
+          "columns": ["world_id", "actor_id", "content_id", "kind"]
         }
       },
       "uniqueConstraints": {},
@@ -2375,12 +2165,8 @@
           "name": "content_packs_team_id_teams_id_fk",
           "tableFrom": "content_packs",
           "tableTo": "teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2388,12 +2174,8 @@
           "name": "content_packs_created_by_researchers_id_fk",
           "tableFrom": "content_packs",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2469,12 +2251,8 @@
           "name": "data_deletions_study_id_studies_id_fk",
           "tableFrom": "data_deletions",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2597,12 +2375,8 @@
           "name": "draft_item_history_draft_id_study_drafts_id_fk",
           "tableFrom": "draft_item_history",
           "tableTo": "study_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2610,12 +2384,8 @@
           "name": "draft_item_history_researcher_id_researchers_id_fk",
           "tableFrom": "draft_item_history",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "researcher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["researcher_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2723,12 +2493,8 @@
           "name": "draft_items_draft_id_study_drafts_id_fk",
           "tableFrom": "draft_items",
           "tableTo": "study_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2736,12 +2502,8 @@
           "name": "draft_items_updated_by_researchers_id_fk",
           "tableFrom": "draft_items",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2799,12 +2561,8 @@
           "name": "draft_presence_draft_id_study_drafts_id_fk",
           "tableFrom": "draft_presence",
           "tableTo": "study_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2812,12 +2570,8 @@
           "name": "draft_presence_researcher_id_researchers_id_fk",
           "tableFrom": "draft_presence",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "researcher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["researcher_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2825,10 +2579,7 @@
       "compositePrimaryKeys": {
         "draft_presence_draft_id_researcher_id_pk": {
           "name": "draft_presence_draft_id_researcher_id_pk",
-          "columns": [
-            "draft_id",
-            "researcher_id"
-          ]
+          "columns": ["draft_id", "researcher_id"]
         }
       },
       "uniqueConstraints": {},
@@ -3021,12 +2772,8 @@
           "name": "events_world_id_worlds_id_fk",
           "tableFrom": "events",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3034,12 +2781,8 @@
           "name": "events_study_version_id_study_versions_id_fk",
           "tableFrom": "events",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3047,12 +2790,8 @@
           "name": "events_participant_id_participants_id_fk",
           "tableFrom": "events",
           "tableTo": "participants",
-          "columnsFrom": [
-            "participant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3060,12 +2799,8 @@
           "name": "events_condition_id_conditions_id_fk",
           "tableFrom": "events",
           "tableTo": "conditions",
-          "columnsFrom": [
-            "condition_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["condition_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3073,12 +2808,8 @@
           "name": "events_actor_id_actors_id_fk",
           "tableFrom": "events",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3086,12 +2817,8 @@
           "name": "events_target_content_id_content_id_fk",
           "tableFrom": "events",
           "tableTo": "content",
-          "columnsFrom": [
-            "target_content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["target_content_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3099,12 +2826,8 @@
           "name": "events_target_actor_id_actors_id_fk",
           "tableFrom": "events",
           "tableTo": "actors",
-          "columnsFrom": [
-            "target_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["target_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3114,10 +2837,7 @@
         "events_world_id_client_event_id_unique": {
           "name": "events_world_id_client_event_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "world_id",
-            "client_event_id"
-          ]
+          "columns": ["world_id", "client_event_id"]
         }
       },
       "policies": {},
@@ -3152,12 +2872,8 @@
           "name": "excluded_entries_study_id_studies_id_fk",
           "tableFrom": "excluded_entries",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3165,10 +2881,7 @@
       "compositePrimaryKeys": {
         "excluded_entries_study_id_id_hash_pk": {
           "name": "excluded_entries_study_id_id_hash_pk",
-          "columns": [
-            "study_id",
-            "id_hash"
-          ]
+          "columns": ["study_id", "id_hash"]
         }
       },
       "uniqueConstraints": {},
@@ -3325,12 +3038,8 @@
           "name": "feed_impressions_world_id_worlds_id_fk",
           "tableFrom": "feed_impressions",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3338,12 +3047,8 @@
           "name": "feed_impressions_viewer_actor_id_actors_id_fk",
           "tableFrom": "feed_impressions",
           "tableTo": "actors",
-          "columnsFrom": [
-            "viewer_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["viewer_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3351,12 +3056,8 @@
           "name": "feed_impressions_condition_id_conditions_id_fk",
           "tableFrom": "feed_impressions",
           "tableTo": "conditions",
-          "columnsFrom": [
-            "condition_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["condition_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3364,12 +3065,8 @@
           "name": "feed_impressions_space_id_spaces_id_fk",
           "tableFrom": "feed_impressions",
           "tableTo": "spaces",
-          "columnsFrom": [
-            "space_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["space_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3435,12 +3132,8 @@
           "name": "join_links_study_id_studies_id_fk",
           "tableFrom": "join_links",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3448,12 +3141,8 @@
           "name": "join_links_made_by_grant_id_commons_grants_id_fk",
           "tableFrom": "join_links",
           "tableTo": "commons_grants",
-          "columnsFrom": [
-            "made_by_grant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["made_by_grant_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3463,9 +3152,7 @@
         "join_links_code_unique": {
           "name": "join_links_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -3566,12 +3253,8 @@
           "name": "key_events_team_id_teams_id_fk",
           "tableFrom": "key_events",
           "tableTo": "teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3581,9 +3264,7 @@
         "key_events_event_id_unique": {
           "name": "key_events_event_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "event_id"
-          ]
+          "columns": ["event_id"]
         }
       },
       "policies": {},
@@ -3716,12 +3397,8 @@
           "name": "library_studies_team_id_teams_id_fk",
           "tableFrom": "library_studies",
           "tableTo": "teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3731,10 +3408,7 @@
         "library_studies_once": {
           "name": "library_studies_once",
           "nullsNotDistinct": false,
-          "columns": [
-            "team_id",
-            "content_hash"
-          ]
+          "columns": ["team_id", "content_hash"]
         }
       },
       "policies": {},
@@ -3858,12 +3532,8 @@
           "name": "notifications_world_id_worlds_id_fk",
           "tableFrom": "notifications",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3871,12 +3541,8 @@
           "name": "notifications_recipient_actor_id_actors_id_fk",
           "tableFrom": "notifications",
           "tableTo": "actors",
-          "columnsFrom": [
-            "recipient_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recipient_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3884,12 +3550,8 @@
           "name": "notifications_actor_id_actors_id_fk",
           "tableFrom": "notifications",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3897,12 +3559,8 @@
           "name": "notifications_target_content_id_content_id_fk",
           "tableFrom": "notifications",
           "tableTo": "content",
-          "columnsFrom": [
-            "target_content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["target_content_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3910,12 +3568,8 @@
           "name": "notifications_target_actor_id_actors_id_fk",
           "tableFrom": "notifications",
           "tableTo": "actors",
-          "columnsFrom": [
-            "target_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["target_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3923,12 +3577,8 @@
           "name": "notifications_reply_content_id_content_id_fk",
           "tableFrom": "notifications",
           "tableTo": "content",
-          "columnsFrom": [
-            "reply_content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reply_content_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4025,12 +3675,8 @@
           "name": "participants_study_id_studies_id_fk",
           "tableFrom": "participants",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4040,10 +3686,7 @@
         "participants_study_id_external_id_unique": {
           "name": "participants_study_id_external_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "study_id",
-            "external_id"
-          ]
+          "columns": ["study_id", "external_id"]
         }
       },
       "policies": {},
@@ -4146,12 +3789,8 @@
           "name": "prolific_actions_study_id_studies_id_fk",
           "tableFrom": "prolific_actions",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4236,12 +3875,8 @@
           "name": "prolific_bonuses_study_id_studies_id_fk",
           "tableFrom": "prolific_bonuses",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4282,12 +3917,8 @@
           "name": "prolific_connections_researcher_id_researchers_id_fk",
           "tableFrom": "prolific_connections",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "researcher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["researcher_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4371,12 +4002,8 @@
           "name": "prolific_links_study_id_studies_id_fk",
           "tableFrom": "prolific_links",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4384,12 +4011,8 @@
           "name": "prolific_links_remind_by_researchers_id_fk",
           "tableFrom": "prolific_links",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "remind_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["remind_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4458,12 +4081,8 @@
           "name": "reminders_sent_participant_id_participants_id_fk",
           "tableFrom": "reminders_sent",
           "tableTo": "participants",
-          "columnsFrom": [
-            "participant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4473,10 +4092,7 @@
         "reminders_sent_once_a_day": {
           "name": "reminders_sent_once_a_day",
           "nullsNotDistinct": false,
-          "columns": [
-            "participant_id",
-            "sent_on"
-          ]
+          "columns": ["participant_id", "sent_on"]
         }
       },
       "policies": {},
@@ -4562,12 +4178,8 @@
           "name": "researcher_links_researcher_id_researchers_id_fk",
           "tableFrom": "researcher_links",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "researcher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["researcher_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4575,12 +4187,8 @@
           "name": "researcher_links_team_id_teams_id_fk",
           "tableFrom": "researcher_links",
           "tableTo": "teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4588,12 +4196,8 @@
           "name": "researcher_links_created_by_researchers_id_fk",
           "tableFrom": "researcher_links",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4603,9 +4207,7 @@
         "researcher_links_token_hash_unique": {
           "name": "researcher_links_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -4673,12 +4275,8 @@
           "name": "researcher_sessions_researcher_id_researchers_id_fk",
           "tableFrom": "researcher_sessions",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "researcher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["researcher_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4766,12 +4364,8 @@
           "name": "researcher_tokens_researcher_id_researchers_id_fk",
           "tableFrom": "researcher_tokens",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "researcher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["researcher_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4781,9 +4375,7 @@
         "researcher_tokens_token_hash_unique": {
           "name": "researcher_tokens_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -4841,9 +4433,7 @@
         "researchers_email_unique": {
           "name": "researchers_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -4906,12 +4496,8 @@
           "name": "scenario_runs_study_version_id_study_versions_id_fk",
           "tableFrom": "scenario_runs",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5005,12 +4591,8 @@
           "name": "scripted_appeal_answers_study_version_id_study_versions_id_fk",
           "tableFrom": "scripted_appeal_answers",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5018,12 +4600,8 @@
           "name": "scripted_appeal_answers_actor_id_actors_id_fk",
           "tableFrom": "scripted_appeal_answers",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5146,12 +4724,8 @@
           "name": "scripted_auto_rules_study_version_id_study_versions_id_fk",
           "tableFrom": "scripted_auto_rules",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5159,12 +4733,8 @@
           "name": "scripted_auto_rules_actor_id_actors_id_fk",
           "tableFrom": "scripted_auto_rules",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5267,12 +4837,8 @@
           "name": "scripted_bans_study_version_id_study_versions_id_fk",
           "tableFrom": "scripted_bans",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5280,12 +4846,8 @@
           "name": "scripted_bans_banned_actor_id_actors_id_fk",
           "tableFrom": "scripted_bans",
           "tableTo": "actors",
-          "columnsFrom": [
-            "banned_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["banned_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5293,12 +4855,8 @@
           "name": "scripted_bans_actor_id_actors_id_fk",
           "tableFrom": "scripted_bans",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5306,12 +4864,8 @@
           "name": "scripted_bans_space_id_spaces_id_fk",
           "tableFrom": "scripted_bans",
           "tableTo": "spaces",
-          "columnsFrom": [
-            "space_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["space_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5413,12 +4967,8 @@
           "name": "scripted_context_notes_study_version_id_study_versions_id_fk",
           "tableFrom": "scripted_context_notes",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5426,12 +4976,8 @@
           "name": "scripted_context_notes_content_id_content_id_fk",
           "tableFrom": "scripted_context_notes",
           "tableTo": "content",
-          "columnsFrom": [
-            "content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["content_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5525,12 +5071,8 @@
           "name": "scripted_flag_answers_study_version_id_study_versions_id_fk",
           "tableFrom": "scripted_flag_answers",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5538,12 +5080,8 @@
           "name": "scripted_flag_answers_content_id_content_id_fk",
           "tableFrom": "scripted_flag_answers",
           "tableTo": "content",
-          "columnsFrom": [
-            "content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["content_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5551,12 +5089,8 @@
           "name": "scripted_flag_answers_actor_id_actors_id_fk",
           "tableFrom": "scripted_flag_answers",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5675,12 +5209,8 @@
           "name": "scripted_labels_study_version_id_study_versions_id_fk",
           "tableFrom": "scripted_labels",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5688,12 +5218,8 @@
           "name": "scripted_labels_content_id_content_id_fk",
           "tableFrom": "scripted_labels",
           "tableTo": "content",
-          "columnsFrom": [
-            "content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["content_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5701,12 +5227,8 @@
           "name": "scripted_labels_actor_id_actors_id_fk",
           "tableFrom": "scripted_labels",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5818,12 +5340,8 @@
           "name": "scripted_reactions_study_version_id_study_versions_id_fk",
           "tableFrom": "scripted_reactions",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5831,12 +5349,8 @@
           "name": "scripted_reactions_actor_id_actors_id_fk",
           "tableFrom": "scripted_reactions",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5933,12 +5447,8 @@
           "name": "scripted_removals_study_version_id_study_versions_id_fk",
           "tableFrom": "scripted_removals",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5946,12 +5456,8 @@
           "name": "scripted_removals_content_id_content_id_fk",
           "tableFrom": "scripted_removals",
           "tableTo": "content",
-          "columnsFrom": [
-            "content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["content_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5959,12 +5465,8 @@
           "name": "scripted_removals_actor_id_actors_id_fk",
           "tableFrom": "scripted_removals",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6058,12 +5560,8 @@
           "name": "scripted_report_answers_study_version_id_study_versions_id_fk",
           "tableFrom": "scripted_report_answers",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6071,12 +5569,8 @@
           "name": "scripted_report_answers_reported_actor_id_actors_id_fk",
           "tableFrom": "scripted_report_answers",
           "tableTo": "actors",
-          "columnsFrom": [
-            "reported_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reported_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6084,12 +5578,8 @@
           "name": "scripted_report_answers_actor_id_actors_id_fk",
           "tableFrom": "scripted_report_answers",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6188,12 +5678,8 @@
           "name": "seats_world_id_worlds_id_fk",
           "tableFrom": "seats",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6201,12 +5687,8 @@
           "name": "seats_actor_id_actors_id_fk",
           "tableFrom": "seats",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6214,12 +5696,8 @@
           "name": "seats_owner_actor_id_actors_id_fk",
           "tableFrom": "seats",
           "tableTo": "actors",
-          "columnsFrom": [
-            "owner_actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -6227,12 +5705,8 @@
           "name": "seats_made_by_grant_id_commons_grants_id_fk",
           "tableFrom": "seats",
           "tableTo": "commons_grants",
-          "columnsFrom": [
-            "made_by_grant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["made_by_grant_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -6242,9 +5716,7 @@
         "seats_actor_id_unique": {
           "name": "seats_actor_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "actor_id"
-          ]
+          "columns": ["actor_id"]
         }
       },
       "policies": {},
@@ -6326,12 +5798,8 @@
           "name": "sessions_participant_id_participants_id_fk",
           "tableFrom": "sessions",
           "tableTo": "participants",
-          "columnsFrom": [
-            "participant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6403,12 +5871,8 @@
           "name": "simulation_runs_study_version_id_study_versions_id_fk",
           "tableFrom": "simulation_runs",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6460,12 +5924,8 @@
           "name": "space_memberships_world_id_worlds_id_fk",
           "tableFrom": "space_memberships",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6473,12 +5933,8 @@
           "name": "space_memberships_actor_id_actors_id_fk",
           "tableFrom": "space_memberships",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6486,12 +5942,8 @@
           "name": "space_memberships_space_id_spaces_id_fk",
           "tableFrom": "space_memberships",
           "tableTo": "spaces",
-          "columnsFrom": [
-            "space_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["space_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6499,11 +5951,7 @@
       "compositePrimaryKeys": {
         "space_memberships_world_id_actor_id_space_id_pk": {
           "name": "space_memberships_world_id_actor_id_space_id_pk",
-          "columns": [
-            "world_id",
-            "actor_id",
-            "space_id"
-          ]
+          "columns": ["world_id", "actor_id", "space_id"]
         }
       },
       "uniqueConstraints": {},
@@ -6653,12 +6101,8 @@
           "name": "spaces_study_version_id_study_versions_id_fk",
           "tableFrom": "spaces",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6745,12 +6189,8 @@
           "name": "studies_team_id_teams_id_fk",
           "tableFrom": "studies",
           "tableTo": "teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6758,12 +6198,8 @@
           "name": "studies_live_version_id_study_versions_id_fk",
           "tableFrom": "studies",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "live_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["live_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6773,9 +6209,7 @@
         "studies_slug_unique": {
           "name": "studies_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -6925,12 +6359,8 @@
           "name": "study_drafts_study_id_studies_id_fk",
           "tableFrom": "study_drafts",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6938,12 +6368,8 @@
           "name": "study_drafts_based_on_version_id_study_versions_id_fk",
           "tableFrom": "study_drafts",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "based_on_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["based_on_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6951,12 +6377,8 @@
           "name": "study_drafts_created_by_researchers_id_fk",
           "tableFrom": "study_drafts",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6964,12 +6386,8 @@
           "name": "study_drafts_frozen_version_id_study_versions_id_fk",
           "tableFrom": "study_drafts",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "frozen_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["frozen_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7063,12 +6481,8 @@
           "name": "study_exports_study_id_studies_id_fk",
           "tableFrom": "study_exports",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7160,12 +6574,8 @@
           "name": "study_launches_study_id_studies_id_fk",
           "tableFrom": "study_launches",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7173,12 +6583,8 @@
           "name": "study_launches_version_id_study_versions_id_fk",
           "tableFrom": "study_launches",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7262,12 +6668,8 @@
           "name": "study_versions_study_id_studies_id_fk",
           "tableFrom": "study_versions",
           "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7277,10 +6679,7 @@
         "study_versions_study_id_version_unique": {
           "name": "study_versions_study_id_version_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "study_id",
-            "version"
-          ]
+          "columns": ["study_id", "version"]
         }
       },
       "policies": {},
@@ -7316,12 +6715,8 @@
           "name": "team_memberships_team_id_teams_id_fk",
           "tableFrom": "team_memberships",
           "tableTo": "teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7329,12 +6724,8 @@
           "name": "team_memberships_researcher_id_researchers_id_fk",
           "tableFrom": "team_memberships",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "researcher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["researcher_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7342,10 +6733,7 @@
       "compositePrimaryKeys": {
         "team_memberships_team_id_researcher_id_pk": {
           "name": "team_memberships_team_id_researcher_id_pk",
-          "columns": [
-            "team_id",
-            "researcher_id"
-          ]
+          "columns": ["team_id", "researcher_id"]
         }
       },
       "uniqueConstraints": {},
@@ -7400,12 +6788,8 @@
           "name": "team_videos_team_id_teams_id_fk",
           "tableFrom": "team_videos",
           "tableTo": "teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7413,12 +6797,8 @@
           "name": "team_videos_uploaded_by_researchers_id_fk",
           "tableFrom": "team_videos",
           "tableTo": "researchers",
-          "columnsFrom": [
-            "uploaded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["uploaded_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -7426,10 +6806,7 @@
       "compositePrimaryKeys": {
         "team_videos_team_id_key_pk": {
           "name": "team_videos_team_id_key_pk",
-          "columns": [
-            "team_id",
-            "key"
-          ]
+          "columns": ["team_id", "key"]
         }
       },
       "uniqueConstraints": {},
@@ -7531,9 +6908,7 @@
         "teams_slug_unique": {
           "name": "teams_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -7671,12 +7046,8 @@
           "name": "uploads_world_id_worlds_id_fk",
           "tableFrom": "uploads",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7684,12 +7055,8 @@
           "name": "uploads_participant_id_participants_id_fk",
           "tableFrom": "uploads",
           "tableTo": "participants",
-          "columnsFrom": [
-            "participant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7699,9 +7066,7 @@
         "uploads_key_unique": {
           "name": "uploads_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "policies": {},
@@ -7765,12 +7130,8 @@
           "name": "world_memberships_world_id_worlds_id_fk",
           "tableFrom": "world_memberships",
           "tableTo": "worlds",
-          "columnsFrom": [
-            "world_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["world_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7778,12 +7139,8 @@
           "name": "world_memberships_participant_id_participants_id_fk",
           "tableFrom": "world_memberships",
           "tableTo": "participants",
-          "columnsFrom": [
-            "participant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7791,12 +7148,8 @@
           "name": "world_memberships_actor_id_actors_id_fk",
           "tableFrom": "world_memberships",
           "tableTo": "actors",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7804,10 +7157,7 @@
       "compositePrimaryKeys": {
         "world_memberships_world_id_participant_id_pk": {
           "name": "world_memberships_world_id_participant_id_pk",
-          "columns": [
-            "world_id",
-            "participant_id"
-          ]
+          "columns": ["world_id", "participant_id"]
         }
       },
       "uniqueConstraints": {},
@@ -7914,12 +7264,8 @@
           "name": "worlds_study_version_id_study_versions_id_fk",
           "tableFrom": "worlds",
           "tableTo": "study_versions",
-          "columnsFrom": [
-            "study_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["study_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -7927,12 +7273,8 @@
           "name": "worlds_made_by_grant_id_commons_grants_id_fk",
           "tableFrom": "worlds",
           "tableTo": "commons_grants",
-          "columnsFrom": [
-            "made_by_grant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["made_by_grant_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }

@@ -9,6 +9,7 @@ import {
 import { type Database, schema, type Transaction } from "@truman3/db";
 import { and, count, eq, isNull } from "drizzle-orm";
 import type { Grant } from "./grant.ts";
+import { seatsIn } from "./seats.ts";
 
 /** Worlds made on request through a commons grant: making one, and saying how it is. ADR 110. */
 
@@ -98,8 +99,7 @@ export async function describeWorld(
     simulated: false,
     state: worldState(world, people, now),
     people,
-    // Seats come with the next door.
-    seats: 0,
+    seats: await seatsIn(db, world.id),
     now: now.toISOString(),
   };
 }

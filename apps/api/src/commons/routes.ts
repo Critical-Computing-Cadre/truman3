@@ -4,19 +4,22 @@ import {
   COMMONS_CONTRACT,
   JoinLink,
   NewJoinLink,
+  NewSeat,
   NewWorld,
   Refusal,
+  Seat,
   World,
 } from "@truman3/core";
 import { schema } from "@truman3/db";
 import { eq } from "drizzle-orm";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { studyAddress } from "../admin/addresses.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { realClock } from "../participants/session.ts";
 import { createRateLimiter } from "../rate-limit.ts";
 import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
+import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
 import { changeWorld, describeWorld, findMadeWorld, makeWorld } from "./worlds.ts";
 
 /**
@@ -28,6 +31,11 @@ import { changeWorld, describeWorld, findMadeWorld, makeWorld } from "./worlds.t
 const CALLS_PER_MINUTE = 600;
 
 export type CommonsEnv = { Variables: { grant: Grant } };
+
+type SeatContext = Context<
+  CommonsEnv,
+  "/commons/v0/seats/:seatId" | "/commons/v0/seats/:seatId/pause"
+>;
 
 const refusal = (description: string) => ({
   description,
@@ -99,6 +107,46 @@ const makeJoinLinkRoute = createRoute({
     ...refusals,
   },
 });
+
+const seatReply = {
+  200: { description: "The seat", content: { "application/json": { schema: Seat } } },
+  ...refusals,
+};
+const seatParams = z.object({ seatId: z.string() });
+
+const makeSeatRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/worlds/{worldId}/seats",
+  summary: "Put a member account in a world, for something outside Truman to act as",
+  security: [{ grant: [] }],
+  request: {
+    params: worldParams,
+    body: { required: true, content: { "application/json": { schema: NewSeat } } },
+  },
+  responses: seatReply,
+});
+
+const changeSeatRoute = (action: "pause" | "resume", summary: string) =>
+  createRoute({
+    method: "post",
+    path: `/commons/v0/seats/{seatId}/${action}`,
+    summary,
+    security: [{ grant: [] }],
+    request: { params: seatParams },
+    responses: seatReply,
+  });
+
+const removeSeatRoute = createRoute({
+  method: "delete",
+  path: "/commons/v0/seats/{seatId}",
+  summary: "Remove a seat for good. What it wrote stays",
+  security: [{ grant: [] }],
+  request: { params: seatParams },
+  responses: seatReply,
+});
+
+const WRONG_SEAT = "That isn't a seat of this grant's study.";
+const REMOVED_SEAT = "That seat has been removed.";
 
 const WRONG_STUDY = "That isn't a world of this grant's study.";
 
@@ -191,6 +239,38 @@ export function createCommonsRoutes({
       return c.json(await describeWorld(db, changed, clock()), 200);
     });
   }
+
+  app.openapi(makeSeatRoute, async (c) => {
+    const grant = c.get("grant");
+    const world = await findMadeWorld(db, grant, c.req.valid("param").worldId);
+    if (!world) {
+      return refuse(c, 403, "wrong-study", WRONG_STUDY);
+    }
+    const made = await makeSeat(db, grant, world, c.req.valid("json"), clock());
+    if ("problem" in made) {
+      return made.closed
+        ? refuse(c, 409, "world-closed", made.problem)
+        : refuse(c, 422, "invalid", made.problem);
+    }
+    return c.json(await describeSeat(db, made.seat), 200);
+  });
+
+  const seatChange = (action: "pause" | "resume" | "remove") => async (c: SeatContext) => {
+    const seat = await findSeat(db, c.get("grant"), c.req.param("seatId"));
+    if (!seat) {
+      return refuse(c, 403, "wrong-study", WRONG_SEAT);
+    }
+    if (seat === "removed") {
+      return refuse(c, 404, "not-found", REMOVED_SEAT);
+    }
+    return c.json(await describeSeat(db, await changeSeat(db, seat, action, clock())), 200);
+  };
+  app.openapi(
+    changeSeatRoute("pause", "Stop a seat acting, until it's resumed"),
+    seatChange("pause"),
+  );
+  app.openapi(changeSeatRoute("resume", "Let a paused seat act again"), seatChange("resume"));
+  app.openapi(removeSeatRoute, seatChange("remove"));
 
   app.openapi(makeJoinLinkRoute, async (c) => {
     const grant = c.get("grant");
