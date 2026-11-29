@@ -339,6 +339,8 @@ export const TEMPLATES = {
     layout: "live",
     features: {
       ...noFeatures,
+      // A stream has a title, as these sites give them.
+      titles: true,
       following: true,
       followCounts: true,
       badges: true,

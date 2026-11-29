@@ -265,6 +265,11 @@ export const studySettingsSchema = z.strictObject({
   }),
   length: z.strictObject({ days: z.number().positive() }),
   /**
+   * How long someone can be away before coming back counts as a new visit, in minutes. A live
+   * stream site decides what's on by visit (ADR 112). 30 unless a study says.
+   */
+  visitGapMinutes: z.number().int().min(1).max(1440).default(30),
+  /**
    * Shared worlds: several participants in one world, who see each other. A world fills up to `size`
    * people, and starts when it's full or when `waitMinutes` have passed since its first person
    * joined, with whoever's there. Everyone in a world is in its condition. Without this, everyone

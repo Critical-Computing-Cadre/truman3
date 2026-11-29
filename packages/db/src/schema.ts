@@ -477,6 +477,28 @@ export const seats = pgTable(
   ],
 );
 
+/**
+ * A participant's visits: stretches of use with no gap longer than the study allows (30 minutes
+ * unless it says otherwise). A live stream site decides what's on by visit (ADR 112). A row is
+ * made the first time something asks, and its last-seen time moves while they keep coming back.
+ */
+export const visits = pgTable(
+  "visits",
+  {
+    worldId: uuid("world_id")
+      .notNull()
+      .references(() => worlds.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    /** From 1. */
+    number: integer().notNull(),
+    startedAt: time("started_at").notNull(),
+    lastSeenAt: time("last_seen_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.worldId, table.actorId, table.number] })],
+);
+
 export const worldMemberships = pgTable(
   "world_memberships",
   {
