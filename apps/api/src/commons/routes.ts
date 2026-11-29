@@ -11,6 +11,7 @@ import {
   NewJoinLink,
   NewSeat,
   NewWorld,
+  RecordPage,
   Refusal,
   Seat,
   World,
@@ -26,6 +27,7 @@ import { act, look, type Site, whyNot } from "./act.ts";
 import { catalogFor } from "./catalog.ts";
 import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
+import { readRecord } from "./record.ts";
 import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
 import { changeWorld, describeWorld, findMadeWorld, makeWorld } from "./worlds.ts";
 
@@ -197,6 +199,28 @@ const lookRoute = createRoute({
   },
 });
 
+const recordRoute = createRoute({
+  method: "get",
+  path: "/commons/v0/worlds/{worldId}/record",
+  summary: "What happened in a world, oldest first, after a cursor",
+  security: [{ grant: [] }],
+  request: {
+    params: worldParams,
+    query: z.object({
+      /** The `next` of the last page read. Leave out to start from the beginning. */
+      after: z.string().regex(/^\d+$/).optional(),
+      limit: z.coerce.number().int().min(1).max(500).default(100),
+    }),
+  },
+  responses: {
+    200: {
+      description: "A page of events",
+      content: { "application/json": { schema: RecordPage } },
+    },
+    ...refusals,
+  },
+});
+
 const WRONG_SEAT = "That isn't a seat of this grant's study.";
 const REMOVED_SEAT = "That seat has been removed.";
 
@@ -251,8 +275,8 @@ export function createCommonsRoutes(
         platform: "truman3",
         doors: {
           worlds: true,
-          seats: false,
-          record: false,
+          seats: true,
+          record: true,
           clock: false,
           civic: false,
           scheduled: false,
@@ -415,6 +439,18 @@ export function createCommonsRoutes(
       return c.json(done, 200);
     });
   }
+
+  app.openapi(recordRoute, async (c) => {
+    const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
+    if (!world) {
+      return refuse(c, 403, "wrong-study", WRONG_STUDY);
+    }
+    const { after, limit } = c.req.valid("query");
+    return c.json(
+      await readRecord(db, world.id, { after: Number(after ?? 0), limit, now: clock() }),
+      200,
+    );
+  });
 
   app.openapi(makeJoinLinkRoute, async (c) => {
     const grant = c.get("grant");

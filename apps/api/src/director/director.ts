@@ -9,7 +9,7 @@ import {
   featuresFor,
   formatStudyTime,
 } from "@truman3/core";
-import { type Database, schema, type Transaction } from "@truman3/db";
+import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { parseBeats } from "@truman3/study-files";
 import type { Writer } from "@truman3/writer";
 import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
@@ -894,6 +894,27 @@ async function fire(
         writing,
       })
       .where(eq(schema.beatRuns.id, run.id));
+    // In a world made on request, what the cast writes as it runs is part of the world's record
+    // (ADR 111). Elsewhere it's in the content table alone, as it always was.
+    if (done.contentId && context.worldClosesAt) {
+      const [written] = await tx
+        .select({ kind: schema.content.kind, authorActorId: schema.content.authorActorId })
+        .from(schema.content)
+        .where(eq(schema.content.id, done.contentId));
+      if (written && (written.kind === "post" || written.kind === "comment")) {
+        await recordEvent(tx, {
+          type: "content.created",
+          payload: { kind: written.kind },
+          worldId: context.worldId,
+          studyVersionId: context.studyVersionId,
+          conditionId: context.conditionId,
+          actorId: written.authorActorId,
+          targetContentId: done.contentId,
+          source: writing ? "llm" : "script",
+          occurredAt: at,
+        });
+      }
+    }
     const made = done.contentId ?? done.targetContentId;
     await scheduleFollowers(tx, context, cues, beat.id, run.id, made, at);
   });

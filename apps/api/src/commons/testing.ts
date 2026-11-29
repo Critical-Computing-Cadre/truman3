@@ -147,8 +147,8 @@ flow: [{ step: feed }, { step: exit }]
     json("POST", `/studies/${slug}/enter`, {}, { externalId, ...(link ? { link } : {}) });
 
   /** Someone who arrived through a join link, and what they can do as a participant. */
-  const person = async (slug: string, link?: string) => {
-    const entered = await enter(slug, link);
+  const person = async (slug: string, link?: string, externalId?: string) => {
+    const entered = await enter(slug, link, externalId);
     const cookie = cookieOf(entered);
     const post = (text: string) => {
       const form = new FormData();

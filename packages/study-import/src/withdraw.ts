@@ -1,6 +1,6 @@
-import { type Database, schema } from "@truman3/db";
+import { type Database, recordEvent, schema } from "@truman3/db";
 import type { Storage } from "@truman3/storage";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 export type WithdrawResult =
   | { status: "not-found" }
@@ -23,9 +23,37 @@ export async function deleteParticipant(
     .from(schema.worldMemberships)
     .where(eq(schema.worldMemberships.participantId, participantId));
 
-  const [row] = await db.execute<{ deleted: number }>(
-    sql`select delete_participant_data(${participantId}, ${reason}, ${requestedBy}) as deleted`,
-  );
+  // Where they were in a world made on request, the world's record gets told (ADR 111). Their own
+  // events go with them, so this one names them by the ID those carried, and has no participant.
+  const made = await db
+    .select({
+      worldId: schema.worlds.id,
+      studyVersionId: schema.worlds.studyVersionId,
+      actorId: schema.worldMemberships.actorId,
+    })
+    .from(schema.worldMemberships)
+    .innerJoin(schema.worlds, eq(schema.worlds.id, schema.worldMemberships.worldId))
+    .where(
+      and(eq(schema.worldMemberships.participantId, participantId), isNotNull(schema.worlds.size)),
+    );
+
+  const row = await db.transaction(async (tx) => {
+    const [deleted] = await tx.execute<{ deleted: number }>(
+      sql`select delete_participant_data(${participantId}, ${reason}, ${requestedBy}) as deleted`,
+    );
+    for (const world of made) {
+      await recordEvent(tx, {
+        type: "member.withdrawn",
+        payload: { pseudonym: participantId },
+        worldId: world.worldId,
+        studyVersionId: world.studyVersionId,
+        actorId: world.actorId,
+        source: "system",
+        occurredAt: new Date(),
+      });
+    }
+    return deleted;
+  });
 
   let filesDeleted = 0;
   for (const { worldId } of worlds) {

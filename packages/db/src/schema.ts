@@ -961,10 +961,19 @@ export const events = pgTable(
     clientEventId: uuid("client_event_id"),
     occurredAt: time("occurred_at").notNull(),
     recordedAt: time("recorded_at").notNull().defaultNow(),
+    /**
+     * In a world made on request, the event's place in that world's record (ADR 111). The database
+     * numbers it as it's saved, one at a time for each world, so a later number is never saved
+     * before an earlier one and a reader holding a cursor can't miss an event. Empty elsewhere.
+     */
+    recordSeq: bigint("record_seq", { mode: "number" }),
   },
   (table) => [
     unique().on(table.worldId, table.clientEventId),
     index("events_world").on(table.worldId, table.id),
+    index("events_world_record")
+      .on(table.worldId, table.recordSeq)
+      .where(sql`${table.recordSeq} is not null`),
     index("events_participant").on(table.participantId, table.id),
     index("events_version_type").on(table.studyVersionId, table.type, table.id),
     check(

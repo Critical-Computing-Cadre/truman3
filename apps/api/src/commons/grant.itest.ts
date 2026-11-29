@@ -22,8 +22,8 @@ const ABOUT = {
   platform: "truman3",
   doors: {
     worlds: true,
-    seats: false,
-    record: false,
+    seats: true,
+    record: true,
     clock: false,
     civic: false,
     scheduled: false,
