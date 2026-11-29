@@ -119,7 +119,8 @@ A visit you gave no stream has every channel offline. Checking your study warns 
 
 A chat runs beside each stream. The lines you script go by in step with the video, the participant can join in, and people in your cast can answer them.
 
-- **Scripted lines** go in a sheet, `chat.csv`: which stream (`stream`, the post's id), who says it (`actor`), how far into the stream (`seconds`, such as `90` or `1:30`), and what they say (`text`). A `condition` column limits a line to some conditions. A stream can have up to 5,000.
+- **You can write the chat in the builder.** Open a stream's **Details** and press **Edit its chat**. You get the video, the chat as it stands at the video's moment, and every line by time. [A live stream study](/guide/live-streams) walks through it.
+- **Or script it** in a sheet, `chat.csv`: which stream (`stream`, the post's id), who says it (`actor`), how far into the stream (`seconds`, such as `90` or `1:30`), and what they say (`text`). A `condition` column limits a line to some conditions. A stream can have up to 5,000.
 - **Someone who arrives partway through** sees the last 30 seconds of chat, and then each line as the stream reaches it.
 - **The participant's own lines** can be up to 200 characters, and show at once.
 - **Answers** are beats. A beat can wait for the participant to chat, or for a moment in the stream. See [Making things happen](/guide/beats).

@@ -184,6 +184,7 @@ const SHEETS: Record<UploadSheet, Sheet> = {
       { name: "seconds" },
       { name: "text" },
       condition,
+      { name: "removed_at" },
     ],
     // The sample posts aren't streams, so there's no example line that would check out with them.
     examples: [],
