@@ -10,6 +10,7 @@ import { createAgentRoutes } from "./admin/agent.ts";
 import { createArchiveRoutes } from "./admin/archive.ts";
 import { createBundleRoutes } from "./admin/bundles.ts";
 import { createChristofRoutes } from "./admin/christof.ts";
+import { createCommonsAdminRoutes } from "./admin/commons.ts";
 import { createCommunityRoutes } from "./admin/community.ts";
 import { createDraftRoutes } from "./admin/drafts.ts";
 import { createHostingRoutes } from "./admin/hosting.ts";
@@ -29,6 +30,7 @@ import { createSheetRoutes } from "./admin/sheets.ts";
 import { createSimulationRoutes } from "./admin/simulations.ts";
 import { createTeamAiRoutes } from "./admin/team-ai.ts";
 import { agentLimits, createTokenRoutes } from "./admin/tokens.ts";
+import { createCommonsRoutes } from "./commons/routes.ts";
 import { describeError } from "./errors.ts";
 import { createFeedRoutes } from "./feed/routes.ts";
 import { createFlowRoutes } from "./flow/routes.ts";
@@ -132,6 +134,8 @@ export function createApp({
   app.route("/", createTeamAiRoutes(participantDependencies));
   app.route("/", createKeyEventRoutes(participantDependencies));
   app.route("/", createTokenRoutes(participantDependencies));
+  app.route("/", createCommonsAdminRoutes(participantDependencies));
+  app.route("/", createCommonsRoutes(participantDependencies));
   // The agent calls this same API, in this process, with a token made for its run.
   app.route(
     "/",
