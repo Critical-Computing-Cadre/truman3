@@ -1,4 +1,5 @@
 import { schema } from "@truman3/db";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createStreamsTest, type StreamsTest } from "./testing.ts";
 
@@ -154,5 +155,76 @@ describe("a stream's chat", () => {
     t.wait(25);
     expect(await here()).toBeUndefined();
     t.wait(-25);
+  });
+});
+
+describe("chatting", () => {
+  const sent = async (worldId: string) =>
+    (await t.db.select().from(schema.events).where(eq(schema.events.worldId, worldId))).filter(
+      ({ type, payload }) =>
+        type === "content.created" && (payload as { kind?: string }).kind === "chat",
+    );
+
+  it("puts their line in chat at once, and records it with how far in the stream was", async () => {
+    const { someone, here } = await setUp();
+    const context = await someone.context();
+    const first = await here();
+    const response = await someone.post("/streams/ann/chat", { text: "  hello everyone  " });
+    expect(response.status).toBe(200);
+    const line = (await response.json()) as Line;
+    expect(line).toMatchObject({ text: "hello everyone", at: 720, author: { isViewer: true } });
+
+    const next = await here({ arrivedAfter: first?.arrivedAfter });
+    expect(next?.arrived.map(({ id }) => id)).toEqual([line.id]);
+    const events = await sent(context.worldId);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      payload: { kind: "chat", secondsIn: 720 },
+      targetContentId: line.id,
+      source: "participant",
+    });
+  });
+
+  it("is one line and one event when the same request is sent twice", async () => {
+    const { someone } = await setUp();
+    const context = await someone.context();
+    const body = {
+      text: "only once",
+      clientEventId: crypto.randomUUID(),
+      occurredAt: t.now().toISOString(),
+    };
+    const [first, again] = await Promise.all([
+      someone.post("/streams/ann/chat", body),
+      someone.post("/streams/ann/chat", body),
+    ]);
+    const third = await someone.post("/streams/ann/chat", body);
+    const ids = await Promise.all(
+      [first, again, third].map(async (response) => {
+        expect(response.status).toBe(200);
+        return ((await response.json()) as Line).id;
+      }),
+    );
+    expect(new Set(ids).size).toBe(1);
+    expect(await sent(context.worldId)).toHaveLength(1);
+  });
+
+  it("refuses an empty line, and one over 200 characters", async () => {
+    const { someone } = await setUp();
+    expect((await someone.post("/streams/ann/chat", { text: "   " })).status).toBe(400);
+    expect((await someone.post("/streams/ann/chat", { text: "x".repeat(201) })).status).toBe(400);
+    expect((await someone.post("/streams/ann/chat", { text: "x".repeat(200) })).status).toBe(200);
+  });
+
+  it("takes nothing for a stream that hasn't started, has ended, or isn't there", async () => {
+    const { someone } = await setUp();
+    const context = await someone.context();
+    const early = await someone.post("/streams/ben/chat", { text: "too soon" });
+    expect(early.status).toBe(409);
+    expect(await early.json()).toEqual({ error: "This stream isn't live right now." });
+    expect((await someone.post("/streams/nobody/chat", { text: "hello?" })).status).toBe(404);
+    t.wait(25);
+    expect((await someone.post("/streams/ann/chat", { text: "too late" })).status).toBe(409);
+    t.wait(-25);
+    expect(await sent(context.worldId)).toEqual([]);
   });
 });

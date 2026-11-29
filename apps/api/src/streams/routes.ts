@@ -14,7 +14,14 @@ import { actionMetaSchema } from "../actions/request.ts";
 import { feedAttachment, mediaUrl, pictureUrlOf } from "../feed/build.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { type PersonContext, personFromRequest, realClock } from "../participants/session.ts";
-import { chatAskSchema, chatSchema, loadChat } from "./chat.ts";
+import {
+  chatAskSchema,
+  chatLineSchema,
+  chatSchema,
+  chatSendSchema,
+  loadChat,
+  sendChat,
+} from "./chat.ts";
 import { currentVisit } from "./visits.ts";
 
 /**
@@ -346,6 +353,31 @@ async function noteHere(
   });
 }
 
+const chatRoute = createRoute({
+  method: "post",
+  path: "/streams/{username}/chat",
+  summary: "Say something in a live stream's chat",
+  request: {
+    params: z.object({ username: z.string() }),
+    body: {
+      required: true,
+      content: { "application/json": { schema: actionMetaSchema.extend(chatSendSchema.shape) } },
+    },
+  },
+  responses: {
+    200: { description: "Their line", content: { "application/json": { schema: chatLineSchema } } },
+    400: {
+      description: "Empty, or too long",
+      content: { "application/json": { schema: errorSchema } },
+    },
+    409: {
+      description: "The stream isn't live",
+      content: { "application/json": { schema: errorSchema } },
+    },
+    ...errors,
+  },
+});
+
 export function createStreamRoutes({
   db,
   mediaPublicUrl,
@@ -411,6 +443,46 @@ export function createStreamRoutes({
       now,
     );
     return c.json({ ...forPage(channel), chat }, 200);
+  });
+
+  /** The channel's stream, if it's live for this participant now, or what to answer instead. */
+  async function liveStream(context: PersonContext, username: string, now: Date) {
+    if (layoutFor(context.settings) !== "live") {
+      return { problem: [notHere, 404] as const };
+    }
+    const { visit, channels } = await loadChannels(db, context, mediaPublicUrl, now);
+    const channel = channels.find((candidate) => candidate.username === username);
+    if (!channel) {
+      return { problem: [notHere, 404] as const };
+    }
+    if (channel.stream?.status !== "live") {
+      return { problem: [{ error: "This stream isn't live right now." }, 409] as const };
+    }
+    const { id, secondsIn, startedAt } = channel.stream;
+    return { stream: { id, secondsIn, startedAt: new Date(startedAt) }, visit };
+  }
+
+  app.openapi(chatRoute, async (c) => {
+    const context = await personFromRequest(c, db, clock());
+    if (!context) {
+      return c.json(pleaseSignIn, 401);
+    }
+    const now = clock();
+    const found = await liveStream(context, c.req.valid("param").username, now);
+    if ("problem" in found) {
+      const [body, status] = found.problem;
+      return c.json(body, status);
+    }
+    const { text, clientEventId } = c.req.valid("json");
+    const line = await sendChat(
+      db,
+      context,
+      found.stream,
+      { text, clientEventId },
+      mediaPublicUrl,
+      now,
+    );
+    return c.json(line, 200);
   });
 
   return app;

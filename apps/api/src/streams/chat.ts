@@ -1,4 +1,6 @@
-import { type Database, schema } from "@truman3/db";
+import { randomUUID } from "node:crypto";
+import { MAX_CHAT_LENGTH } from "@truman3/core";
+import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { and, asc, eq, gt, gte, inArray, isNull, lte } from "drizzle-orm";
 import { z } from "zod";
 import { pictureUrlOf } from "../feed/build.ts";
@@ -193,4 +195,85 @@ export async function loadChat(
     scriptedThrough: through,
     arrivedAfter: now.toISOString(),
   };
+}
+
+/** What a participant sends to chat. */
+export const chatSendSchema = z.object({ text: z.string().trim().min(1).max(MAX_CHAT_LENGTH) });
+
+/** Thrown inside a transaction to undo it when the line turns out to be a repeat. */
+class RepeatedLine extends Error {}
+
+/**
+ * Says something in a live stream's chat, as the participant. The same request sent again, as a
+ * retry is, gives back the first line and says nothing new. `afterSaved` runs in the same
+ * transaction, for whatever their line sets off.
+ */
+export async function sendChat(
+  db: Database,
+  context: PersonContext,
+  stream: { id: string; secondsIn: number; startedAt: Date },
+  { text, clientEventId }: { text: string; clientEventId: string },
+  mediaPublicUrl: string,
+  now: Date,
+  afterSaved?: (tx: Transaction, lineId: string) => Promise<void>,
+): Promise<ChatLine> {
+  const id = randomUUID();
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.content).values({
+        id,
+        studyVersionId: context.studyVersionId,
+        worldId: context.worldId,
+        authorActorId: context.actorId,
+        kind: "chat",
+        body: text,
+        parentId: stream.id,
+        visibleAt: now,
+      });
+      const recorded = await recordEvent(tx, {
+        type: "content.created",
+        payload: { kind: "chat", secondsIn: Math.max(0, Math.floor(stream.secondsIn)) },
+        worldId: context.worldId,
+        studyVersionId: context.studyVersionId,
+        participantId: context.participantId,
+        conditionId: context.conditionId,
+        actorId: context.actorId,
+        targetContentId: id,
+        source: "participant",
+        occurredAt: now,
+        clientEventId,
+      });
+      if (!recorded) {
+        throw new RepeatedLine();
+      }
+      await afterSaved?.(tx, id);
+    });
+  } catch (error) {
+    if (!(error instanceof RepeatedLine)) {
+      throw error;
+    }
+  }
+  // The line this request made, now or the first time it was sent.
+  const [row] = await db
+    .select({ line: schema.content })
+    .from(schema.events)
+    .innerJoin(schema.content, eq(schema.content.id, schema.events.targetContentId))
+    .where(
+      and(
+        eq(schema.events.worldId, context.worldId),
+        eq(schema.events.clientEventId, clientEventId),
+      ),
+    );
+  if (!row) {
+    throw new Error("The chat line wasn't saved.");
+  }
+  const startMs = stream.startedAt.getTime();
+  const [line] = await asLines(
+    db,
+    context,
+    [row.line],
+    (saved) => Math.max(0, ((saved.visibleAt?.getTime() ?? startMs) - startMs) / 1000),
+    mediaPublicUrl,
+  );
+  return line as ChatLine;
 }
