@@ -209,6 +209,15 @@ export const eventPayloadSchemas = {
    * events carried there. ADR 111.
    */
   "member.withdrawn": z.strictObject({ pseudonym: z.string() }),
+  /**
+   * They opened a live channel on a live stream site (ADR 112). `secondsIn` is how far into the
+   * stream it was, and `visit` which of their visits. How long they stayed is in the stream's
+   * spells, which the server keeps, since a browser can't be relied on to say when it left.
+   */
+  "stream.joined": z.strictObject({
+    secondsIn: z.number().nonnegative(),
+    visit: z.number().int().positive(),
+  }),
   /** Which space, by its key in the study. */
   "space.joined": z.strictObject({ space: z.string() }),
   "space.left": z.strictObject({ space: z.string() }),

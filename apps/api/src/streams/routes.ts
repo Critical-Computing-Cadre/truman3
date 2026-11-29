@@ -8,8 +8,9 @@ import {
   streamAt,
   viewersAt,
 } from "@truman3/core";
-import { type Database, schema } from "@truman3/db";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { type Database, recordEvent, schema } from "@truman3/db";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { actionMetaSchema } from "../actions/request.ts";
 import { feedAttachment, mediaUrl, pictureUrlOf } from "../feed/build.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { type PersonContext, personFromRequest, realClock } from "../participants/session.ts";
@@ -255,6 +256,87 @@ export async function loadChannels(
 export const forPage = ({ streamId: _streamId, ...channel }: Channel & { streamId?: string }) =>
   channel;
 
+/** How long the page can go quiet before coming back counts as joining again. */
+const SPELL_GAP_MS = 15 * 1000;
+
+const hereRoute = createRoute({
+  method: "post",
+  path: "/streams/{username}/here",
+  summary:
+    "Say a channel's page is open. Answers with the channel, and keeps the record of being there",
+  request: {
+    params: z.object({ username: z.string() }),
+    body: { required: true, content: { "application/json": { schema: actionMetaSchema } } },
+  },
+  responses: {
+    200: { description: "The channel", content: { "application/json": { schema: channelSchema } } },
+    ...errors,
+  },
+});
+
+/**
+ * Notes that someone is on a live stream now: moves their open spell on, or starts a new one if
+ * they've been away from it, which is recorded as joining.
+ */
+async function noteHere(
+  db: Database,
+  context: PersonContext,
+  stream: { id: string; secondsIn: number; visit: number },
+  clientEventId: string,
+  now: Date,
+) {
+  const secondsIn = Math.floor(stream.secondsIn);
+  await db.transaction(async (tx) => {
+    const [open] = await tx
+      .select()
+      .from(schema.streamSpells)
+      .where(
+        and(
+          eq(schema.streamSpells.worldId, context.worldId),
+          eq(schema.streamSpells.actorId, context.actorId),
+          eq(schema.streamSpells.contentId, stream.id),
+        ),
+      )
+      .orderBy(desc(schema.streamSpells.lastSeenAt))
+      .limit(1)
+      .for("update");
+    if (open && now.getTime() - open.lastSeenAt.getTime() <= SPELL_GAP_MS) {
+      await tx
+        .update(schema.streamSpells)
+        .set({ lastSeenAt: now, lastSecondsIn: secondsIn })
+        .where(eq(schema.streamSpells.id, open.id));
+      return;
+    }
+    const recorded = await recordEvent(tx, {
+      type: "stream.joined",
+      payload: { secondsIn, visit: stream.visit },
+      worldId: context.worldId,
+      studyVersionId: context.studyVersionId,
+      participantId: context.participantId,
+      conditionId: context.conditionId,
+      actorId: context.actorId,
+      targetContentId: stream.id,
+      source: "participant",
+      occurredAt: now,
+      clientEventId,
+    });
+    // A repeat of the same request, such as a retry, already started this spell.
+    if (!recorded) {
+      return;
+    }
+    await tx.insert(schema.streamSpells).values({
+      worldId: context.worldId,
+      actorId: context.actorId,
+      contentId: stream.id,
+      visit: stream.visit,
+      joinedAt: now,
+      joinedSecondsIn: secondsIn,
+      lastSeenAt: now,
+      lastSecondsIn: secondsIn,
+    });
+  });
+}
+
 export function createStreamRoutes({
   db,
   mediaPublicUrl,
@@ -288,6 +370,33 @@ export function createStreamRoutes({
     const { channels } = await loadChannels(db, context, mediaPublicUrl, clock(), username);
     const channel = channels.find((candidate) => candidate.username === username);
     return channel ? c.json(forPage(channel), 200) : c.json(notHere, 404);
+  });
+
+  app.openapi(hereRoute, async (c) => {
+    const context = await personFromRequest(c, db, clock());
+    if (!context) {
+      return c.json(pleaseSignIn, 401);
+    }
+    const { username } = c.req.valid("param");
+    if (layoutFor(context.settings) !== "live") {
+      return c.json(notHere, 404);
+    }
+    const now = clock();
+    const { visit, channels } = await loadChannels(db, context, mediaPublicUrl, now, username);
+    const channel = channels.find((candidate) => candidate.username === username);
+    if (!channel) {
+      return c.json(notHere, 404);
+    }
+    if (channel.stream?.status === "live") {
+      await noteHere(
+        db,
+        context,
+        { id: channel.stream.id, secondsIn: channel.stream.secondsIn, visit },
+        c.req.valid("json").clientEventId,
+        now,
+      );
+    }
+    return c.json(forPage(channel), 200);
   });
 
   return app;

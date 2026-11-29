@@ -499,6 +499,36 @@ export const visits = pgTable(
   (table) => [primaryKey({ columns: [table.worldId, table.actorId, table.number] })],
 );
 
+/**
+ * A spell of being on a stream (ADR 112): from when someone opened a live channel to when their
+ * page last said it was still there. The page says so every few seconds, so this is right to
+ * within a few seconds even if a phone kills the tab. A gap starts a new spell.
+ */
+export const streamSpells = pgTable(
+  "stream_spells",
+  {
+    id: id(),
+    worldId: uuid("world_id")
+      .notNull()
+      .references(() => worlds.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    /** The stream: a post with a video. */
+    contentId: uuid("content_id")
+      .notNull()
+      .references(() => content.id),
+    /** Which of their visits it was on. */
+    visit: integer().notNull(),
+    joinedAt: time("joined_at").notNull(),
+    /** How far into the stream it was when they joined, in seconds. */
+    joinedSecondsIn: integer("joined_seconds_in").notNull(),
+    lastSeenAt: time("last_seen_at").notNull(),
+    lastSecondsIn: integer("last_seconds_in").notNull(),
+  },
+  (table) => [index("stream_spells_actor").on(table.worldId, table.actorId, table.lastSeenAt)],
+);
+
 export const worldMemberships = pgTable(
   "world_memberships",
   {
