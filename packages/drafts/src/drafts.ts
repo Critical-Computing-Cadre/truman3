@@ -2,13 +2,14 @@ import {
   type Attachment,
   DEFAULT_TEMPLATE,
   hasErrors,
+  MAX_CHAT_LINES,
   type StudyIssue,
   type StudySettings,
   validateStudy,
 } from "@truman3/core";
 import { type Database, schema, type Transaction } from "@truman3/db";
 import { freezeStudy } from "@truman3/study-import";
-import { and, asc, eq, inArray, isNull, max, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import { draftToDefinition } from "./definition.ts";
 import { type DraftItem, type ItemKind, itemDataSchemas, type Provenance } from "./items.ts";
 import {
@@ -575,6 +576,38 @@ async function itemExists(tx: Transaction, draftId: string, kind: ItemKind, id: 
   return row !== undefined;
 }
 
+/** Whether a post in the draft is a stream, which is what a chat line belongs to (ADR 113). */
+async function isStream(tx: Transaction, draftId: string, id: string) {
+  const [row] = await tx
+    .select({ data: schema.draftItems.data })
+    .from(schema.draftItems)
+    .where(
+      and(
+        eq(schema.draftItems.id, id),
+        eq(schema.draftItems.draftId, draftId),
+        eq(schema.draftItems.kind, "post"),
+        isNull(schema.draftItems.deletedAt),
+      ),
+    );
+  return Boolean((row?.data as { stream?: unknown } | undefined)?.stream);
+}
+
+/** How many lines a stream's chat has in the draft. */
+async function chatLinesOf(tx: Transaction, draftId: string, streamId: unknown) {
+  const [row] = await tx
+    .select({ lines: count() })
+    .from(schema.draftItems)
+    .where(
+      and(
+        eq(schema.draftItems.draftId, draftId),
+        eq(schema.draftItems.kind, "chat"),
+        isNull(schema.draftItems.deletedAt),
+        sql`${schema.draftItems.data}->>'streamId' = ${String(streamId)}`,
+      ),
+    );
+  return row?.lines ?? 0;
+}
+
 export type EditProblem = {
   problem: "invalid" | "not-found" | "in-use" | "closed" | "stale";
   message: string;
@@ -725,6 +758,9 @@ async function checkReferences(tx: Transaction, draftId: string, data: Record<st
   if (typeof data.spaceId === "string" && !(await itemExists(tx, draftId, "space", data.spaceId))) {
     return "That space isn't in this study.";
   }
+  if (typeof data.streamId === "string" && !(await isStream(tx, draftId, data.streamId))) {
+    return "That post isn't a stream.";
+  }
   for (const key of ["bannedActorId", "reportedActorId"]) {
     if (typeof data[key] === "string" && !(await itemExists(tx, draftId, "actor", data[key]))) {
       return "That person isn't in this study.";
@@ -833,7 +869,8 @@ export async function createItem(
     | "autoRule"
     | "appealAnswer"
     | "contextNote"
-    | "story",
+    | "story"
+    | "chat",
   fields: Record<string, unknown>,
   /** Where it came from. An agent's is generated, with which token it used (ADR 64). */
   provenance: Provenance = { origin: "researcher" },
@@ -887,6 +924,9 @@ export async function createItem(
       if (kind === "story") {
         return { ...fields, ref: newRef("story", id) };
       }
+      if (kind === "chat") {
+        return { ...fields, ref: newRef("chat", id) };
+      }
       // A space's key is part of its address, so it's made from the name, and can be changed later.
       return kind === "space"
         ? {
@@ -914,6 +954,13 @@ export async function createItem(
     const problem = await checkReferences(tx, draftId, parsed.data);
     if (problem) {
       return { problem: "invalid" as const, message: problem };
+    }
+
+    if (kind === "chat" && (await chatLinesOf(tx, draftId, fields.streamId)) >= MAX_CHAT_LINES) {
+      return {
+        problem: "invalid" as const,
+        message: `A stream's chat can have up to ${MAX_CHAT_LINES} lines.`,
+      };
     }
 
     const [last] = await tx
@@ -1396,7 +1443,8 @@ export async function deleteItem(
         | "bannedActorId"
         | "reportedActorId"
         | "repostOfId"
-        | "quoteOfId",
+        | "quoteOfId"
+        | "streamId",
     ) => (row.data as Record<string, unknown>)[key] === itemId;
 
     if (item.kind === "space" && rows.some((row) => points(row, "spaceId"))) {
@@ -1424,8 +1472,11 @@ export async function deleteItem(
       };
     }
 
-    // Replies go with what they reply to, however far down.
-    const removing = [item, ...rows.filter((row) => points(row, "postId"))];
+    // Replies go with what they reply to, however far down, and a stream's chat with its stream.
+    const removing = [
+      item,
+      ...rows.filter((row) => points(row, "postId") || points(row, "streamId")),
+    ];
     const removingIds = new Set(removing.map(({ id }) => id));
     for (let i = 0; i < removing.length; i++) {
       for (const row of rows) {
