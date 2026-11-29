@@ -8,6 +8,7 @@ export {
 export { MAX_RULE_MATCH_LENGTH, ruleMatches, ruleTerms } from "./auto-rules.ts";
 export { ACCENT_PATTERN, contrast, textOnAccent } from "./color.ts";
 export * from "./commons.ts";
+export { classOf, EVENT_CLASSES } from "./event-classes.ts";
 export {
   EVENT_SOURCES,
   type EventPayload,

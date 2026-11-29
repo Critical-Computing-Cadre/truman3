@@ -203,6 +203,12 @@ export const eventPayloadSchemas = {
   }),
   /** Someone took a place in a world made on request, through this join link (ADR 110). */
   "world.joined": z.strictObject({ link: z.string() }),
+  /**
+   * Someone withdrew from a world made on request. Their own events are deleted, so this is what
+   * tells a reader of the world's record to drop its copy of theirs. `pseudonym` is the ID their
+   * events carried there. ADR 111.
+   */
+  "member.withdrawn": z.strictObject({ pseudonym: z.string() }),
   /** Which space, by its key in the study. */
   "space.joined": z.strictObject({ space: z.string() }),
   "space.left": z.strictObject({ space: z.string() }),
@@ -248,6 +254,14 @@ export type EventType = keyof typeof eventPayloadSchemas;
 
 export type EventPayload<T extends EventType> = z.infer<(typeof eventPayloadSchemas)[T]>;
 
-export const EVENT_SOURCES = ["participant", "script", "llm", "researcher", "system"] as const;
+/** `outside` is a seat: an account something outside Truman acts as (ADR 111). */
+export const EVENT_SOURCES = [
+  "participant",
+  "script",
+  "llm",
+  "researcher",
+  "system",
+  "outside",
+] as const;
 
 export type EventSource = (typeof EVENT_SOURCES)[number];

@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { MAX_WORLD_VALUES, NewWorld, worldState } from "./commons.ts";
+import {
+  ActRequest,
+  CommonClass,
+  MAX_WORLD_VALUES,
+  NewSeat,
+  NewWorld,
+  RecordEvent,
+  worldState,
+} from "./commons.ts";
 
 /** A fixed moment plus some hours. */
 const at = (hours: number) => new Date(Date.UTC(2027, 0, 1) + hours * 60 * 60 * 1000);
@@ -58,4 +66,26 @@ test("more than 20 values, or a long one, is refused", () => {
   expect(NewWorld.safeParse({ ...asked, values: many }).success).toBe(false);
   expect(NewWorld.safeParse({ ...asked, values: { script: "x".repeat(101) } }).success).toBe(false);
   expect(NewWorld.safeParse({ ...asked, values: { script: "a" } }).success).toBe(true);
+});
+
+test("there are twelve classes, and look is one", () => {
+  expect(CommonClass.options).toHaveLength(12);
+  expect(CommonClass.options).toContain("look");
+});
+
+test("an event has no room for an email", () => {
+  expect(Object.keys(RecordEvent.shape.actor.shape)).toEqual(["pseudonym", "kind"]);
+});
+
+test("a client id shorter than 8 is refused", () => {
+  expect(ActRequest.safeParse({ action: "post", input: {}, clientId: "abc" }).success).toBe(false);
+  expect(ActRequest.safeParse({ action: "post", input: {}, clientId: "abcd1234" }).success).toBe(
+    true,
+  );
+});
+
+test("a seat needs a username and a kind, and its profile defaults to empty", () => {
+  expect(NewSeat.parse({ username: "helper", kind: "resident" }).profile).toEqual({});
+  expect(NewSeat.safeParse({ username: "", kind: "resident" }).success).toBe(false);
+  expect(NewSeat.safeParse({ username: "helper", kind: "owner" }).success).toBe(false);
 });
