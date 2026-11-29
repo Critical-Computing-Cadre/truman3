@@ -128,7 +128,7 @@ A chat runs beside each stream. The lines you script go by in step with the vide
 - **A moderator in your cast** has a Mod mark beside their name.
 - **What's recorded:** each line the participant sends, with how far into the stream it was, and each heart. Which scripted lines they could have seen follows from when they were on the stream.
 
-For now, `chat.csv` is uploaded with your other sheets or kept in your study's folder. The builder keeps a stream's chat but can't edit it yet. Removing lines, timing someone out, pinned messages, and slow mode are coming.
+For now, `chat.csv` is uploaded with your other sheets or kept in your study's folder. The builder keeps a stream's chat but can't edit it yet. Uploading `chat.csv` again gives each stream in it the new lines in place of its old ones. Removing lines, timing someone out, pinned messages, and slow mode are coming.
 
 This kind of site is one participant to a world.
 

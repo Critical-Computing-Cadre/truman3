@@ -28,6 +28,14 @@ describe("keeping a chat's lines", () => {
     });
     expect(dueLines(waiting, 5)).toEqual({ due: [], waiting });
   });
+
+  it("lets go of a line whose second passed more than half a minute ago, while the page was away", () => {
+    const waiting = [line("a", 10), line("b", 50), line("c", 75), line("d", 200)];
+    expect(dueLines(waiting, 100)).toEqual({
+      due: [line("c", 75)],
+      waiting: [line("d", 200)],
+    });
+  });
 });
 
 describe("the chat beside a stream", () => {

@@ -34,7 +34,6 @@ interface Chat {
   scripted: ChatLineView[];
   arrived: ChatLineView[];
   scriptedThrough: number;
-  arrivedAfter: string;
 }
 
 /** Counts down to a stream that hasn't started, then asks again. */
@@ -81,7 +80,7 @@ export function ChannelPage({ username }: { username: string }) {
   // got, which it tells the server so each line comes once.
   const [lines, setLines] = useState<ChatLineView[]>([]);
   const waiting = useRef<ChatLineView[]>([]);
-  const got = useRef<{ scriptedThrough?: number; arrivedAfter?: string }>({});
+  const got = useRef<{ scriptedThrough?: number }>({});
   const chatOf = useRef<string | null>(null);
   if (chatOf.current !== (streamId ?? null)) {
     chatOf.current = streamId ?? null;
@@ -101,7 +100,7 @@ export function ChannelPage({ username }: { username: string }) {
         return;
       }
       const first = got.current.scriptedThrough === undefined;
-      got.current = { scriptedThrough: chat.scriptedThrough, arrivedAfter: chat.arrivedAfter };
+      got.current = { scriptedThrough: chat.scriptedThrough };
       const { due, waiting: later } = dueLines(
         mergeLines(waiting.current, chat.scripted),
         secondsInNow(),
@@ -125,11 +124,17 @@ export function ChannelPage({ username }: { username: string }) {
     if (!live) {
       return;
     }
+    // Which stream this was asked about. An answer that comes back after they've moved to
+    // another stream, or this one has ended and the next begun, isn't for the chat now showing.
+    const askedAbout = streamId;
     const here = () =>
       document.hidden
         ? Promise.resolve()
         : post<Channel & { chat?: Chat }>(`${path}/here`, got.current)
             .then(({ chat, ...latest }) => {
+              if (chatOf.current !== askedAbout || latest.stream?.id !== askedAbout) {
+                chat = undefined;
+              }
               takeChat(chat);
               client.setQueryData<Channel>(["stream", username], (old): Channel => {
                 // The video is the one the player already has, so it isn't handed a new one to load.
@@ -147,7 +152,7 @@ export function ChannelPage({ username }: { username: string }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", here);
     };
-  }, [live, path, client, username, takeChat]);
+  }, [live, path, client, username, takeChat, streamId]);
 
   // Each scripted line shows at its second, by the stream's clock, so chat and video keep step.
   useEffect(() => {

@@ -119,9 +119,23 @@ describe("the cast answering in chat", () => {
     t.wait(20 * SECOND);
     const after = await here();
     const answer = after.find(({ text }) => text === "Welcome to chat!");
-    expect(answer?.at).toBe(740);
+    // To the second: it's stamped as it's made, a few thousandths later.
+    expect(Math.floor(answer?.at ?? 0)).toBe(740);
     expect((await runs()).find(({ beat }) => beat === "greet")?.dueAt).toEqual(said);
     t.wait(-20 * SECOND);
+  });
+});
+
+describe("an answer to the participant, after the page was away a while", () => {
+  it("still shows, when they come back, at the moment it arrives", async () => {
+    const { here, say } = await setUp();
+    await here();
+    await say("anyone there?");
+    t.wait(45 * SECOND);
+    const after = await here();
+    const answer = after.find(({ text }) => text === "Welcome to chat!");
+    expect(Math.floor(answer?.at ?? 0)).toBe(765);
+    t.wait(-45 * SECOND);
   });
 });
 
@@ -134,7 +148,8 @@ describe("the cast speaking at a moment in the stream", () => {
     t.wait(2 * SECOND);
     const after = await here();
     expect(texts(after)).toEqual(["Ten seconds since you came"]);
-    expect(after[0]).toMatchObject({ at: 730, author: { username: "ann" } });
+    expect(after[0]?.author.username).toBe("ann");
+    expect(Math.floor(after[0]?.at ?? 0)).toBe(730);
     t.wait(4 * SECOND);
     expect(texts(await here())).toEqual(["Ten seconds since you came"]);
     expect((await runs()).filter(({ beat }) => beat === "at-730")).toHaveLength(1);

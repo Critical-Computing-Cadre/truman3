@@ -133,6 +133,7 @@ beats:
 - A `comment` there is a line in chat. `on: trigger` puts it in the chat of the stream that set it off.
 - A line with fixed words lands within a couple of seconds. One a model writes takes a little longer.
 - A moment that had already passed when the participant arrived counts as already said, so they don't see its line.
+- A beat for a moment in a stream happens while that stream's channel is open on their screen. An answer to their own line always reaches them, even if they looked away for a while.
 
 ## Limits on a beat
 

@@ -64,6 +64,8 @@ export async function createStreamsTest() {
     clock: () => now,
   });
 
+  const cookies = new WeakMap<object, string>();
+
   /** A launched live stream study, in one condition unless told otherwise. */
   async function study(
     options: {
@@ -143,6 +145,7 @@ ${options.extra ?? ""}
         headers: { cookie, ...(body ? { "content-type": "application/json" } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
+    cookies.set(admin, cookie);
     return { slug, versionId: result.studyVersionId, admin };
   }
 
@@ -182,6 +185,8 @@ ${options.extra ?? ""}
   return {
     app,
     db: database.db,
+    /** The sign-in cookie behind a study's `admin`, for a request it can't make, such as a file. */
+    cookieOf: (admin: object) => cookies.get(admin) ?? "",
     study,
     person,
     now: () => now,

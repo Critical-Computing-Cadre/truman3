@@ -595,10 +595,8 @@ async function perform(
 
   // Aimed at a stream, or at a line in its chat, a comment is a line in that chat (ADR 113).
   if (action.action === "comment" && (target.kind === "chat" || target.stream)) {
-    // Chat only ever adds at the bottom, so a line takes the moment it arrives, not when it was
-    // due. Unless it was due long enough ago to count as already said: then it keeps its time, and
-    // someone arriving now never sees it, as with a scripted line they came too late for.
-    const longAgo = doneAt.getTime() - dueAt.getTime() > CHAT_BACK_SECONDS * 1000;
+    // Chat only ever adds at the bottom, so a line takes the moment it arrives, which whoever
+    // carries the beat out works out, not the moment it was due.
     const [made] = await tx
       .insert(schema.content)
       .values({
@@ -606,7 +604,7 @@ async function perform(
         kind: "chat",
         body: words ?? "",
         parentId: target.kind === "chat" ? (target.parentId as string) : target.id,
-        visibleAt: longAgo ? dueAt : doneAt,
+        visibleAt: doneAt,
       })
       .returning({ id: schema.content.id });
     return { contentId: made?.id ?? null, targetContentId: target.id };
@@ -785,6 +783,9 @@ async function decideDue(
   writer: Writer | null,
   mayWrite: boolean,
 ) {
+  // `now` is the moment this began. Waiting on a model can take a while, so what's made afterwards
+  // is stamped with how much later it really is.
+  const began = Date.now();
   const script = await scriptFor(db, context.studyVersionId);
   const cues = cuesOf(script);
   if (cues.length === 0) {
@@ -928,7 +929,25 @@ async function decideDue(
       });
       continue;
     }
-    await fire(db, here, cues, beat, run, prepared, chosen.text, chosen.writing, run.dueAt, now);
+    // A line in chat takes the moment it arrives (ADR 113). The one exception is a beat set for a
+    // moment in the stream that passed more than half a minute ago: that was already said, before
+    // they came, so it keeps its time and isn't shown as new.
+    const arrives = new Date(now.getTime() + (Date.now() - began));
+    const alreadySaid =
+      trigger.kind === "stream" &&
+      arrives.getTime() - run.dueAt.getTime() > CHAT_BACK_SECONDS * 1000;
+    await fire(
+      db,
+      here,
+      cues,
+      beat,
+      run,
+      prepared,
+      chosen.text,
+      chosen.writing,
+      run.dueAt,
+      alreadySaid ? run.dueAt : arrives,
+    );
   }
 }
 

@@ -138,12 +138,27 @@ describe("a stream's chat", () => {
     expect(texts(third?.arrived)).toContain("and again");
     expect(third?.arrived.find(({ text }) => text === "and again")?.at).toBe(730);
     t.wait(10 * SECOND);
-    const fourth = await here({ arrivedAfter: third?.arrivedAfter });
-    t.wait(10 * SECOND);
-    expect(texts((await here({ arrivedAfter: fourth?.arrivedAfter }))?.arrived)).toEqual([]);
-    t.wait(-20 * SECOND);
+    t.wait(-10 * SECOND);
+    // A line a model took a while to write carries an earlier moment than when it was saved. It
+    // still comes, however far the page says it had got.
+    await t.db.insert(schema.content).values({
+      studyVersionId: versionId,
+      worldId: context.worldId,
+      authorActorId: context.actorId,
+      kind: "chat",
+      body: "written slowly",
+      parentId: stream?.id as string,
+      visibleAt: new Date(t.now().getTime() - 20_000),
+    });
+    expect(texts((await here({ arrivedAfter: t.now().toISOString() }))?.arrived)).toContain(
+      "written slowly",
+    );
     // A reload starts over, with the last 30 seconds' worth of these too.
-    expect(texts((await here())?.arrived)).toEqual(["hello, it's me", "and again"]);
+    expect(texts((await here())?.arrived)).toEqual([
+      "written slowly",
+      "hello, it's me",
+      "and again",
+    ]);
     t.wait(60 * SECOND);
     expect((await here())?.arrived).toEqual([]);
     t.wait(-70 * SECOND);

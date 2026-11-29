@@ -29,12 +29,22 @@ export function mergeLines(have: ChatLineView[], incoming: readonly ChatLineView
   return fresh.length === 0 ? have : [...have, ...fresh];
 }
 
-/** Scripted lines whose second the stream has reached, and the ones still to come. */
+/** How long after its second a scripted line can still be shown, in seconds. */
+const STILL_FRESH = 30;
+
+/**
+ * Scripted lines whose second the stream has reached, and the ones still to come. A line whose
+ * second passed more than half a minute ago is let go: the page was away, as in a tab left in the
+ * background, and coming back is like arriving, with the last 30 seconds' worth.
+ */
 export function dueLines(waiting: readonly ChatLineView[], secondsIn: number) {
-  const due = waiting.filter(({ at }) => at <= secondsIn);
-  return due.length === 0
-    ? { due, waiting: waiting as ChatLineView[] }
-    : { due, waiting: waiting.filter(({ at }) => at > secondsIn) };
+  if (!waiting.some(({ at }) => at <= secondsIn)) {
+    return { due: [] as ChatLineView[], waiting: waiting as ChatLineView[] };
+  }
+  return {
+    due: waiting.filter(({ at }) => at <= secondsIn && at >= secondsIn - STILL_FRESH),
+    waiting: waiting.filter(({ at }) => at > secondsIn),
+  };
 }
 
 function Line({

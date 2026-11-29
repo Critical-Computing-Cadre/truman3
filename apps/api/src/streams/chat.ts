@@ -13,11 +13,6 @@ import type { PersonContext } from "../participants/session.ts";
 
 /** How far ahead scripted lines are sent, for the page to show each at its second. */
 const CHAT_AHEAD_SECONDS = 60;
-/**
- * How far back from where the page had got to the server looks for lines made in this world. A
- * line can be saved a moment after the time it carries, and the page drops repeats by ID.
- */
-const ARRIVED_OVERLAP_MS = 5000;
 
 export const chatLineSchema = z.object({
   id: z.uuid(),
@@ -38,19 +33,19 @@ export type ChatLine = z.infer<typeof chatLineSchema>;
 export const chatSchema = z.object({
   /** Scripted lines to show at their second: from where the page had got to, through a minute ahead. */
   scripted: z.array(chatLineSchema),
-  /** Lines made in this world since the page last asked: the participant's own, and answers to them. */
+  /**
+   * Lines made in this world in the last 30 seconds: the participant's own, and answers to them.
+   * All of them, each time, since a line can be saved a while after the moment it carries, as
+   * when a model takes its time. The page drops the ones it has, by ID.
+   */
   arrived: z.array(chatLineSchema),
-  /** Send these back with the next ask. */
+  /** Send this back with the next ask. */
   scriptedThrough: z.number(),
-  arrivedAfter: z.iso.datetime(),
 });
 export type Chat = z.infer<typeof chatSchema>;
 
 /** What the page says it already has. */
-export const chatAskSchema = z.object({
-  scriptedThrough: z.number().optional(),
-  arrivedAfter: z.iso.datetime().optional(),
-});
+export const chatAskSchema = z.object({ scriptedThrough: z.number().optional() });
 
 interface Profile {
   name?: string;
@@ -154,10 +149,7 @@ export async function loadChat(
     ({ conditions }) => conditions.length === 0 || conditions.includes(context.conditionKey),
   );
 
-  const back = new Date(now.getTime() - CHAT_BACK_SECONDS * 1000);
-  const since = asked.arrivedAfter
-    ? new Date(Math.max(Date.parse(asked.arrivedAfter) - ARRIVED_OVERLAP_MS, back.getTime()))
-    : back;
+  const since = new Date(now.getTime() - CHAT_BACK_SECONDS * 1000);
   const arrived = await db
     .select()
     .from(schema.content)
@@ -167,8 +159,9 @@ export async function loadChat(
         eq(schema.content.kind, "chat"),
         eq(schema.content.parentId, stream.id),
         isNull(schema.content.withdrawnAt),
+        // No later bound: a line is stamped as it's made, which can be a moment after this
+        // request began.
         gt(schema.content.visibleAt, since),
-        lte(schema.content.visibleAt, now),
       ),
     )
     .orderBy(asc(schema.content.visibleAt), asc(schema.content.id));
@@ -190,7 +183,6 @@ export async function loadChat(
       mediaPublicUrl,
     ),
     scriptedThrough: through,
-    arrivedAfter: now.toISOString(),
   };
 }
 
@@ -263,6 +255,9 @@ export async function sendChat(
       and(
         eq(schema.events.worldId, context.worldId),
         eq(schema.events.clientEventId, clientEventId),
+        // Only a line, should the same ID have been used for something else.
+        eq(schema.events.type, "content.created"),
+        eq(schema.content.kind, "chat"),
       ),
     );
   if (!row) {
