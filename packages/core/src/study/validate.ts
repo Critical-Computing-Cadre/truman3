@@ -1,7 +1,7 @@
 import { ruleTerms } from "../auto-rules.ts";
 import { DEFAULT_TEMPLATE, TEMPLATES } from "../features/templates.ts";
 import { MAX_ATTACHMENTS } from "../feed.ts";
-import { BEATS_FILE, type DecisionDefinition } from "./beats.ts";
+import { BEATS_FILE, type DecisionDefinition, TIMEOUT_PARTICIPANT } from "./beats.ts";
 import { hasPlaceholderConsent } from "./consent.ts";
 import {
   MAX_CHAT_LINES,
@@ -1183,6 +1183,44 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     if (action.action === "ban" && !usernames.has(action.who)) {
       beatProblem("error", `${label} bans "${action.who}", who isn't in the list of actors.`);
     }
+    // Moderation in a stream's chat (ADR 114).
+    if (action.action === "timeout" || action.action === "pin" || action.action === "slow") {
+      const does = {
+        timeout: "times someone out of chat",
+        pin: "pins a line in chat",
+        slow: "sets slow mode in chat",
+      }[action.action];
+      if (siteLayout !== "live") {
+        beatProblem("error", `${label} ${does}, which only a Live stream site has.`);
+      } else if (action.action === "timeout") {
+        if (action.who === TIMEOUT_PARTICIPANT && usernames.has(TIMEOUT_PARTICIPANT)) {
+          beatProblem(
+            "error",
+            `${label} times out "participant", which is both the word for the participant and the username of someone in the cast. Give them another username.`,
+          );
+        } else if (action.who !== TIMEOUT_PARTICIPANT && !usernames.has(action.who)) {
+          beatProblem(
+            "error",
+            `${label} times out "${action.who}", who isn't in the list of actors. Use who: participant for the participant.`,
+          );
+        }
+      } else if (typeof action.on === "object" && "post" in action.on) {
+        const ref = action.on.post;
+        const isLine = study.chat.some((line) => line.ref === ref);
+        const isStream = study.posts.some((post) => post.ref === ref && post.stream);
+        if (action.action === "pin" && !isLine) {
+          beatProblem(
+            "error",
+            `${label} pins "${ref}", which isn't a line in chat.csv. A pin is of a line in a stream's chat.`,
+          );
+        } else if (action.action === "slow" && !isLine && !isStream) {
+          beatProblem(
+            "error",
+            `${label} sets slow mode on "${ref}", which isn't a stream in posts.csv or a line in chat.csv.`,
+          );
+        }
+      }
+    }
     if (beat.world && !madeOnRequest(settings)) {
       beatProblem(
         "warning",
@@ -1301,7 +1339,15 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
         );
       } else if (typeof target === "object" && "beat" in target) {
         checkBeat(target.beat, "acts on what was made by");
-      } else if (typeof target === "object" && "post" in target && !posts.has(target.post)) {
+      } else if (
+        typeof target === "object" &&
+        "post" in target &&
+        !posts.has(target.post) &&
+        // A line in a stream's chat can be named too (ADR 113). A pin and slow mode say their own.
+        !study.chat.some((line) => line.ref === target.post) &&
+        action.action !== "pin" &&
+        action.action !== "slow"
+      ) {
         beatProblem(
           "error",
           `${label} acts on the post "${target.post}", which isn't in this study.`,
@@ -1329,6 +1375,10 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
       warn: "warnings",
       ban: "bans",
       ask: "questions",
+      // Chat's own moderation comes with a Live stream site, with nothing to turn on (ADR 114).
+      timeout: null,
+      pin: null,
+      slow: null,
     } as const;
     const feature = action.action === "post" ? "posting" : needs[action.action];
     // A participant can only message someone where messages are on.
@@ -1339,7 +1389,7 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
       const on = featuresFor(settings, arm.key);
       // On a live stream site a comment is a line in chat, which every such site has (ADR 113).
       const inChat = action.action === "comment" && siteLayout === "live";
-      if (inArm && !on[feature] && !inChat) {
+      if (inArm && feature && !on[feature] && !inChat) {
         beatProblem(
           "warning",
           `${label} needs ${feature}, which is off in "${arm.key}", so it won't happen there.`,

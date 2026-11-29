@@ -10,6 +10,7 @@ import {
   featuresFor,
   formatStudyTime,
   layoutFor,
+  TIMEOUT_PARTICIPANT,
 } from "@truman3/core";
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { parseBeats } from "@truman3/study-files";
@@ -424,6 +425,10 @@ const NEEDS = {
   warn: "warnings",
   ban: "bans",
   ask: "questions",
+  // Chat's own moderation comes with a Live stream site, with nothing to turn on (ADR 114).
+  timeout: null,
+  pin: null,
+  slow: null,
 } as const;
 
 type Prepared =
@@ -450,8 +455,15 @@ async function prepare(
   // On a live stream site a comment is a line in a stream's chat (ADR 113), which every such site
   // has, whatever it does about comments on posts.
   const inChat = action.action === "comment" && layoutFor(context.settings) === "live";
-  if (!inChat && !features[NEEDS[action.action]]) {
-    return { ready: false, reason: `${NEEDS[action.action]} is off in this condition` };
+  const needs = NEEDS[action.action];
+  if (!inChat && needs && !features[needs]) {
+    return { ready: false, reason: `${needs} is off in this condition` };
+  }
+  if (
+    (action.action === "timeout" || action.action === "pin" || action.action === "slow") &&
+    layoutFor(context.settings) !== "live"
+  ) {
+    return { ready: false, reason: "only a Live stream site has a chat to moderate" };
   }
   if (action.action === "ask") {
     return { ready: true, actorId: null, target: null };
@@ -466,6 +478,15 @@ async function prepare(
       ? { ready: true, actorId, target: null, bannedId }
       : { ready: false, reason: `"${action.who}" isn't in the cast` };
   }
+  if (action.action === "timeout") {
+    const bannedId =
+      action.who === TIMEOUT_PARTICIPANT
+        ? context.actorId
+        : await castMember(db, context, action.who);
+    return bannedId
+      ? { ready: true, actorId, target: null, bannedId }
+      : { ready: false, reason: `"${action.who}" isn't in the cast` };
+  }
   if (!("on" in action)) {
     return { ready: true, actorId, target: null };
   }
@@ -475,6 +496,19 @@ async function prepare(
     : [];
   if (target?.kind === "message") {
     return { ready: false, reason: "a message can't be commented on, liked, or reposted" };
+  }
+  if (action.action === "pin" && target && target.kind !== "chat") {
+    return { ready: false, reason: "a pin is of a line in a stream's chat" };
+  }
+  if (action.action === "slow" && target) {
+    // Slow mode is set on a stream. Aimed at a line in its chat, it's that line's stream.
+    const [stream] =
+      target.kind === "chat" && target.parentId
+        ? await db.select().from(schema.content).where(eq(schema.content.id, target.parentId))
+        : [target];
+    return stream?.stream
+      ? { ready: true, actorId, target: stream }
+      : { ready: false, reason: "slow mode is set on a stream, or a line in its chat" };
   }
   if (action.action === "warn" && target && target.authorActorId !== context.actorId) {
     return { ready: false, reason: "a warning can only be about what the participant wrote" };
@@ -554,6 +588,33 @@ async function perform(
       dueAt,
     });
     return { contentId: null, targetContentId: null };
+  }
+  // Moderation in a stream's chat (ADR 114). What's in force is read from these rows.
+  if (action.action === "timeout") {
+    await tx.insert(schema.notifications).values({
+      worldId: context.worldId,
+      recipientActorId: bannedId as string,
+      actorId,
+      type: "timeout",
+      targetActorId: bannedId as string,
+      reason: action.reason ?? null,
+      amountMs: action.for * 1000,
+      dueAt,
+    });
+    return { contentId: null, targetContentId: null };
+  }
+  if ((action.action === "pin" || action.action === "slow") && target) {
+    await tx.insert(schema.notifications).values({
+      worldId: context.worldId,
+      recipientActorId: target.authorActorId,
+      actorId,
+      type: action.action,
+      targetContentId: target.id,
+      amountMs:
+        action.action === "slow" ? action.every * 1000 : action.for ? action.for * 1000 : null,
+      dueAt,
+    });
+    return { contentId: null, targetContentId: target.id };
   }
   if (
     (action.action === "remove" || action.action === "label" || action.action === "warn") &&

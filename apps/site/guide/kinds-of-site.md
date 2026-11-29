@@ -126,9 +126,9 @@ A chat runs beside each stream. The lines you script go by in step with the vide
 - **Hearts.** A participant can send hearts, which float up over the video. Each is recorded.
 - **Report and Block** are on a menu on each line, where your study has those turned on.
 - **A moderator in your cast** has a Mod mark beside their name.
-- **What's recorded:** each line the participant sends, with how far into the stream it was, and each heart. Which scripted lines they could have seen follows from when they were on the stream.
+- **What's recorded:** each line the participant sends, with how far into the stream it was, each heart, and each line they tried to send while timed out or inside slow mode's gap. Which scripted lines they could have seen follows from when they were on the stream.
 
-For now, `chat.csv` is uploaded with your other sheets or kept in your study's folder. The builder keeps a stream's chat but can't edit it yet. Uploading `chat.csv` again gives each stream in it the new lines in place of its old ones. Removing lines, timing someone out, pinned messages, and slow mode are coming.
+For now, `chat.csv` is uploaded with your other sheets or kept in your study's folder. The builder keeps a stream's chat but can't edit it yet. Uploading `chat.csv` again gives each stream in it the new lines in place of its old ones. A moderator in your cast can remove a line, time someone out, pin a message, and turn on slow mode. See [Moderating a stream's chat](/guide/beats#moderating-a-stream-s-chat). Automatic rules, posts held for approval, and appeals don't apply to chat.
 
 This kind of site is one participant to a world.
 

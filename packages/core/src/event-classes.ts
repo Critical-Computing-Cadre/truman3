@@ -69,6 +69,7 @@ export const EVENT_CLASSES: Record<EventType, CommonClass | null> = {
   "world.joined": "join",
   "member.withdrawn": "withdraw",
   "stream.hearted": "react",
+  "stream.chat_refused": "message",
   "stream.joined": "look",
   "space.joined": "join",
   "space.left": "leave",

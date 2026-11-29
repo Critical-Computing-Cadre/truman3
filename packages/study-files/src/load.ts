@@ -128,7 +128,7 @@ export const COMMENTS: CsvSpec = {
 /** A stream's scripted chat, on a live stream site (ADR 113). */
 export const CHAT: CsvSpec = {
   required: ["stream", "actor", "seconds", "text"],
-  optional: ["id", "condition", "class"],
+  optional: ["id", "condition", "class", "removed_at"],
 };
 export const REACTIONS: CsvSpec = {
   required: ["on", "nth", "type", "actor", "after"],
@@ -659,15 +659,36 @@ export function readStudyTables(
   const chat: ChatLineDefinition[] = [];
   for (const { row, cells } of readTable("chat.csv", CHAT, false)) {
     const file = "chat.csv";
+    const into = (written: string) => {
+      const clock = /^(\d+):([0-5]\d(?:\.\d+)?)$/.exec(written);
+      if (clock) {
+        return Number(clock[1]) * 60 + Number(clock[2]);
+      }
+      return /^\d+(\.\d+)?$/.test(written) ? Number(written) : null;
+    };
     const written = (cells.seconds ?? "").trim();
-    const clock = /^(\d+):([0-5]\d(?:\.\d+)?)$/.exec(written);
-    let seconds: number;
-    if (clock) {
-      seconds = Number(clock[1]) * 60 + Number(clock[2]);
-    } else if (/^\d+(\.\d+)?$/.test(written)) {
-      seconds = Number(written);
-    } else {
+    const seconds = into(written);
+    if (seconds === null) {
       rowError(file, row, `"${written}" in seconds isn't a time into the stream, like 90 or 1:30.`);
+      continue;
+    }
+    // When a moderator removes it, if the sheet says (ADR 114).
+    const removal = (cells.removed_at ?? "").trim();
+    const removedAt = removal ? into(removal) : undefined;
+    if (removedAt === null) {
+      rowError(
+        file,
+        row,
+        `"${removal}" in removed_at isn't a time into the stream, like 90 or 1:30.`,
+      );
+      continue;
+    }
+    if (removedAt !== undefined && removedAt < seconds) {
+      rowError(
+        file,
+        row,
+        `removed_at is ${removedAt} seconds in, before the line is said at ${seconds}.`,
+      );
       continue;
     }
     chat.push({
@@ -676,6 +697,7 @@ export function readStudyTables(
       actor: cells.actor || `(row ${row})`,
       seconds,
       text: cells.text ?? "",
+      ...(removedAt !== undefined ? { removedAt } : {}),
       ...targeting(cells, file, row),
     });
   }

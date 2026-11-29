@@ -623,6 +623,7 @@ export async function freezeStudy(
           kind: "chat",
           body: line.text,
           offsetMs: Math.round(line.seconds * 1000),
+          removedOffsetMs: line.removedAt === undefined ? null : Math.round(line.removedAt * 1000),
           provenance: provenanceFor("comment", line.ref),
           conditions: line.conditions,
           class: line.class,

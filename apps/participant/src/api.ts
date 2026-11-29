@@ -1,10 +1,13 @@
 import type { FeatureSet, LayoutKey } from "@truman3/core";
 export class ApiError extends Error {
   readonly status: number;
+  /** What the server sent with the refusal, for the few callers that read more than its message. */
+  readonly body: Record<string, unknown>;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -19,6 +22,7 @@ async function parse<T>(response: Response): Promise<T> {
     throw new ApiError(
       response.status,
       (body as { error?: string }).error ?? "Something went wrong.",
+      body as Record<string, unknown>,
     );
   }
   return body as T;

@@ -7,6 +7,52 @@ import { createRandom } from "./random.ts";
 /** How much of what's already been said in chat someone sees when they arrive, in seconds (ADR 113). */
 export const CHAT_BACK_SECONDS = 30;
 
+/** What moderation the page applies to the lines it has (ADR 114). */
+export interface ChatModeration {
+  /** IDs of lines a moderator has removed. */
+  removed: readonly string[];
+  /** Cast members timed out, in seconds into the stream. */
+  timeouts: readonly { username: string; from: number; until: number }[];
+}
+
+interface ModeratedLine {
+  id: string;
+  at: number;
+  text: string;
+  removed?: boolean | undefined;
+  /** For a scripted line a moderator removes on a timer: when, in seconds into the stream. */
+  removedAt?: number | undefined;
+  author: { username: string };
+}
+
+/**
+ * Lines as moderation leaves them, `secondsIn` to the stream. A removed line keeps its place
+ * without its words. When someone in the cast is timed out, what they'd said before is cleared
+ * the same way, and what they were due to say during it isn't there at all. The server does this
+ * to what it sends, and the page to what it already has.
+ */
+export function moderateLines<Line extends ModeratedLine>(
+  lines: readonly Line[],
+  { removed, timeouts }: ChatModeration,
+  secondsIn: number,
+): Line[] {
+  const begun = timeouts.filter(({ from }) => from <= secondsIn);
+  return lines.flatMap((line) => {
+    const theirs = begun.filter(({ username }) => username === line.author.username);
+    if (theirs.some(({ from, until }) => line.at >= from && line.at < until)) {
+      return [];
+    }
+    const gone =
+      line.removed ||
+      removed.includes(line.id) ||
+      (line.removedAt !== undefined && line.removedAt <= secondsIn) ||
+      theirs.some(({ from }) => line.at < from);
+    return [
+      gone && !(line.removed && line.text === "") ? { ...line, text: "", removed: true } : line,
+    ];
+  });
+}
+
 export type StreamStatus = "upcoming" | "live" | "ended";
 
 /**

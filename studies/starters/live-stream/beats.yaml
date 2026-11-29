@@ -14,3 +14,12 @@ beats:
         on: trigger,
         text: "Reminder: keep chat friendly, everyone.",
       }
+  # Moderation in chat (ADR 114). One line is also removed by chat.csv itself, with removed_at.
+  - id: pin-reminder
+    note: The moderator pins that reminder above the chat.
+    when: { beat: be-kind }
+    do: { action: pin, actor: onair_mod, on: { beat: be-kind } }
+  - id: slow-down
+    note: Slow mode from twenty seconds in. One message every ten seconds.
+    when: { stream: s1, seconds: 20 }
+    do: { action: slow, actor: onair_mod, on: trigger, every: 10 }

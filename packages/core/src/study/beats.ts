@@ -272,6 +272,13 @@ export const scaleEnds = (question: AskedQuestion) => ({
   max: question.max ?? 5,
 });
 
+/** How `who` names the participant in a timeout. */
+export const TIMEOUT_PARTICIPANT = "participant";
+/** The longest a timeout or a pin can be set for: a day. */
+export const MAX_TIMEOUT_SECONDS = 86_400;
+/** The longest gap slow mode can ask for. */
+export const MAX_SLOW_SECONDS = 600;
+
 const actionSchema = z.discriminatedUnion("action", [
   z
     .strictObject({ action: z.literal("post"), actor: z.string().min(1), ...wording })
@@ -332,6 +339,34 @@ const actionSchema = z.discriminatedUnion("action", [
         ctx.addIssue({ code: "custom", message: "Two questions have the same id." });
       }
     }),
+  /**
+   * A moderator times someone out of chat on a Live stream site (ADR 114): someone in the cast by
+   * username, or the participant. `for` is how long, in seconds.
+   */
+  z.strictObject({
+    action: z.literal("timeout"),
+    actor: z.string().min(1),
+    who: z.string().min(1),
+    for: z.number().int().min(1).max(MAX_TIMEOUT_SECONDS),
+    reason: z.string().min(1).max(500).optional(),
+  }),
+  /** A moderator pins a line above a stream's chat, for good or for so many seconds. */
+  z.strictObject({
+    action: z.literal("pin"),
+    actor: z.string().min(1),
+    on: targetSchema,
+    for: z.number().int().min(1).max(MAX_TIMEOUT_SECONDS).optional(),
+  }),
+  /**
+   * A moderator sets slow mode on a stream's chat: the participant can send one line every so
+   * many seconds. `every: 0` turns it off. The target is the stream, or a line in its chat.
+   */
+  z.strictObject({
+    action: z.literal("slow"),
+    actor: z.string().min(1),
+    on: targetSchema,
+    every: z.number().int().min(0).max(MAX_SLOW_SECONDS),
+  }),
   /** A moderator bans someone in the cast, from everywhere, by username. */
   z.strictObject({
     action: z.literal("ban"),
