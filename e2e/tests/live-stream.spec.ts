@@ -42,6 +42,41 @@ test("a participant finds a live channel, watches it as live, follows it, and ca
   await expect(page.locator("article").first()).toBeVisible();
   // The builder shows a stream's own settings on its post.
   await page.screenshot({ path: testInfo.outputPath("builder.png"), fullPage: true });
+
+  // A stream's chat has an editor of its own: the video, the chat as it stands at the video's
+  // moment, and every line by time.
+  const launch = page.locator("article").filter({ hasText: "Launch watch" }).first();
+  await launch.getByText("Details", { exact: true }).click();
+  await launch.getByRole("link", { name: "Edit its chat" }).click();
+  await expect(page.getByRole("heading", { name: /Chat for Launch watch/ })).toBeVisible();
+  const every = page.getByRole("region", { name: "Every line" });
+  await expect(every.getByRole("heading", { name: "26 lines" })).toBeVisible();
+  const playback = page.getByRole("region", { name: "Playback" });
+  await expect(playback.getByText("Nothing has been said yet.")).toBeVisible();
+  // Pressing a line's time moves the video there, and the chat is as it was then: the promotion
+  // is still up at 0:47, and a moderator has taken it down by 0:52.
+  await every.getByRole("button", { name: "0:47", exact: true }).click();
+  await expect(playback.getByText("FREE FOLLOWERS!! check my channel")).toBeVisible();
+  await every.getByRole("button", { name: "0:52", exact: true }).click();
+  await expect(playback.getByText("message removed by a moderator")).toBeVisible();
+  await expect(playback.getByText("FREE FOLLOWERS")).toHaveCount(0);
+  // A line added at a moment is in the list at that moment, and plays back.
+  await every.getByRole("button", { name: "1:03", exact: true }).click();
+  await page.getByLabel("What they say").fill("added in the builder");
+  await page.getByRole("button", { name: "Add a line at 1:03" }).click();
+  await expect(every.getByRole("heading", { name: "27 lines" })).toBeVisible();
+  await expect(playback.getByText("added in the builder")).toBeVisible();
+  // It can be changed where it is.
+  const added = every.getByRole("listitem").filter({ hasText: "added in the builder" });
+  await added.getByRole("button", { name: "Change" }).click();
+  await added.getByLabel("Said at").fill("1:05");
+  await added.getByLabel("Said at").blur();
+  await expect(every.getByRole("listitem", { name: "Line at 1:05" })).toContainText(
+    "added in the builder",
+  );
+  await page.screenshot({ path: testInfo.outputPath("chat-editor.png"), fullPage: true });
+  await page.getByRole("link", { name: "Back to the feed" }).click();
+  await expect(page.locator("article").first()).toBeVisible();
   await page.getByRole("button", { name: "Save as new version" }).click();
   await page.getByRole("button", { name: "Save version" }).click();
   const study = page.getByRole("listitem").filter({ hasText: title }).first();
@@ -147,6 +182,8 @@ test("a participant finds a live channel, watches it as live, follows it, and ca
   const again = participant.getByRole("region", { name: "Stream chat" });
   await expect(again.getByText("hello from the test")).toHaveCount(1, { timeout: 15_000 });
   await expect(again.getByText("welcome in!")).toHaveCount(1);
+  // The line written in the builder goes by at its moment.
+  await expect(again.getByText("added in the builder")).toBeVisible({ timeout: 40_000 });
 
   // On a phone the chat is under the video, with its box in reach.
   await participant.setViewportSize({ width: 390, height: 844 });

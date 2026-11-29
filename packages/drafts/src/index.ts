@@ -36,6 +36,7 @@ export {
   type AppealAnswerData,
   type AutoRuleData,
   type BanData,
+  type ChatData,
   type CommentData,
   type ContextNoteData,
   type DraftItem,

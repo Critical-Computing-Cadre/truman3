@@ -25,6 +25,7 @@ import {
   type AppealAnswerData,
   type AutoRuleData,
   type BanData,
+  type ChatData,
   type CommentData,
   type ContextNoteData,
   checkDraft,
@@ -324,6 +325,12 @@ const fieldsSchema = z.strictObject({
     })
     .nullable()
     .optional(),
+  /** A chat line (ADR 113): its stream, how far in it's said, and its words. */
+  streamId: z.uuid().optional(),
+  seconds: z.number().nonnegative().optional(),
+  text: z.string().trim().min(1).max(500).optional(),
+  /** When a moderator removes a chat line, in seconds into the stream. Null leaves it up. */
+  removedAt: z.number().nonnegative().nullable().optional(),
   actorId: z.uuid().optional(),
   postId: z.uuid().optional(),
   replyToId: z.uuid().optional(),
@@ -470,6 +477,45 @@ const captionsUploadRoute = createRoute({
   },
 });
 
+const chatRoute = createRoute({
+  method: "get",
+  path: "/admin/drafts/{draftId}/chat/{postId}",
+  summary: "A stream's scripted chat, by time, with the stream's video",
+  request: { params: draftParams.extend({ postId: z.uuid() }) },
+  responses: {
+    200: {
+      description: "The stream, and its lines",
+      content: {
+        "application/json": {
+          schema: z.object({
+            stream: z.object({
+              id: z.string(),
+              title: z.string(),
+              authorName: z.string(),
+              videoUrl: z.string().nullable(),
+              captionsUrl: z.string().nullable(),
+              /** The video's length. 0 until it has one. */
+              seconds: z.number(),
+            }),
+            lines: z.array(
+              z.object({
+                id: z.string(),
+                ref: z.string(),
+                actorId: z.string(),
+                seconds: z.number(),
+                text: z.string(),
+                removedAt: z.number().nullable(),
+                conditions: z.array(z.string()),
+              }),
+            ),
+          }),
+        },
+      },
+    },
+    ...commonErrors,
+  },
+});
+
 const createItemRoute = createRoute({
   method: "post",
   path: "/admin/drafts/{draftId}/items",
@@ -493,6 +539,7 @@ const createItemRoute = createRoute({
           "appealAnswer",
           "contextNote",
           "story",
+          "chat",
         ]),
         fields: fieldsSchema,
       }),
@@ -1212,6 +1259,8 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
         video: Record<string, unknown> | null;
         preroll: "always" | "never" | null;
         stream: Stream | null;
+        /** For a stream, how many lines its scripted chat has (ADR 113). */
+        chatLines: number;
         views: number;
         likedById: string | null;
         place: string | null;
@@ -1220,6 +1269,13 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
         origin: string;
       }
     > = {};
+    const chatLines = new Map<string, number>();
+    for (const item of items) {
+      if (item.kind === "chat") {
+        const { streamId } = item.data as ChatData;
+        chatLines.set(streamId, (chatLines.get(streamId) ?? 0) + 1);
+      }
+    }
     for (const item of items) {
       if (item.kind === "post" || item.kind === "comment") {
         const data = item.data as PostData;
@@ -1248,6 +1304,7 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
           video: data.video ?? null,
           preroll: data.preroll ?? null,
           stream: data.stream ?? null,
+          chatLines: chatLines.get(item.id) ?? 0,
           views: data.views ?? 0,
           likedById: data.likedById ?? null,
           place: data.place ?? null,
@@ -1336,6 +1393,52 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
 
   const stripUndefined = (fields: z.infer<typeof fieldsSchema>) =>
     Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+
+  app.openapi(chatRoute, async (c) => {
+    const researcher = await researcherFromRequest(c, db);
+    if (!researcher) {
+      return c.json(pleaseSignIn, 401);
+    }
+    const { draftId, postId } = c.req.valid("param");
+    const found = await access(researcher.id, draftId);
+    const { items } = found?.loaded ?? { items: [] };
+    const post = items.find(({ id, kind }) => id === postId && kind === "post");
+    const data = post?.data as PostData | undefined;
+    if (!data?.stream) {
+      return c.json(notAvailable, 404);
+    }
+    const author = items.find(({ id }) => id === data.actorId)?.data as ActorData | undefined;
+    return c.json(
+      {
+        stream: {
+          id: postId,
+          title: data.title ?? data.body,
+          authorName: author?.name ?? "",
+          videoUrl: data.video ? mediaUrl(data.video.key, mediaPublicUrl) : null,
+          captionsUrl: data.video?.captions ? mediaUrl(data.video.captions, mediaPublicUrl) : null,
+          seconds: data.video?.seconds ?? 0,
+        },
+        lines: items
+          .filter(
+            ({ kind, data: line }) => kind === "chat" && (line as ChatData).streamId === postId,
+          )
+          .map((item) => {
+            const line = item.data as ChatData;
+            return {
+              id: item.id,
+              ref: line.ref,
+              actorId: line.actorId,
+              seconds: line.seconds,
+              text: line.text,
+              removedAt: line.removedAt ?? null,
+              conditions: line.conditions,
+            };
+          })
+          .sort((a, b) => a.seconds - b.seconds),
+      },
+      200,
+    );
+  });
 
   app.openapi(createItemRoute, async (c) => {
     const { draftId } = c.req.valid("param");

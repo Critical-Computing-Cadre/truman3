@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   type AskedQuestion,
@@ -15,8 +15,9 @@ import {
 } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
 import { stringify } from "csv-stringify/sync";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { iso, safeText } from "./cells.ts";
+import { CHAT_COLUMNS, CHAT_SEEN_COLUMNS, linesSeen, seconds, streamStartMs } from "./chat.ts";
 import { type DwellLimits, summarizeEvents } from "./summary.ts";
 
 export interface ExportOptions extends DwellLimits {
@@ -577,6 +578,130 @@ export async function exportStudy(
         })),
       ),
     );
+  }
+
+  // A live stream's chat (ADR 113): what was said in a world, and what went by in each spell.
+  const chatLines = content.filter(({ kind }) => kind === "chat");
+  const chatNotes = worldIds.length
+    ? await db
+        .select()
+        .from(schema.notifications)
+        .where(
+          and(
+            inArray(schema.notifications.worldId, worldIds),
+            inArray(schema.notifications.type, ["remove", "timeout"]),
+          ),
+        )
+    : [];
+  const notesByWorld = Map.groupBy(chatNotes, ({ worldId }) => worldId);
+  // A stream began its `minutesIn` before the visit it's on did (ADR 112). A spell alone gives
+  // that only to the second, so the visit is used where it's there.
+  const visits = worldIds.length
+    ? await db.select().from(schema.visits).where(inArray(schema.visits.worldId, worldIds))
+    : [];
+  const visitOf = new Map(
+    visits.map((visit) => [`${visit.worldId}:${visit.actorId}:${visit.number}`, visit]),
+  );
+  const startOf = (spell: (typeof streamSpells)[number]) => {
+    const visit = visitOf.get(`${spell.worldId}:${spell.actorId}:${spell.visit}`);
+    const stream = contentById.get(spell.contentId)?.stream as { minutesIn?: number } | null;
+    return visit && typeof stream?.minutesIn === "number"
+      ? visit.startedAt.getTime() - stream.minutesIn * 60_000
+      : streamStartMs(spell);
+  };
+  const said = chatLines
+    .filter((line) => line.worldId && worldIds.includes(line.worldId))
+    .sort(
+      (a, b) =>
+        (a.visibleAt?.getTime() ?? 0) - (b.visibleAt?.getTime() ?? 0) || a.id.localeCompare(b.id),
+    );
+  if (said.length > 0) {
+    const beatOf = new Map(
+      beatRuns.flatMap((run) => (run.contentId ? [[run.contentId, run]] : [])),
+    );
+    files.push(
+      writeCsv(
+        folder,
+        "chat.csv",
+        CHAT_COLUMNS,
+        said.map((line) => {
+          const worldId = line.worldId as string;
+          // The spell it was said in, for which visit's showing of the stream this was.
+          const spells = streamSpells.filter(
+            (spell) => spell.worldId === worldId && spell.contentId === line.parentId,
+          );
+          const spell =
+            spells.findLast(({ joinedAt }) => line.visibleAt && joinedAt <= line.visibleAt) ??
+            spells[0];
+          const removal = chatNotes.find(
+            ({ type, targetContentId }) => type === "remove" && targetContentId === line.id,
+          );
+          return {
+            participant_id: ownerOf(worldId, line.authorActorId),
+            world_id: worldId,
+            content_id: line.id,
+            stream_id: line.parentId ?? "",
+            stream_ref: contentById.get(line.parentId ?? "")?.sourceRef ?? "",
+            from: participantByActor.has(line.authorActorId) ? "participant" : "cast",
+            author: actorLabel(line.authorActorId),
+            said_at: iso(line.visibleAt),
+            seconds_in:
+              spell && line.visibleAt
+                ? seconds((line.visibleAt.getTime() - startOf(spell)) / 1000)
+                : "",
+            text: safeText(line.body),
+            beat: beatOf.get(line.id)?.beat ?? "",
+            removed_at: iso(removal?.dueAt),
+          };
+        }),
+      ),
+    );
+  }
+  // A spell at a time, so a long chat seen by many people is never all in memory.
+  // The folder may hold an earlier export, and this file is added to, not written whole.
+  rmSync(path.join(folder, "chat_seen.csv"), { force: true });
+  let seenStarted = false;
+  for (const spell of streamSpells) {
+    const participantId = participantByActor.get(spell.actorId);
+    const assignment = assignments.findLast((a) => a.participantId === participantId);
+    const rows = linesSeen(spell, {
+      startMs: startOf(spell),
+      scripted: chatLines.filter(
+        ({ worldId, parentId }) => worldId === null && parentId === spell.contentId,
+      ),
+      said: said.filter(
+        ({ worldId, parentId }) => worldId === spell.worldId && parentId === spell.contentId,
+      ),
+      notes: notesByWorld.get(spell.worldId) ?? [],
+      condition: assignment ? (conditionById.get(assignment.conditionId)?.key ?? "") : "",
+    }).map(({ line, secondsIn, removedSecondsIn }) => ({
+      participant_id: ownerOf(spell.worldId, spell.actorId),
+      world_id: spell.worldId,
+      stream_id: spell.contentId,
+      joined_at: iso(spell.joinedAt),
+      content_id: line.id,
+      source_ref: line.sourceRef ?? "",
+      from:
+        line.worldId === null
+          ? "scripted"
+          : participantByActor.has(line.authorActorId)
+            ? "participant"
+            : "cast",
+      author: actorLabel(line.authorActorId),
+      seconds_in: secondsIn,
+      removed_seconds_in: removedSecondsIn ?? "",
+    }));
+    if (rows.length === 0) {
+      continue;
+    }
+    appendFileSync(
+      path.join(folder, "chat_seen.csv"),
+      stringify(rows, { header: !seenStarted, columns: CHAT_SEEN_COLUMNS }),
+    );
+    if (!seenStarted) {
+      seenStarted = true;
+      files.push("chat_seen.csv");
+    }
   }
 
   // What beats asked in the feed, and what was answered (ADR 89). A row for each question each
@@ -1325,6 +1450,56 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "How far into the stream it was at each, in seconds. A stream runs on the real clock, so these differ by how long they stayed",
     ],
   ],
+  "chat.csv": [
+    [
+      "participant_id",
+      "Whose world a line was said in. One row for each line said in a stream's chat in a world: what a participant sent, and what the cast said to them through a beat. Scripted lines, which are the same for everyone, are rows of content.csv with kind chat. Only present if something was said",
+    ],
+    ["world_id", "The world it was said in"],
+    ["content_id", "The line, in content.csv"],
+    ["stream_id", "The stream it was said on, by its content_id"],
+    ["stream_ref", "The stream's id in posts.csv"],
+    ["from", "participant if they sent it, cast if a beat made it"],
+    [
+      "author",
+      "Who said it: participant: and a study ID for a participant, a username for the cast",
+    ],
+    ["said_at", "When it was said"],
+    [
+      "seconds_in",
+      "How far into the stream that was. A line a model wrote can be said a while after the beat that made it was due, which beat_runs.csv has",
+    ],
+    ["text", "What it said"],
+    ["beat", "For a line a beat made, the beat, in beats.yaml and beat_runs.csv"],
+    ["removed_at", "When a moderator removed it, if one did"],
+  ],
+  "chat_seen.csv": [
+    [
+      "participant_id",
+      "Who was there. One row for each line that went by in a stream's chat during one spell of being on it (a row of stream_spells.csv): scripted lines from 30 seconds before they joined, which is what chat shows on arriving, until they left, for their condition, and what was said in their world in that time. It's worked out from those two things, not recorded as each line passed, so it's what was in chat while the page was open, not proof that it was read. A line by someone they had blocked is listed though it wasn't shown: actor.blocked in events.csv has when. Only present if someone was on a stream with a chat",
+    ],
+    ["world_id", "Their world"],
+    ["stream_id", "The stream, by its content_id"],
+    [
+      "joined_at",
+      "When the spell began, which with participant_id and stream_id names it in stream_spells.csv",
+    ],
+    ["content_id", "The line, in content.csv"],
+    ["source_ref", "A scripted line's id in the study's chat.csv, if it has one"],
+    [
+      "from",
+      "scripted for a line in the study's chat.csv, participant for their own, cast for one a beat made",
+    ],
+    [
+      "author",
+      "Who said it: participant: and a study ID for a participant, a username for the cast",
+    ],
+    ["seconds_in", "How far into the stream it was said"],
+    [
+      "removed_seconds_in",
+      "If a moderator had removed it by the time they left, how far into the stream that was. Before seconds_in means it was already removed when it would have been said, or when they arrived. Empty means it was up for as long as they were there. Someone in the cast being timed out clears what they'd said, which counts here, and what they were due to say during it has no row",
+    ],
+  ],
   "beat_runs.csv": [
     [
       "beat",
@@ -1551,6 +1726,10 @@ const EVENT_NOTES: Record<string, string> = {
     "They passed a post along. It names the first post, even if they saw it through someone else's repost. content.unreposted is taking that back.",
   "preroll.watched":
     "A pre-roll ad before a video, on a video site, reported when it ended, was skipped, or the page closed. target_content is the video it came before. In the payload: `ad` is the ad's id in the study's settings, `playedMs` is time it played, `seconds` is its length, `skippedAt` is how many seconds in they pressed Skip (null if they didn't), `completed` is whether it played to the end, `visited` is whether they pressed Visit site, `soundOn` is whether its sound was on, and `captionsOn`, for an ad with captions, whether they were showing.",
+  "stream.hearted":
+    "They sent a heart on a live stream, which floats up over the video. target_content is the stream, and `secondsIn` is how far into it. They can send many, at most one a second.",
+  "stream.chat_refused":
+    "They tried to say something in a stream's chat and it wasn't taken. target_content is the stream. `why` is timeout, when a moderator had timed them out, or slow, when slow mode's gap hadn't passed. `secondsLeft` is how long they had to wait, and `secondsIn` how far into the stream it was. What they typed isn't kept.",
   "video.watched":
     "One spell of watching a post's video, reported when it reached its end, left the screen, or the page closed. In the payload: `playedMs` is time it was actually playing, `seconds` is the video's length, `furthestSeconds` is how far into it they got, `ended` is how many times it reached its end (it can loop), `plays`, `pauses`, and `seeks` count those, `soundOn` says whether its sound was ever on, and `captionsOn`, for a video with captions, whether they were showing. A post can have several of these. Add them up per person per post for total watching.",
   "story.viewed":

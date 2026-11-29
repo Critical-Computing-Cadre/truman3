@@ -121,7 +121,8 @@ export function useDraftEdits(
           | "autoRule"
           | "appealAnswer"
           | "contextNote"
-          | "story";
+          | "story"
+          | "chat";
         fields: object;
       }) => send("POST", base, body),
       onSettled: refresh,
@@ -774,10 +775,14 @@ function ItemDetails({
  * it's on, how far in it is when they arrive, how many it says are watching, and its category.
  */
 function StreamFields({
+  postId,
+  chatLines,
   stream,
   hasVideo,
   change,
 }: {
+  postId: string;
+  chatLines: number;
   stream: DraftItemDetails["stream"];
   hasVideo: boolean;
   change: (changes: { stream: DraftItemDetails["stream"] }) => void;
@@ -786,6 +791,7 @@ function StreamFields({
   const set = (changes: Partial<NonNullable<DraftItemDetails["stream"]>>) =>
     change({ stream: { visit: 1, minutesIn: 0, viewersFrom: 0, ...stream, ...changes } });
   const number = (text: string) => (text.trim() === "" ? undefined : Number(text));
+  const { draftId } = useParams({ from: "/drafts/$draftId" });
   return (
     <fieldset className="space-y-2 rounded border border-stone-200 p-3">
       <legend className="px-1 text-sm font-medium">Stream</legend>
@@ -892,6 +898,20 @@ function StreamFields({
         A negative number of minutes means it starts that long after they arrive. A stream runs on
         the real clock from there, and is over when its video ends.
       </p>
+      {stream && (
+        <p className="text-sm">
+          <Link
+            to="/drafts/$draftId/chat/$postId"
+            params={{ draftId, postId }}
+            className="underline"
+          >
+            {chatLines === 0 ? "Write its chat" : "Edit its chat"}
+          </Link>{" "}
+          <span className="text-stone-600">
+            ({chatLines === 1 ? "1 line" : `${chatLines} lines`})
+          </span>
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -1165,7 +1185,13 @@ function PostExtras({
         </label>
       )}
       {info.conditions.some(({ layout }) => layout === "live") && (
-        <StreamFields stream={details.stream} hasVideo={details.hasVideo} change={change} />
+        <StreamFields
+          postId={itemId}
+          chatLines={details.chatLines}
+          stream={details.stream}
+          hasVideo={details.hasVideo}
+          change={change}
+        />
       )}
       {on("likes") && (
         <label className="flex items-center gap-2">

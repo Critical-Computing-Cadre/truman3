@@ -19,6 +19,7 @@ const guide = [
     text: "Build",
     items: [
       { text: "Kinds of site", link: "/guide/kinds-of-site" },
+      { text: "A live stream study", link: "/guide/live-streams" },
       { text: "Posts and the cast", link: "/guide/posts-and-cast" },
       { text: "Conditions", link: "/guide/conditions" },
       { text: "Consent, surveys, and debriefing", link: "/guide/flow" },

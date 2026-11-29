@@ -53,6 +53,55 @@ export function moderateLines<Line extends ModeratedLine>(
   });
 }
 
+/**
+ * A stream's scripted chat as someone in a condition would have it at a moment: the lines said by
+ * then, oldest first, with any a moderator was written to remove by then marked. It's what
+ * `chat.csv` alone decides, for the builder to play back. What beats do isn't in it.
+ */
+export function chatAsSeen<
+  Line extends {
+    seconds: number;
+    conditions: readonly string[];
+    removedAt?: number | null | undefined;
+  },
+>(
+  lines: readonly Line[],
+  { condition, secondsIn }: { condition: string; secondsIn: number },
+): (Line & { removed: boolean })[] {
+  return lines
+    .filter(
+      ({ seconds, conditions }) =>
+        seconds <= secondsIn && (conditions.length === 0 || conditions.includes(condition)),
+    )
+    .sort((a, b) => a.seconds - b.seconds)
+    .map((line) => ({
+      ...line,
+      removed:
+        line.removedAt !== undefined && line.removedAt !== null && line.removedAt <= secondsIn,
+    }));
+}
+
+/** A moment in a stream as minutes and seconds, such as 1:05, for a researcher to read. */
+export function formatStreamTime(seconds: number): string {
+  const whole = Math.floor(seconds);
+  const part = Math.round((seconds - whole) * 10);
+  const rest = `${String(whole % 60).padStart(2, "0")}${part > 0 ? `.${part}` : ""}`;
+  return `${Math.floor(whole / 60)}:${rest}`;
+}
+
+/** Seconds into a stream from what a researcher typed: seconds (65) or minutes and seconds (1:05). */
+export function parseStreamTime(text: string): number | null {
+  const found = /^(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(text.trim());
+  if (!found) {
+    return null;
+  }
+  const seconds = Number(found[2]);
+  if (found[1] !== undefined && seconds >= 60) {
+    return null;
+  }
+  return Number(found[1] ?? 0) * 60 + seconds;
+}
+
 export type StreamStatus = "upcoming" | "live" | "ended";
 
 /**
