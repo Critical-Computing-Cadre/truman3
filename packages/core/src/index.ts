@@ -104,7 +104,10 @@ export { createRandom, pickFrom, shuffled } from "./random.ts";
 export {
   CHAT_BACK_SECONDS,
   type ChatModeration,
+  chatAsSeen,
+  formatStreamTime,
   moderateLines,
+  parseStreamTime,
   type StreamStatus,
   streamAt,
   viewersAt,

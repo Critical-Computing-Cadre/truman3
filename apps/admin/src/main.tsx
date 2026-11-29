@@ -14,6 +14,7 @@ import "./index.css";
 import { AgentPage } from "./pages/AgentPage.tsx";
 import { BeatsPage } from "./pages/BeatsPage.tsx";
 import { CastPage } from "./pages/CastPage.tsx";
+import { ChatPage } from "./pages/ChatPage.tsx";
 import { CommonsPage } from "./pages/CommonsPage.tsx";
 import { CommunityPage } from "./pages/CommunityPage.tsx";
 import { DraftPage } from "./pages/DraftPage.tsx";
@@ -193,6 +194,12 @@ const storiesRoute = createRoute({
   component: StoriesPage,
 });
 
+const chatRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/drafts/$draftId/chat/$postId",
+  component: ChatPage,
+});
+
 const monitorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/studies/$studyId/monitor",
@@ -264,6 +271,7 @@ const router = createRouter({
     personasRoute,
     simulateRoute,
     storiesRoute,
+    chatRoute,
     communityRoute,
     monitorRoute,
     prolificRoute,

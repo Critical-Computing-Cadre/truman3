@@ -483,6 +483,29 @@ export interface DraftInfo {
   issues: { severity: "error" | "warning"; message: string }[];
 }
 
+/** A stream's scripted chat in a draft, by time, with the stream's video (ADR 113). */
+export interface DraftChat {
+  stream: {
+    id: string;
+    title: string;
+    authorName: string;
+    videoUrl: string | null;
+    captionsUrl: string | null;
+    seconds: number;
+  };
+  lines: {
+    id: string;
+    ref: string;
+    actorId: string;
+    /** How far into the stream it's said. */
+    seconds: number;
+    text: string;
+    /** When a moderator removes it, if one does. */
+    removedAt: number | null;
+    conditions: string[];
+  }[];
+}
+
 export interface DraftItemDetails {
   actorId: string;
   timeMs: number;
@@ -516,6 +539,8 @@ export interface DraftItemDetails {
     viewersTo?: number;
     category?: string;
   } | null;
+  /** For a stream, how many lines its scripted chat has. */
+  chatLines: number;
   views: number;
   likedById: string | null;
   place: string | null;

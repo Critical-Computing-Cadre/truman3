@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { streamSchema } from "./feed.ts";
-import { streamAt, viewersAt } from "./streams.ts";
+import { chatAsSeen, formatStreamTime, parseStreamTime, streamAt, viewersAt } from "./streams.ts";
 
 const visit = new Date("2027-01-01T12:00:00Z");
 const after = (seconds: number) => new Date(visit.getTime() + seconds * 1000);
@@ -61,5 +61,55 @@ describe("how many it says are watching", () => {
     expect(Array.from({ length: 20 }, (_, n) => viewersAt(few, 3, n * 10, 600))).toEqual(
       Array(20).fill(0),
     );
+  });
+});
+
+describe("a scripted chat as someone would see it at a moment", () => {
+  const lines = [
+    { id: "late", seconds: 40, conditions: [], text: "c" },
+    { id: "first", seconds: 5, conditions: [], text: "a" },
+    { id: "kind", seconds: 10, conditions: ["kind"], text: "b" },
+    { id: "gone", seconds: 12, conditions: [], removedAt: 20, text: "spam" },
+    { id: "never", seconds: 15, conditions: [], removedAt: null, text: "d" },
+  ];
+  const ids = (condition: string, secondsIn: number) =>
+    chatAsSeen(lines, { condition, secondsIn }).map(({ id, removed }) =>
+      removed ? `(${id})` : id,
+    );
+
+  it("has the lines said by then, oldest first, for their condition", () => {
+    expect(ids("harsh", 4)).toEqual([]);
+    expect(ids("harsh", 15)).toEqual(["first", "gone", "never"]);
+    expect(ids("kind", 15)).toEqual(["first", "kind", "gone", "never"]);
+    expect(ids("harsh", 40)).toEqual(["first", "(gone)", "never", "late"]);
+  });
+
+  it("removes a line from its removal time on, and not before", () => {
+    expect(ids("harsh", 19.9)).toEqual(["first", "gone", "never"]);
+    expect(ids("harsh", 20)).toEqual(["first", "(gone)", "never"]);
+  });
+});
+
+describe("a moment in a stream, as a researcher writes it", () => {
+  it("is shown as minutes and seconds", () => {
+    expect(formatStreamTime(0)).toBe("0:00");
+    expect(formatStreamTime(65)).toBe("1:05");
+    expect(formatStreamTime(12.5)).toBe("0:12.5");
+    expect(formatStreamTime(3599)).toBe("59:59");
+    expect(formatStreamTime(3600)).toBe("60:00");
+  });
+
+  it("is read as seconds, or minutes and seconds", () => {
+    expect(parseStreamTime("65")).toBe(65);
+    expect(parseStreamTime(" 1:05 ")).toBe(65);
+    expect(parseStreamTime("0:12.5")).toBe(12.5);
+    expect(parseStreamTime("12.5")).toBe(12.5);
+    expect(parseStreamTime("60:00")).toBe(3600);
+  });
+
+  it("isn't read when it isn't a time", () => {
+    for (const text of ["", "soon", "1:75", "-4", "1:2:3:4", "1:"]) {
+      expect(parseStreamTime(text), text).toBeNull();
+    }
   });
 });
