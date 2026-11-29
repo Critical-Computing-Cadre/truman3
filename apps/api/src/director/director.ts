@@ -990,7 +990,10 @@ async function decideDue(
         )
       : { text: null, writing: null };
 
-    if (needsApproval(script, beat)) {
+    // In a simulated world there's no researcher waiting to approve, and a rehearsal that stopped
+    // at every such beat would show nothing. It happens as written, at the time it was due
+    // (ADR 116).
+    if (needsApproval(script, beat) && !here.worldSimulated) {
       await record({
         status: "awaiting",
         reason: "waiting for a researcher",

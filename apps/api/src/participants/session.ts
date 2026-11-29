@@ -44,6 +44,8 @@ export interface ParticipantContext {
   worldClosesAt: Date | null;
   worldClosedAt: Date | null;
   settings: StudySettings;
+  /** Whether the world is a simulated one, on a clock its caller moves (ADR 116). */
+  worldSimulated?: boolean;
   /** Set when this is a seat acting, not a participant (ADR 111). */
   seat?: { id: string; kind: SeatKind };
 }
@@ -166,6 +168,7 @@ export async function loadSeatContext(
       worldPausedAt: schema.worlds.pausedAt,
       worldClosesAt: schema.worlds.closesAt,
       worldClosedAt: schema.worlds.closedAt,
+      worldSimulated: schema.worlds.simulated,
       conditionId: schema.conditions.id,
       conditionKey: schema.conditions.key,
       settings: schema.studyVersions.settings,
@@ -221,6 +224,7 @@ export async function loadNobodyContext(
       worldPausedAt: schema.worlds.pausedAt,
       worldClosesAt: schema.worlds.closesAt,
       worldClosedAt: schema.worlds.closedAt,
+      worldSimulated: schema.worlds.simulated,
       conditionId: schema.conditions.id,
       conditionKey: schema.conditions.key,
       settings: schema.studyVersions.settings,

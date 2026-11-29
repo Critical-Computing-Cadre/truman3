@@ -230,9 +230,10 @@ export async function changeWorld(
 
 /**
  * What's under way in each simulated world on this copy of the API: moves of its clock, and what
- * its seats are doing. They happen one at a time. A move decides the beats that came due, and so
- * does a seat acting, and two doing that at once could take a beat the other was still deciding
- * for one that got stuck, and do it twice.
+ * its seats do and look at. They happen one at a time. A move decides the beats that came due,
+ * and so does a seat acting or loading a feed. Two doing that at once could decide a reply before
+ * the post it replies to, or take a beat the other was still deciding for one that got stuck, and
+ * do it twice.
  */
 const moving = new Map<string, Promise<unknown>>();
 

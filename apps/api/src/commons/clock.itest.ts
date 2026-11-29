@@ -508,6 +508,63 @@ describe("moving a world's clock", () => {
     expect(events.filter(({ actor }) => actor.kind === "cast")).toHaveLength(3);
   });
 
+  it("keeps a look sent with a move from deciding beats out of turn", async () => {
+    // The second beat replies to what the first made, so it only happens if the first already has.
+    const { call, make, move } = await withBeats(`
+beats:
+  - { id: first, when: { time: "2:00" }, do: { action: post, actor: ann, text: First } }
+  - { id: reply, when: { time: "2:30" }, do: { action: comment, actor: ann, on: { beat: first }, text: A reply to it } }
+  - { id: third, when: { time: "3:00" }, do: { action: post, actor: ann, text: Third } }
+  - { id: fourth, when: { time: "3:30" }, do: { action: comment, actor: ann, on: { beat: third }, text: A reply to that } }
+`);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const world = await make();
+      const seat = await seatIn(call, world.id);
+      const look = () => call("POST", `/seats/${seat.id}/look`, { action: "read_feed", input: {} });
+      const sent = await Promise.all([
+        move(world, after(world, 7)),
+        look(),
+        look(),
+        look(),
+        look(),
+      ]);
+      expect(sent.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200]);
+      expect((await cast(call, world.id)).map(({ at }) => at)).toEqual([
+        after(world, 2),
+        after(world, 2.5),
+        after(world, 3),
+        after(world, 3.5),
+      ]);
+    }
+  });
+
+  it("has a beat that waits for a researcher happen as written, at the time it was due", async () => {
+    const { call, make, move } = await withBeats(`
+beats:
+  - { id: asks, when: { time: "2:00" }, approve: true, do: { action: post, actor: ann, text: Approved by nobody } }
+`);
+    const world = await make();
+    await body(await move(world, after(world, 7)));
+    expect((await cast(call, world.id)).map(({ at }) => at)).toEqual([after(world, 2)]);
+    expect((await beatRuns(world.id)).map(({ status }) => status)).toEqual(["fired"]);
+  });
+
+  it("gets through more due beats than one catch-up decides", async () => {
+    const { call, make, move } = await withBeats(`
+beats:
+  - { id: answer, when: { participant: post }, per: world, max: 30, delay: "1:00", do: { action: post, actor: ann, text: Noted } }
+`);
+    const world = await make();
+    const seat = await seatIn(call, world.id);
+    for (let n = 0; n < 30; n++) {
+      expect((await seat.post(`post ${n}`)).status).toBe(200);
+    }
+    await body(await move(world, after(world, 2)));
+    const events = await cast(call, world.id);
+    expect(events).toHaveLength(30);
+    expect(new Set(events.map(({ at }) => at))).toEqual(new Set([after(world, 1)]));
+  });
+
   it("leaves every other world where it was", async () => {
     const { call, make, move } = await withBeats();
     const [a, b] = [await make(), await make(24 * 400)];

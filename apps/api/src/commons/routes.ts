@@ -512,9 +512,11 @@ export function createCommonsRoutes(
         }
         return c.json(done, 200);
       };
-      // In a simulated world one thing happens at a time, so a seat never acts across a move of
-      // the clock. It takes its turn first, and then the world's time as it is by then.
-      if (kind === "act" && found.world.simulated) {
+      // In a simulated world one thing happens at a time, so a seat never acts or looks across a
+      // move of the clock. It takes its turn first, and then the world's time as it is by then.
+      // Looking takes a turn too: loading a feed decides the beats that have come due, as a move
+      // does, and the two at once could decide a reply before the post it replies to.
+      if (found.world.simulated) {
         return inTurn(found.world.id, async () =>
           answer((await findMadeWorld(db, c.get("grant"), found.world.id)) ?? found.world),
         );

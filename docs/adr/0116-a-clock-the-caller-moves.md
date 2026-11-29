@@ -37,7 +37,8 @@ What Truman had:
   - The catch-up runs as the world itself, with nobody acting (`loadNobodyContext`). A beat that happens once for each participant is never written down for it, or for a seat. A beat that does something to "the participant" has nobody to do it to, and is recorded as not happening, with the reason.
   - The cast does nothing in a world once it has closed, however far its clock is moved.
   - It answers with the world, whose state comes from its own time. It closes when its clock reaches `closesAt`.
-- **One thing at a time in a simulated world.** A move, and what a seat does, each take a turn (`inTurn` in `commons/worlds.ts`). Both decide beats that have come due. Two at once could each take a beat the other was still deciding for one that got stuck ten minutes ago, since a move can jump hours, and do it twice. Looking takes no turn. A seat's action reads the world's time after its turn comes, so nothing is stamped with a time from before a move it waited for.
+- **One thing at a time in a simulated world.** A move, and what a seat does or looks at, each take a turn (`inTurn` in `commons/worlds.ts`). All three decide beats that have come due, since loading a feed does. Two at once could decide a reply before the post it replies to, or each take a beat the other was still deciding for one that got stuck ten minutes ago, since a move can jump hours, and do it twice. A seat's action reads the world's time after its turn comes, so nothing is stamped with a time from before a move it waited for.
+- **A beat that waits for a researcher's approval happens as written,** at the time it was due. There's no researcher watching a rehearsal, and one that stopped at every such beat would show nothing. So a Wizard of Oz study rehearses with its drafted lines.
 - **A stand-in** is a seat in a simulated world, and is refused anywhere else, in a copy too. For now it's a seat like a resident: the same catalog and the same rules. The record marks it `stand-in`.
 - **What a copy turns off.**
   - A grant's 600 calls a minute. A simulated line makes far more.
@@ -55,8 +56,10 @@ What Truman had:
 
 ## What it leaves out
 
-- **What a simulated world doesn't rehearse:** consent and the study's flow, beats that happen once for each participant, decision points, questions in the feed, and push. A rehearsal shows the community and the cast, not what the study does to each person.
+- **What a simulated world doesn't rehearse:** consent and the study's flow, beats that happen once for each participant, decision points, questions in the feed, a researcher approving or changing a line, and push. A rehearsal shows the community and the cast, not what the study does to each person.
 - **A run that repeats exactly.** Delays are drawn from a world's seed (ADR 59), and the contract has no seed on a world.
+- **A move that fails partway.** The clock is moved before the catch-up, so a move answered with a 500 has left the clock where it was sent, with some beats not yet decided. Moving again decides them, except the one in hand when it failed, which is only taken up again once the clock is ten minutes further on.
+- **Everything but the database is shared with the Truman it's a copy of:** the storage bucket, mail, and the other settings in `.env`. `pnpm simulation drop` leaves the copy's uploads in the bucket.
 - **Speed.** Nobody has measured how long a five-day world takes to move through an hour at a time, for one world or for 200.
 - **More than one copy of the API on a simulation database.** The turns in a simulated world are kept in memory, so they hold within one server process. `pnpm simulation` starts one.
 - **Code that reads the real time directly.** In a simulated world it would be wrong without failing. What's there today, outside admin routes, scenarios, and tests:

@@ -234,11 +234,15 @@ pnpm simulation drop   # deletes the copy's database
 
 # Set the copy up as you would any Truman, with its own database
 DATABASE_URL=$(pnpm -s simulation url) pnpm admin setup "My lab" my-lab you@example.edu "Your name"
-DATABASE_URL=$(pnpm -s simulation url) pnpm study import studies/commons
-DATABASE_URL=$(pnpm -s simulation url) pnpm study launch commons
+DATABASE_URL=$(pnpm -s simulation url) pnpm study import path/to/your-study
+DATABASE_URL=$(pnpm -s simulation url) pnpm study launch your-study
+
+# The admin app, pointed at the copy, to make a grant on the study's Commons page.
+# It uses port 5181, so stop `pnpm dev` first if it's running.
+API_PROXY_TARGET=http://localhost:3200 pnpm --filter @truman3/admin dev
 ```
 
-Sign in to the copy's admin app to make a grant, as on any Truman. Then:
+`pnpm simulation` starts the API only. A grant has to be made on the copy itself: one from your own Truman doesn't work there. Then:
 
 ```sh
 BASE=http://localhost:3200/api/commons/v0
@@ -265,7 +269,8 @@ curl -H "$AUTH" -H 'content-type: application/json' $BASE/worlds/<id>/clock \
 - **It only goes forward.** An earlier time is refused with `clock-backwards`. A world that isn't simulated is refused with `not-simulated`.
 - **It closes by its own clock,** when that reaches `closesAt`. The cast does nothing after that.
 - **No real person can be in one.** A join link that names a simulated world is refused.
-- **In one simulated world, moves and actions happen one at a time,** in the order they arrive. Different worlds don't wait for each other.
+- **A beat that waits for a researcher's approval happens as written,** since nobody is watching a rehearsal.
+- **In one simulated world, moves, actions, and looks happen one at a time,** in the order they arrive. Different worlds don't wait for each other.
 - **A stand-in is a seat like a resident for now.** It gets the same catalog and rules, and the record marks it `stand-in`. It doesn't get what a study does to each participant: consent and the flow, beats for each participant, decision points, or questions in the feed.
 - **The cast's improvised lines are their fallback or rehearsed lines,** so a rehearsal costs nothing. Start the copy with `SIMULATION_WRITER=true` to have a model write them.
 - **A copy doesn't count a grant's calls,** and sends no push notifications.
