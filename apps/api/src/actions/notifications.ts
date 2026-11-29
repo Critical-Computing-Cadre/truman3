@@ -305,6 +305,10 @@ export async function scheduleReportAnswer(
 }
 
 async function lastViewedAt(db: Database, context: ParticipantContext): Promise<Date | null> {
+  // A seat's looks mark nothing read, so nothing is ever old to it.
+  if (!context.participantId) {
+    return null;
+  }
   const [membership] = await db
     .select({ viewedAt: schema.worldMemberships.notificationsViewedAt })
     .from(schema.worldMemberships)

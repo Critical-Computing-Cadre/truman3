@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { type StudySettings, studySettingsSchema } from "@truman3/core";
+import { type SeatKind, type StudySettings, studySettingsSchema } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
 import { and, desc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import type { Context } from "hono";
@@ -18,7 +18,8 @@ export function hashSessionToken(token: string): string {
 
 /** Everything about a signed-in participant that handling a request needs. */
 export interface ParticipantContext {
-  participantId: string;
+  /** Null for a seat, which acts in a world without being a participant (ADR 111). */
+  participantId: string | null;
   /**
    * Their recruitment ID. Never send this to the browser, except inside an exit link. Where their
    * lab has its own key it's sealed, and has to be opened first (ADR 82).
@@ -43,7 +44,24 @@ export interface ParticipantContext {
   worldClosesAt: Date | null;
   worldClosedAt: Date | null;
   settings: StudySettings;
+  /** Set when this is a seat acting, not a participant (ADR 111). */
+  seat?: { id: string; kind: SeatKind };
 }
+
+/** The context of someone who is a participant, which a seat isn't. */
+export type PersonContext = ParticipantContext & { participantId: string };
+
+export const isPerson = (context: ParticipantContext): context is PersonContext =>
+  context.participantId !== null;
+
+/**
+ * Matches the events this one is the participant of. A seat has no participant, so its own are
+ * the ones with none that its actor did.
+ */
+export const theirEvents = (context: ParticipantContext) =>
+  context.participantId
+    ? eq(schema.events.participantId, context.participantId)
+    : and(isNull(schema.events.participantId), eq(schema.events.actorId, context.actorId));
 
 /** The real time, which is what participants' clock is outside scenario tests. */
 export const realClock = () => new Date();
@@ -117,14 +135,88 @@ export async function loadParticipantContext(
   };
 }
 
+/**
+ * How a request made inside the server says it's for a seat (ADR 111). The key is a symbol that
+ * only this module makes, so nothing arriving over HTTP, in a header, a cookie, a body, or an
+ * address, can name a seat. Only the commons routes, which check the grant first, pass it.
+ */
+const SEAT = Symbol("seat");
+export const seatEnv = (seatId: string) => ({ [SEAT]: seatId });
+const seatNamedIn = (c: Context): string | undefined =>
+  (c.env as Record<symbol, string | undefined> | undefined)?.[SEAT];
+
+/**
+ * What the routes participants use need to act for a seat: its world, the world's condition, and
+ * a place in the flow at the site itself. Null if it's been removed. It has no participant.
+ */
+export async function loadSeatContext(
+  db: Database,
+  seatId: string,
+): Promise<ParticipantContext | null> {
+  const [row] = await db
+    .select({
+      seatKind: schema.seats.kind,
+      worldId: schema.seats.worldId,
+      actorId: schema.seats.actorId,
+      studyVersionId: schema.worlds.studyVersionId,
+      worldStartedAt: schema.worlds.startedAt,
+      worldMode: schema.worlds.mode,
+      seed: schema.worlds.seed,
+      worldValues: schema.worlds.values,
+      worldPausedAt: schema.worlds.pausedAt,
+      worldClosesAt: schema.worlds.closesAt,
+      worldClosedAt: schema.worlds.closedAt,
+      conditionId: schema.conditions.id,
+      conditionKey: schema.conditions.key,
+      settings: schema.studyVersions.settings,
+    })
+    .from(schema.seats)
+    .innerJoin(schema.worlds, eq(schema.worlds.id, schema.seats.worldId))
+    .innerJoin(schema.conditions, eq(schema.conditions.id, schema.worlds.conditionId))
+    .innerJoin(schema.studyVersions, eq(schema.studyVersions.id, schema.worlds.studyVersionId))
+    .where(and(eq(schema.seats.id, seatId), isNull(schema.seats.removedAt)));
+  if (!row) {
+    return null;
+  }
+  const { seatKind, ...rest } = row;
+  const settings = studySettingsSchema.parse(row.settings);
+  return {
+    ...rest,
+    participantId: null,
+    externalId: "",
+    worldMode: row.worldMode as ParticipantContext["worldMode"],
+    // Where the site itself is, since a seat never goes through consent or making an account.
+    flowPosition: Math.max(
+      0,
+      settings.flow.findIndex(({ step }) => step === "feed"),
+    ),
+    settings,
+    seat: { id: seatId, kind: seatKind as SeatKind },
+  };
+}
+
 /** The signed-in participant for a request, or null. */
 export async function participantFromRequest(
   c: Context,
   db: Database,
   now: Date,
 ): Promise<ParticipantContext | null> {
+  const seatId = seatNamedIn(c);
+  if (seatId) {
+    return loadSeatContext(db, seatId);
+  }
   const token = getCookie(c, SESSION_COOKIE);
   return token ? loadParticipantContext(db, token, now) : null;
+}
+
+/** The signed-in participant for a request, for what only a participant does. Never a seat. */
+export async function personFromRequest(
+  c: Context,
+  db: Database,
+  now: Date,
+): Promise<PersonContext | null> {
+  const context = await participantFromRequest(c, db, now);
+  return context && isPerson(context) ? context : null;
 }
 
 /**

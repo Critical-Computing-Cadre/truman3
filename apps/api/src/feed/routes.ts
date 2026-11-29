@@ -23,6 +23,7 @@ import {
   type ParticipantContext,
   participantFromRequest,
   realClock,
+  theirEvents,
 } from "../participants/session.ts";
 import { buildFeed, loadSpacesFor, mediaUrl } from "./build.ts";
 
@@ -212,7 +213,7 @@ async function chosenCommentSort(db: Database, context: ParticipantContext) {
     .where(
       and(
         eq(schema.events.worldId, context.worldId),
-        eq(schema.events.participantId, context.participantId),
+        theirEvents(context),
         eq(schema.events.type, "comments.sort_changed"),
       ),
     )
@@ -240,7 +241,7 @@ async function chosenSort(
     .where(
       and(
         eq(schema.events.worldId, context.worldId),
-        eq(schema.events.participantId, context.participantId),
+        theirEvents(context),
         eq(schema.events.type, "feed.sort_changed"),
         sql`${schema.events.payload}->>'surface' = ${surface}`,
       ),

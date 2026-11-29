@@ -13,7 +13,12 @@ import { type Database, schema, type Transaction } from "@truman3/db";
 import { parseBeats } from "@truman3/study-files";
 import type { Writer } from "@truman3/writer";
 import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
-import { loadWorldContext, type ParticipantContext } from "../participants/session.ts";
+import {
+  isPerson,
+  loadWorldContext,
+  type ParticipantContext,
+  theirEvents,
+} from "../participants/session.ts";
 import { decide } from "./decisions.ts";
 import { chooseWords, mightWrite, saysSomething, type Writing } from "./wording.ts";
 
@@ -772,7 +777,8 @@ async function decideDue(
       continue;
     }
     const decision = decisions.get(run.beat);
-    if (decision) {
+    // A decision point is about one participant, so there's none for a seat.
+    if (decision && isPerson(here)) {
       if (!inCondition(asCue(decision), here)) {
         await record({ reason: `they're not in its conditions any more` });
         continue;
@@ -1059,7 +1065,7 @@ export async function nthOf(
     .where(
       and(
         eq(schema.events.worldId, context.worldId),
-        eq(schema.events.participantId, context.participantId),
+        theirEvents(context),
         eq(schema.events.type, type),
       ),
     );

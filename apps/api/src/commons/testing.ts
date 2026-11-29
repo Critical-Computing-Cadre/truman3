@@ -9,6 +9,7 @@ import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder } from "@truman3/study-import";
 import { eq } from "drizzle-orm";
 import { createApp } from "../app.ts";
+import { seatEnv } from "../participants/session.ts";
 
 // What the commons tests share: a database, the API on a clock they move, and a lab with a study
 // whose worlds are made on request.
@@ -158,9 +159,37 @@ flow: [{ step: feed }, { step: exit }]
     };
   };
 
+  /**
+   * Calls the participant routes as a seat, the way the commons routes do inside the server: with
+   * the seat named in the request's env, which nothing coming from outside can set.
+   */
+  const asSeat = (seatId: string) => {
+    const env = seatEnv(seatId);
+    const meta = () => ({ clientEventId: randomUUID(), occurredAt: now.toISOString() });
+    const send = (method: string, url: string, body?: object) =>
+      app.request(
+        url,
+        {
+          method,
+          headers: body ? { "content-type": "application/json" } : {},
+          ...(body ? { body: JSON.stringify({ ...meta(), ...body }) } : {}),
+        },
+        env,
+      );
+    const post = (text: string) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ ...meta(), body: text })) {
+        form.set(key, value);
+      }
+      return app.request("/posts", { method: "POST", body: form }, env);
+    };
+    return { send, post, get: (url: string) => app.request(url, {}, env) };
+  };
+
   return {
     app,
     db: database.db,
+    asSeat,
     person,
     json,
     lab,

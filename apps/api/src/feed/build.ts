@@ -31,7 +31,7 @@ import {
   placeAds,
 } from "@truman3/feed";
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import type { ParticipantContext } from "../participants/session.ts";
+import { type ParticipantContext, theirEvents } from "../participants/session.ts";
 
 type ContentRow = typeof schema.content.$inferSelect;
 
@@ -615,7 +615,7 @@ export async function loadAppealedIds(
     .where(
       and(
         eq(schema.events.worldId, context.worldId),
-        eq(schema.events.participantId, context.participantId),
+        theirEvents(context),
         eq(schema.events.type, "moderation.appealed"),
       ),
     );

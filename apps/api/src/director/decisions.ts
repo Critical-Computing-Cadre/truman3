@@ -8,7 +8,7 @@ import {
 } from "@truman3/core";
 import { type Database, schema, type Transaction } from "@truman3/db";
 import { and, eq, gte, lte, sql } from "drizzle-orm";
-import type { ParticipantContext } from "../participants/session.ts";
+import { type PersonContext, theirEvents } from "../participants/session.ts";
 
 /**
  * Decision points, for adaptive designs such as SMART designs and just-in-time adaptive
@@ -26,7 +26,7 @@ const RANDOM_RANGE = 2 ** 32;
  * what happened can be worked out again from the record, as beat delays can. A simulation sets the
  * seed, so a run repeats exactly.
  */
-function drawFor(context: ParticipantContext, decision: DecisionDefinition, dueAt: Date) {
+function drawFor(context: PersonContext, decision: DecisionDefinition, dueAt: Date) {
   const hash = createHash("sha256")
     .update(`${context.seed}:decide:${decision.id}:${dueAt.getTime()}`)
     .digest();
@@ -36,7 +36,7 @@ function drawFor(context: ParticipantContext, decision: DecisionDefinition, dueA
 type Db = Database | Transaction;
 
 /** One measure, as of `at`. */
-async function measureOne(db: Db, context: ParticipantContext, measure: Measure, at: Date) {
+async function measureOne(db: Db, context: PersonContext, measure: Measure, at: Date) {
   if ("fired" in measure) {
     const [run] = await db
       .select({ id: schema.beatRuns.id })
@@ -54,7 +54,7 @@ async function measureOne(db: Db, context: ParticipantContext, measure: Measure,
   }
   const mine = [
     eq(schema.events.worldId, context.worldId),
-    eq(schema.events.participantId, context.participantId),
+    theirEvents(context),
     eq(schema.events.source, "participant"),
     lte(schema.events.occurredAt, at),
     ...(measure.within === undefined
@@ -89,7 +89,7 @@ async function measureOne(db: Db, context: ParticipantContext, measure: Measure,
 /** Every measure a decision point takes, by name. */
 export async function takeMeasures(
   db: Db,
-  context: ParticipantContext,
+  context: PersonContext,
   decision: DecisionDefinition,
   at: Date,
 ): Promise<Record<string, number>> {
@@ -133,7 +133,7 @@ export function destination(
  */
 export async function decide(
   tx: Transaction,
-  context: ParticipantContext,
+  context: PersonContext,
   decision: DecisionDefinition,
   dueAt: Date,
   now: Date,

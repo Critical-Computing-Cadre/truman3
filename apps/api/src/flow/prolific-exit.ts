@@ -7,7 +7,7 @@ import {
 } from "@truman3/recruit";
 import { eq } from "drizzle-orm";
 import { activityOf } from "../admin/prolific.ts";
-import type { ParticipantContext } from "../participants/session.ts";
+import type { PersonContext } from "../participants/session.ts";
 
 /** The study's link to Prolific. Test participants aren't on Prolific, so they never have one. */
 async function linkFor(db: Database | Transaction, participantId: string) {
@@ -30,7 +30,7 @@ async function linkFor(db: Database | Transaction, participantId: string) {
  */
 export async function prolificFinishUrl(
   db: Database | Transaction,
-  context: ParticipantContext,
+  context: PersonContext,
 ): Promise<string | null> {
   const link = await linkFor(db, context.participantId);
   if (!link) {
@@ -53,7 +53,7 @@ export async function prolificFinishUrl(
 /** Where to send someone who declined, so Prolific asks them to return their submission. */
 export async function prolificDeclineUrl(
   db: Database | Transaction,
-  context: ParticipantContext,
+  context: PersonContext,
 ): Promise<string | null> {
   const link = await linkFor(db, context.participantId);
   return link ? completionUrl((link.codes as CompletionCodes).declined) : null;
