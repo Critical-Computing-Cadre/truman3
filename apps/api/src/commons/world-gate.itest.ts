@@ -1,0 +1,85 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type CommonsTest, createCommonsTest } from "./testing.ts";
+
+/** What people inside a made world meet when it's paused or closed. ADR 110. */
+
+let t: CommonsTest;
+beforeAll(async () => {
+  t = await createCommonsTest();
+});
+afterAll(async () => {
+  await t.destroy();
+});
+
+async function setUp(study?: Parameters<CommonsTest["lab"]>[0]) {
+  const lab = await t.lab(study);
+  const call = t.commons((await lab.grant()).token);
+  await lab.launch();
+  const made = (await (await call("POST", "/worlds", t.newWorld(lab.slug))).json()) as {
+    id: string;
+  };
+  const link = (await (
+    await call("POST", "/join-links", { worldIds: [made.id], fill: "balanced" })
+  ).json()) as { url: string };
+  const code = new URL(link.url).searchParams.get("w") as string;
+  const someone = await t.person(lab.slug, code);
+  expect(someone.status).toBe(200);
+  return { lab, call, worldId: made.id, someone };
+}
+
+describe("inside a made world", () => {
+  it("refuses a post while it's paused, says so in the flow, and carries on after", async () => {
+    const { call, worldId, someone } = await setUp();
+    expect((await someone.post("before")).status).toBe(200);
+
+    await call("POST", `/worlds/${worldId}/pause`);
+    const refused = await someone.post("during");
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: "This site is paused for a moment. Please come back soon.",
+    });
+    expect(await someone.flow()).toMatchObject({ step: "feed", paused: true });
+
+    await call("POST", `/worlds/${worldId}/resume`);
+    expect((await someone.post("after")).status).toBe(200);
+    expect((await someone.flow()).paused).toBeUndefined();
+  });
+
+  it("still shows the feed while it's paused", async () => {
+    const { call, worldId, someone } = await setUp();
+    await call("POST", `/worlds/${worldId}/pause`);
+    expect((await someone.feed()).status).toBe(200);
+  });
+
+  it("ends the site when it's closed: the flow moves on, and a post is refused", async () => {
+    const { call, worldId, someone } = await setUp();
+    expect((await someone.flow()).step).toBe("feed");
+    await call("POST", `/worlds/${worldId}/close`);
+    expect((await someone.flow()).step).toBe("exit");
+    const refused = await someone.post("too late");
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: "This site has closed." });
+  });
+
+  it("is closed at its closing time without anyone calling", async () => {
+    const { someone } = await setUp();
+    t.wait(47);
+    expect((await someone.flow()).step).toBe("feed");
+    expect((await someone.post("near the end")).status).toBe(200);
+    t.wait(2);
+    expect((await someone.flow()).step).toBe("exit");
+    expect((await someone.post("after the end")).status).toBe(409);
+    t.wait(-49);
+  });
+});
+
+describe("a study without made worlds", () => {
+  it("never meets the gate", async () => {
+    const lab = await t.lab({ worlds: "{ size: 2, waitMinutes: 0 }" });
+    await lab.launch();
+    const someone = await t.person(lab.slug);
+    expect(someone.status).toBe(200);
+    expect((await someone.post("hello")).status).toBe(200);
+    expect((await someone.flow()).paused).toBeUndefined();
+  });
+});

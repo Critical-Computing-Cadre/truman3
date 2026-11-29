@@ -134,9 +134,33 @@ flow: [{ step: feed }, { step: exit }]
   const enter = (slug: string, link?: string, externalId = `p-${randomUUID()}`) =>
     json("POST", `/studies/${slug}/enter`, {}, { externalId, ...(link ? { link } : {}) });
 
+  /** Someone who arrived through a join link, and what they can do as a participant. */
+  const person = async (slug: string, link?: string) => {
+    const entered = await enter(slug, link);
+    const cookie = cookieOf(entered);
+    const post = (text: string) => {
+      const form = new FormData();
+      form.set("clientEventId", randomUUID());
+      form.set("occurredAt", now.toISOString());
+      form.set("body", text);
+      return app.request("/posts", { method: "POST", headers: { cookie }, body: form });
+    };
+    const get = async <T>(url: string) =>
+      (await (await app.request(url, { headers: { cookie } })).json()) as T;
+    return {
+      status: entered.status,
+      cookie,
+      post,
+      get,
+      flow: () => get<{ step: string; paused?: boolean }>("/me/flow"),
+      feed: () => app.request("/feed", { headers: { cookie } }),
+    };
+  };
+
   return {
     app,
     db: database.db,
+    person,
     json,
     lab,
     commons,
@@ -160,6 +184,7 @@ flow: [{ step: feed }, { step: exit }]
   };
 }
 
-export type CommonsTest = Awaited<ReturnType<typeof createCommonsTest>>;
 export const cookieOf = (response: Response) =>
   (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+
+export type CommonsTest = Awaited<ReturnType<typeof createCommonsTest>>;

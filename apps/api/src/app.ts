@@ -42,6 +42,7 @@ import {
   type ParticipantRouteDependencies,
 } from "./participants/routes.ts";
 import { realClock } from "./participants/session.ts";
+import { worldGate } from "./participants/world-gate.ts";
 
 const readinessResponseSchema = z.object({
   status: z.enum(["ok", "unavailable"]),
@@ -120,6 +121,8 @@ export function createApp({
     const { live, db, clock = realClock } = participantDependencies;
     return live ? await liveStream(c, { db, live, clock }) : c.body(null, 204);
   });
+  // Before the site's own routes: a paused or closed world takes no changes (ADR 110).
+  app.use("*", worldGate(participantDependencies));
   app.route("/", createFeedRoutes(participantDependencies));
   app.route("/", createMediaRoutes(participantDependencies));
   app.route("/", createActionRoutes(participantDependencies));
