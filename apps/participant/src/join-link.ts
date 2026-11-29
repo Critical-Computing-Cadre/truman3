@@ -12,3 +12,12 @@ export function joinPathFrom(pasted: string): string | null {
   }
   return `/join/${found[1]}${found[2] ?? ""}`;
 }
+
+/**
+ * The join link's code from the address, for a study whose worlds are made for it (ADR 110). It
+ * stays in the address while someone types their ID, so it's read when they enter.
+ */
+export function linkIn(search: string): { link?: string } {
+  const code = new URLSearchParams(search).get("w");
+  return code ? { link: code } : {};
+}

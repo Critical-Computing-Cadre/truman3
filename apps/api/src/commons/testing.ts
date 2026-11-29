@@ -3,9 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setUpTeam } from "@truman3/accounts";
+import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder } from "@truman3/study-import";
+import { eq } from "drizzle-orm";
 import { createApp } from "../app.ts";
 
 // What the commons tests share: a database, the API on a clock they move, and a lab with a study
@@ -92,7 +94,22 @@ flow: [{ step: feed }, { step: exit }]
       return made;
     };
     const launch = () => admin("POST", `/admin/versions/${result.studyVersionId}/launch`);
-    return { id, teamId, slug, versionId: result.studyVersionId, cookie, admin, grant, launch };
+    const [saved] = await database.db
+      .select({ id: schema.studies.id })
+      .from(schema.studies)
+      .where(eq(schema.studies.slug, slug));
+    const stop = () => admin("POST", `/admin/studies/${saved?.id}/stop`);
+    return {
+      id,
+      teamId,
+      slug,
+      versionId: result.studyVersionId,
+      cookie,
+      admin,
+      grant,
+      launch,
+      stop,
+    };
   }
 
   /** Calls /commons/v0 with a grant. */

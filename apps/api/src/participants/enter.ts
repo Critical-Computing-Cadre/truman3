@@ -3,6 +3,7 @@ import {
   armProbability,
   blockedArm,
   featureOn,
+  madeOnRequest,
   pickUniformArm,
   type StudySettings,
   studySettingsSchema,
@@ -11,6 +12,7 @@ import {
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { teamTakesNewParticipants } from "../admin/hosting.ts";
+import { pickWorld } from "../commons/join-links.ts";
 import type { LabKeys } from "../lab-keys.ts";
 import type { DeviceSummary } from "./device.ts";
 import { hashSessionToken, newSessionToken } from "./session.ts";
@@ -287,20 +289,91 @@ async function joinSharedWorld(
   return { condition, world: place };
 }
 
-async function enroll(
+/** Nothing can take this new person right now, so nothing about them is kept. */
+class NoPlace extends Error {}
+
+/**
+ * A place in a world made on request (ADR 110), through a join link: whichever of the link's
+ * worlds takes the next arrival. Null if none can. They get the world's condition and its
+ * version, which may not be the one launched now.
+ */
+async function joinMadeWorld(
   tx: Transaction,
-  version: VersionRow,
-  settings: StudySettings,
+  studyId: string,
+  linkCode: string,
   participantId: string,
   now: Date,
 ) {
+  const picked = await pickWorld(tx, studyId, linkCode, now);
+  if (!picked) {
+    return null;
+  }
+  const [version] = await tx
+    .select()
+    .from(schema.studyVersions)
+    .where(eq(schema.studyVersions.id, picked.world.studyVersionId));
+  const [condition] = await tx
+    .select()
+    .from(schema.conditions)
+    .where(eq(schema.conditions.id, picked.world.conditionId));
+  if (!version || !condition) {
+    throw new Error(`World ${picked.world.id} has no version or condition.`);
+  }
+  // Whoever made the worlds chose their arms, so the chance is the share of this link's worlds
+  // that are in this one.
+  await tx.insert(schema.assignments).values({
+    participantId,
+    studyVersionId: version.id,
+    conditionId: condition.id,
+    method: "made-world",
+    probability: picked.armShare,
+    details: { worldId: picked.world.id, link: linkCode },
+  });
+  const world = await joinWorld(tx, version, picked.world, participantId);
+  await recordEvent(tx, {
+    type: "world.joined",
+    payload: { link: linkCode },
+    worldId: world.worldId,
+    studyVersionId: version.id,
+    participantId,
+    conditionId: condition.id,
+    actorId: world.actorId,
+    source: "participant",
+    occurredAt: now,
+  });
+  return { condition, world, version, settings: studySettingsSchema.parse(version.settings) };
+}
+
+async function enroll(
+  tx: Transaction,
+  launched: VersionRow,
+  launchedSettings: StudySettings,
+  participantId: string,
+  now: Date,
+  link: string | undefined,
+) {
+  let version = launched;
+  let settings = launchedSettings;
+  let joined: {
+    condition: typeof schema.conditions.$inferSelect;
+    world: Awaited<ReturnType<typeof joinWorld>>;
+  };
   const onArrival = worldsOnArrival(settings);
-  const joined = onArrival
-    ? await joinSharedWorld(tx, version, settings, onArrival, participantId, now)
-    : {
-        condition: await assignCondition(tx, version, settings, participantId),
-        world: await createWorld(tx, version, participantId, now),
-      };
+  if (madeOnRequest(settings)) {
+    const made = link ? await joinMadeWorld(tx, version.studyId, link, participantId, now) : null;
+    if (!made) {
+      throw new NoPlace();
+    }
+    ({ version, settings } = made);
+    joined = made;
+  } else if (onArrival) {
+    joined = await joinSharedWorld(tx, version, settings, onArrival, participantId, now);
+  } else {
+    joined = {
+      condition: await assignCondition(tx, version, settings, participantId),
+      world: await createWorld(tx, version, participantId, now),
+    };
+  }
   const { condition, world } = joined;
 
   // Who someone starts out following is the study's choice. After this it's theirs.
@@ -328,7 +401,7 @@ async function enroll(
   }
   await notifyTags(tx, version.id, settings, condition.key, world);
 
-  return { ...world, conditionId: condition.id };
+  return { ...world, conditionId: condition.id, version, settings };
 }
 
 /**
@@ -441,6 +514,8 @@ export async function startPilot(
 export interface EnterRequest {
   slug: string;
   externalId: string;
+  /** The code of a join link, for a study whose worlds are made on request (ADR 110). */
+  link?: string | undefined;
   device: DeviceSummary;
   /** Only called if the study has turned on storing IP addresses. */
   getIpAddress: () => string | undefined;
@@ -469,6 +544,22 @@ function exclusionHash(studyId: string, externalId: string): string {
 export async function enterStudy(db: Database, request: EnterRequest): Promise<EnterResult | null> {
   const now = request.now ?? new Date();
 
+  try {
+    return await enterInTransaction(db, request, now);
+  } catch (error) {
+    // Rolled back, so the participant made for them a moment ago is gone too.
+    if (error instanceof NoPlace) {
+      return { status: "closed" };
+    }
+    throw error;
+  }
+}
+
+function enterInTransaction(
+  db: Database,
+  request: EnterRequest,
+  now: Date,
+): Promise<EnterResult | null> {
   return db.transaction(async (tx) => {
     const entry = await findStudyEntry(tx, request.slug);
     if (!entry) {
@@ -535,9 +626,16 @@ export async function enterStudy(db: Database, request: EnterRequest): Promise<E
 
     if (created && open) {
       participantId = created.id;
-      version = open.version;
-      settings = open.settings;
-      place = await enroll(tx, version, settings, participantId, now);
+      const enrolled = await enroll(
+        tx,
+        open.version,
+        open.settings,
+        participantId,
+        now,
+        request.link,
+      );
+      ({ version, settings } = enrolled);
+      place = enrolled;
     } else {
       const [existing] = await tx
         .select({

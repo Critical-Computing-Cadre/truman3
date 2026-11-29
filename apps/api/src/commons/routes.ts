@@ -1,10 +1,22 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { About, COMMONS_CONTRACT, NewWorld, Refusal, World } from "@truman3/core";
+import {
+  About,
+  COMMONS_CONTRACT,
+  JoinLink,
+  NewJoinLink,
+  NewWorld,
+  Refusal,
+  World,
+} from "@truman3/core";
+import { schema } from "@truman3/db";
+import { eq } from "drizzle-orm";
 import type { MiddlewareHandler } from "hono";
+import { studyAddress } from "../admin/addresses.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { realClock } from "../participants/session.ts";
 import { createRateLimiter } from "../rate-limit.ts";
 import { type Grant, grantFromRequest, refuse } from "./grant.ts";
+import { makeJoinLink } from "./join-links.ts";
 import { changeWorld, describeWorld, findMadeWorld, makeWorld } from "./worlds.ts";
 
 /**
@@ -76,9 +88,27 @@ const changeWorldRoute = (action: "pause" | "resume" | "close", summary: string)
     responses: worldReply,
   });
 
+const makeJoinLinkRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/join-links",
+  summary: "Make one address that fills a group of worlds",
+  security: [{ grant: [] }],
+  request: { body: { required: true, content: { "application/json": { schema: NewJoinLink } } } },
+  responses: {
+    200: { description: "The link", content: { "application/json": { schema: JoinLink } } },
+    ...refusals,
+  },
+});
+
 const WRONG_STUDY = "That isn't a world of this grant's study.";
 
-export function createCommonsRoutes({ db, clock = realClock }: ParticipantRouteDependencies) {
+export function createCommonsRoutes({
+  db,
+  clock = realClock,
+  participantAppUrl = "http://localhost:5180",
+  participantDomains,
+  participantDomainDefault,
+}: ParticipantRouteDependencies) {
   const app = new OpenAPIHono<CommonsEnv>({
     // A body or address that doesn't fit is refused in the contract's words.
     defaultHook: (result, c) =>
@@ -160,6 +190,24 @@ export function createCommonsRoutes({ db, clock = realClock }: ParticipantRouteD
       return c.json(await describeWorld(db, changed, clock()), 200);
     });
   }
+
+  app.openapi(makeJoinLinkRoute, async (c) => {
+    const grant = c.get("grant");
+    const link = await makeJoinLink(db, grant, c.req.valid("json"));
+    if (!link) {
+      return refuse(c, 403, "wrong-study", "One of those isn't a world of this grant's study.");
+    }
+    const [study] = await db
+      .select({ domain: schema.studies.participantDomain })
+      .from(schema.studies)
+      .where(eq(schema.studies.id, grant.studyId));
+    const base = studyAddress(study?.domain ?? null, {
+      participantAppUrl,
+      ...(participantDomains ? { participantDomains } : {}),
+      participantDomainDefault,
+    }).replace(/\/$/, "");
+    return c.json({ id: link.id, url: `${base}/join/${grant.studySlug}?w=${link.code}` }, 200);
+  });
 
   return app;
 }

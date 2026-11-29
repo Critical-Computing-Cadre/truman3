@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { joinPathFrom } from "./join-link.ts";
+import { joinPathFrom, linkIn } from "./join-link.ts";
 
 /** In Truman's app, someone who isn't in a study yet pastes the link they were given. */
 describe("a pasted study link", () => {
@@ -27,5 +27,22 @@ describe("a pasted study link", () => {
     expect(joinPathFrom("https://truman.example.edu/")).toBeNull();
     expect(joinPathFrom("https://truman.example.edu/rejoin/now")).toBeNull();
     expect(joinPathFrom("please let me join/ the study")).toBeNull();
+  });
+});
+
+describe("a join link's code", () => {
+  it("is read from the address, beside the recruitment ID", () => {
+    expect(linkIn("?w=abcDEF123_-45678&PID=p1")).toEqual({ link: "abcDEF123_-45678" });
+  });
+
+  it("is left out when the address has none", () => {
+    expect(linkIn("?PID=p1")).toEqual({});
+    expect(linkIn("")).toEqual({});
+  });
+
+  it("survives pasting the whole link into the app", () => {
+    expect(joinPathFrom("https://example.org/join/commons?w=abc123&PID=p1")).toBe(
+      "/join/commons?w=abc123&PID=p1",
+    );
   });
 });
