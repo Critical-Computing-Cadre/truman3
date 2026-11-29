@@ -99,6 +99,13 @@ describe("a moment in a stream, as a researcher writes it", () => {
     expect(formatStreamTime(3600)).toBe("60:00");
   });
 
+  it("rounds to a tenth of a second, carrying into the next second and minute", () => {
+    expect(formatStreamTime(59.94)).toBe("0:59.9");
+    expect(formatStreamTime(59.96)).toBe("1:00");
+    expect(formatStreamTime(12.97)).toBe("0:13");
+    expect(formatStreamTime(12.04)).toBe("0:12");
+  });
+
   it("is read as seconds, or minutes and seconds", () => {
     expect(parseStreamTime("65")).toBe(65);
     expect(parseStreamTime(" 1:05 ")).toBe(65);

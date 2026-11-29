@@ -83,8 +83,10 @@ export function chatAsSeen<
 
 /** A moment in a stream as minutes and seconds, such as 1:05, for a researcher to read. */
 export function formatStreamTime(seconds: number): string {
-  const whole = Math.floor(seconds);
-  const part = Math.round((seconds - whole) * 10);
+  // In tenths first, so 59.96 is 1:00 and not 0:59.10.
+  const tenths = Math.round(seconds * 10);
+  const whole = Math.floor(tenths / 10);
+  const part = tenths % 10;
   const rest = `${String(whole % 60).padStart(2, "0")}${part > 0 ? `.${part}` : ""}`;
   return `${Math.floor(whole / 60)}:${rest}`;
 }

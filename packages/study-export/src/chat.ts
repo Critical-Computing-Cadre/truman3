@@ -77,6 +77,24 @@ export const streamStartMs = (spell: { joinedAt: Date; joinedSecondsIn: number }
 export const seconds = (value: number) => Math.round(value * 1000) / 1000;
 
 /**
+ * When a line said in a world was removed by a moderator, or null. A removal still to come when
+ * the export is made isn't one yet. If there were several, it's the first.
+ */
+export function removedAt(
+  contentId: string,
+  notes: readonly Pick<ChatNote, "type" | "targetContentId" | "dueAt">[],
+  now: Date,
+): Date | null {
+  const due = notes
+    .filter(
+      ({ type, targetContentId, dueAt }) =>
+        type === "remove" && targetContentId === contentId && dueAt.getTime() <= now.getTime(),
+    )
+    .map(({ dueAt }) => dueAt.getTime());
+  return due.length > 0 ? new Date(Math.min(...due)) : null;
+}
+
+/**
  * The lines that went by in one spell of being on a stream: its scripted lines from 30 seconds
  * before they joined until they left, for their condition, and what was said in their world in
  * that time. A line by someone in the cast who was timed out when it was due isn't there, as it

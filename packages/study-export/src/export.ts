@@ -17,7 +17,14 @@ import { type Database, schema } from "@truman3/db";
 import { stringify } from "csv-stringify/sync";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { iso, safeText } from "./cells.ts";
-import { CHAT_COLUMNS, CHAT_SEEN_COLUMNS, linesSeen, seconds, streamStartMs } from "./chat.ts";
+import {
+  CHAT_COLUMNS,
+  CHAT_SEEN_COLUMNS,
+  linesSeen,
+  removedAt,
+  seconds,
+  streamStartMs,
+} from "./chat.ts";
 import { type DwellLimits, summarizeEvents } from "./summary.ts";
 
 export interface ExportOptions extends DwellLimits {
@@ -615,6 +622,17 @@ export async function exportStudy(
       (a, b) =>
         (a.visibleAt?.getTime() ?? 0) - (b.visibleAt?.getTime() ?? 0) || a.id.localeCompare(b.id),
     );
+  // Looked up by stream, so a long chat seen by many people isn't gone through once for each.
+  const on = (worldId: string | null, streamId: string | null) => `${worldId}:${streamId}`;
+  const scriptedByStream = Map.groupBy(
+    chatLines.filter(({ worldId }) => worldId === null),
+    ({ parentId }) => parentId,
+  );
+  const saidByStream = Map.groupBy(said, ({ worldId, parentId }) => on(worldId, parentId));
+  const spellsByStream = Map.groupBy(streamSpells, ({ worldId, contentId }) =>
+    on(worldId, contentId),
+  );
+  const exportedAt = new Date();
   if (said.length > 0) {
     const beatOf = new Map(
       beatRuns.flatMap((run) => (run.contentId ? [[run.contentId, run]] : [])),
@@ -627,15 +645,10 @@ export async function exportStudy(
         said.map((line) => {
           const worldId = line.worldId as string;
           // The spell it was said in, for which visit's showing of the stream this was.
-          const spells = streamSpells.filter(
-            (spell) => spell.worldId === worldId && spell.contentId === line.parentId,
-          );
+          const spells = spellsByStream.get(on(worldId, line.parentId)) ?? [];
           const spell =
             spells.findLast(({ joinedAt }) => line.visibleAt && joinedAt <= line.visibleAt) ??
             spells[0];
-          const removal = chatNotes.find(
-            ({ type, targetContentId }) => type === "remove" && targetContentId === line.id,
-          );
           return {
             participant_id: ownerOf(worldId, line.authorActorId),
             world_id: worldId,
@@ -651,7 +664,7 @@ export async function exportStudy(
                 : "",
             text: safeText(line.body),
             beat: beatOf.get(line.id)?.beat ?? "",
-            removed_at: iso(removal?.dueAt),
+            removed_at: iso(removedAt(line.id, notesByWorld.get(worldId) ?? [], exportedAt)),
           };
         }),
       ),
@@ -666,12 +679,8 @@ export async function exportStudy(
     const assignment = assignments.findLast((a) => a.participantId === participantId);
     const rows = linesSeen(spell, {
       startMs: startOf(spell),
-      scripted: chatLines.filter(
-        ({ worldId, parentId }) => worldId === null && parentId === spell.contentId,
-      ),
-      said: said.filter(
-        ({ worldId, parentId }) => worldId === spell.worldId && parentId === spell.contentId,
-      ),
+      scripted: scriptedByStream.get(spell.contentId) ?? [],
+      said: saidByStream.get(on(spell.worldId, spell.contentId)) ?? [],
       notes: notesByWorld.get(spell.worldId) ?? [],
       condition: assignment ? (conditionById.get(assignment.conditionId)?.key ?? "") : "",
     }).map(({ line, secondsIn, removedSecondsIn }) => ({
