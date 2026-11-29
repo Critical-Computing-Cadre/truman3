@@ -182,6 +182,8 @@ export const itemDataSchemas = {
     /** How far into the stream it's said, in seconds. */
     seconds: z.number().nonnegative(),
     text: z.string().min(1).max(500),
+    /** When a moderator removes it, in seconds into the stream (ADR 114). */
+    removedAt: z.number().nonnegative().optional(),
     ...targeting,
   }),
   story: z.strictObject({

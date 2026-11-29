@@ -198,6 +198,32 @@ describe("what's in force, for the page", () => {
   });
 });
 
+describe("a line chat.csv removes on a timer", () => {
+  const TIMED = [
+    "id,stream,actor,seconds,text,removed_at",
+    "gone,launch,ben,705,already removed,715",
+    "going,launch,ben,710,removed soon,730",
+    "",
+  ].join("\n");
+
+  it("is sent without its words once that's passed, and with its time before", async () => {
+    const { slug } = await t.study({ chat: TIMED });
+    const someone = await t.person(slug);
+    const here = async () =>
+      ((await (await someone.post("/streams/ann/here")).json()) as { chat: Chat }).chat;
+    const first = await here();
+    expect(
+      first.scripted.map(({ text, removed, removedAt }) => ({ text, removed, removedAt })),
+    ).toEqual([
+      { text: "", removed: true, removedAt: 715 },
+      { text: "removed soon", removed: undefined, removedAt: 730 },
+    ]);
+    t.wait(15 * SECOND);
+    expect((await here()).scripted.map(({ text }) => text)).toEqual(["", ""]);
+    t.wait(-15 * SECOND);
+  });
+});
+
 describe("the participant chatting under moderation", () => {
   it("is refused during a timeout, with how long is left, and nothing is saved", async () => {
     const { here, say, events, context } = await setUp(beats(TIMEOUT_THEM));

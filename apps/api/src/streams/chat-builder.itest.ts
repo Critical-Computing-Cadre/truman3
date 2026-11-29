@@ -15,8 +15,8 @@ afterAll(async () => {
 });
 
 const CHAT = [
-  "id,stream,actor,seconds,text,condition",
-  "hi,launch,ben,12.5,hello chat,a",
+  "id,stream,actor,seconds,text,condition,removed_at",
+  "hi,launch,ben,12.5,hello chat,a,20",
   ",launch,ann,65,welcome in,",
   "soon1,soon,ben,3,is this on?,",
   "",
@@ -36,6 +36,7 @@ const chatOf = async (versionId: string) => {
       stream: refOf.get(row.parentId as string),
       actor: nameOf.get(row.authorActorId),
       offsetMs: row.offsetMs,
+      removedOffsetMs: row.removedOffsetMs,
       text: row.body,
       conditions: row.conditions,
     }))
@@ -47,6 +48,7 @@ describe("a stream's chat, in the builder", () => {
     const { versionId, admin } = await t.study({ chat: CHAT });
     const before = await chatOf(versionId);
     expect(before).toHaveLength(3);
+    expect(before.map(({ removedOffsetMs }) => removedOffsetMs)).toEqual([20_000, null, null]);
 
     const opened = await admin("POST", `/admin/versions/${versionId}/draft`);
     expect(opened.status).toBe(200);

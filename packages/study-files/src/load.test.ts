@@ -577,6 +577,32 @@ describe("chat.csv", () => {
     expect(definition?.chat[1]?.ref).toBe("(row 3)");
   });
 
+  it("reads when a moderator removes a line, if the sheet says", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder(
+        files(
+          "id,stream,actor,seconds,text,removed_at\nrude,s1,ben,10,something rude,0:15\nfine,s1,ann,12,hello,\n",
+        ),
+      ),
+    );
+    expect(issues.filter(({ severity }) => severity === "error")).toEqual([]);
+    expect(definition?.chat[0]).toMatchObject({ ref: "rude", seconds: 10, removedAt: 15 });
+    expect(definition?.chat[1]).not.toHaveProperty("removedAt");
+  });
+
+  it("says when removed_at isn't a time, or is before the line is said", () => {
+    const problems = (chat: string) =>
+      loadStudyFolder(folder(files(chat))).issues.map(
+        ({ file, row, message }) => `${file}:${row} ${message}`,
+      );
+    expect(
+      problems("stream,actor,seconds,text,removed_at\ns1,ben,10,something rude,later\n"),
+    ).toContain('chat.csv:2 "later" in removed_at isn\'t a time into the stream, like 90 or 1:30.');
+    expect(
+      problems("stream,actor,seconds,text,removed_at\ns1,ben,10,something rude,5\n"),
+    ).toContain("chat.csv:2 removed_at is 5 seconds in, before the line is said at 10.");
+  });
+
   it("is empty for a study without one", () => {
     expect(loadStudyFolder(folder(base)).definition?.chat).toEqual([]);
   });

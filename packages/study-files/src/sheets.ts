@@ -175,7 +175,7 @@ const SHEETS: Record<UploadSheet, Sheet> = {
   },
   "chat.csv": {
     about:
-      "The chat beside a stream. stream says which stream a line is in, by that post's id, and seconds how far into it the line is said. Give a line an id if something should point at it.",
+      "The chat beside a stream. stream says which stream a line is in, by that post's id, and seconds how far into it the line is said. Give a line an id if something should point at it. removed_at is when a moderator takes it down, if one does.",
     layouts: ["live"],
     columns: [
       { name: "id" },

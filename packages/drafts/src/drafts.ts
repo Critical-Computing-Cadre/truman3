@@ -327,6 +327,7 @@ async function itemsOfVersion(
           streamId: asId(line.parentId as string),
           actorId: asId(line.authorActorId),
           seconds: (line.offsetMs ?? 0) / 1000,
+          ...(line.removedOffsetMs !== null ? { removedAt: line.removedOffsetMs / 1000 } : {}),
           text: line.body,
           conditions: line.conditions,
           ...optional("class", line.class),
