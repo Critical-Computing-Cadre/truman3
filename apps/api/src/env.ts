@@ -61,6 +61,13 @@ const envSchema = z.object({
   KEY_EVENTS_HOOK_KEY: z.string().min(20).optional(),
   /** "true" has the server set up the example studies as demos anyone can open. ADR 78. */
   DEMO_STUDIES: z.enum(["true", "false"]).default("false"),
+  /**
+   * "true" makes this a simulation copy: a Truman for simulated worlds, each on a clock its caller
+   * moves, with models playing the participants. Never one that real people are sent to. ADR 116.
+   */
+  SIMULATION: z.enum(["true", "false"]).default("false"),
+  /** With SIMULATION: "true" lets a model write the cast's improvised lines there. */
+  SIMULATION_WRITER: z.enum(["true", "false"]).default("false"),
 });
 
 /** Reads the server's settings. Throws rather than start with a setting that can't work. */
@@ -69,6 +76,12 @@ export function parseServerEnv(env: NodeJS.ProcessEnv) {
   if (env.NODE_ENV === "production" && !parsed.PARTICIPANT_APP_URL) {
     // The local default would put a localhost link in front of researchers and participants.
     throw new Error("PARTICIPANT_APP_URL isn't set. See docs/guides/deploying.md.");
+  }
+  if (parsed.SIMULATION === "true" && parsed.HOSTED === "true") {
+    // A hosted Truman has real participants, and a simulation copy has models playing them.
+    throw new Error(
+      "SIMULATION and HOSTED are both on. A simulation copy is its own Truman, with its own database, that no participant is sent to. Start it with pnpm simulation.",
+    );
   }
   return {
     ...parsed,
@@ -81,6 +94,8 @@ export function parseServerEnv(env: NodeJS.ProcessEnv) {
         : LOCAL_ADMIN_APP),
     HOSTED: parsed.HOSTED === "true",
     DEMO_STUDIES: parsed.DEMO_STUDIES === "true",
+    SIMULATION: parsed.SIMULATION === "true",
+    SIMULATION_WRITER: parsed.SIMULATION_WRITER === "true",
     PARTICIPANT_DOMAINS: parsed.PARTICIPANT_DOMAINS.split(",")
       .map((domain) => domain.trim().toLowerCase())
       .filter(Boolean),

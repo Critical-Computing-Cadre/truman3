@@ -16,7 +16,7 @@ import { seatEnv } from "../participants/session.ts";
 
 const HOUR = 60 * 60 * 1000;
 
-export async function createCommonsTest(options: { hosted?: boolean } = {}) {
+export async function createCommonsTest(options: { hosted?: boolean; simulation?: boolean } = {}) {
   const database = await createTestDatabase();
   const storage = createStorage(storageConfigFromEnv());
   await storage.ensureBucket();
@@ -31,6 +31,7 @@ export async function createCommonsTest(options: { hosted?: boolean } = {}) {
     secureCookies: false,
     clock: () => now,
     ...(options.hosted ? { hosted: true } : {}),
+    ...(options.simulation ? { simulation: true } : {}),
   });
 
   const json = (method: string, url: string, headers: Record<string, string>, body?: object) =>

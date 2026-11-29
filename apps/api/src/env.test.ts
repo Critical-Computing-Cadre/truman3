@@ -44,4 +44,18 @@ describe("parseServerEnv", () => {
     const chosen = parseServerEnv({ ...required, ADMIN_APP_URL: "https://admin.example.test/" });
     expect(chosen.ADMIN_APP_URL).toBe("https://admin.example.test/");
   });
+
+  it("is a simulation copy when asked, and never on a hosted Truman", () => {
+    expect(parseServerEnv(required).SIMULATION).toBe(false);
+    expect(parseServerEnv(required).SIMULATION_WRITER).toBe(false);
+    expect(parseServerEnv({ ...required, SIMULATION: "true" }).SIMULATION).toBe(true);
+    expect(parseServerEnv({ ...required, HOSTED: "true" }).SIMULATION).toBe(false);
+    expect(
+      parseServerEnv({ ...required, SIMULATION: "true", SIMULATION_WRITER: "true" })
+        .SIMULATION_WRITER,
+    ).toBe(true);
+    const both = () => parseServerEnv({ ...required, SIMULATION: "true", HOSTED: "true" });
+    expect(both).toThrow("SIMULATION");
+    expect(both).toThrow("HOSTED");
+  });
 });

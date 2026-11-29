@@ -101,6 +101,7 @@ const app = createApp({
   participantDomains: env.PARTICIPANT_DOMAINS,
   participantDomainDefault: env.PARTICIPANT_DOMAIN_DEFAULT,
   hosted: env.HOSTED,
+  simulation: env.SIMULATION,
   secretKey: env.TRUMAN_SECRET_KEY,
   mailer,
   adminAppUrl: env.ADMIN_APP_URL,
