@@ -476,6 +476,9 @@ export function createCommonsRoutes(
     if (!link) {
       return refuse(c, 404, "not-found", NO_SUCH_WORLD);
     }
+    if ("problem" in link) {
+      return refuse(c, 422, "invalid", link.problem);
+    }
     const [study] = await db
       .select({ domain: schema.studies.participantDomain })
       .from(schema.studies)

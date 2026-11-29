@@ -199,3 +199,101 @@ describe("what a seat does in a simulated world", () => {
     expect(row?.visibleAt?.toISOString()).toBe(t.now().toISOString());
   });
 });
+
+describe("real people and simulated worlds", () => {
+  const peopleIn = async (worldId: string) => {
+    const rows = await t.db
+      .select()
+      .from(schema.worldMemberships)
+      .where(eq(schema.worldMemberships.worldId, worldId));
+    return rows.length;
+  };
+
+  async function withBoth() {
+    const { lab, call } = await setUp();
+    await lab.launch();
+    // Open by the real time as well as by its own, so only being simulated keeps people out.
+    const simulated = await body<World>(
+      await call("POST", "/worlds", simulatedWorld(lab.slug, -1)),
+    );
+    const real = await body<World>(await call("POST", "/worlds", t.newWorld(lab.slug)));
+    return { lab, call, simulated, real };
+  }
+
+  it("refuses a join link that names a simulated world, and says which", async () => {
+    const { call, simulated, real } = await withBoth();
+    const message = await refused(
+      await call("POST", "/join-links", { worldIds: [real.id, simulated.id], fill: "in-order" }),
+      422,
+      "invalid",
+    );
+    expect(message).toContain(simulated.id);
+    expect(message).not.toContain(real.id);
+  });
+
+  it("sends an arrival through a link to its real worlds only", async () => {
+    const { lab, call, simulated, real } = await withBoth();
+    const link = await body<{ url: string }>(
+      await call("POST", "/join-links", { worldIds: [real.id], fill: "in-order" }),
+    );
+    const code = new URL(link.url).searchParams.get("w") as string;
+    expect((await t.enter(lab.slug, code)).status).toBe(200);
+    expect(await peopleIn(real.id)).toBe(1);
+    expect(await peopleIn(simulated.id)).toBe(0);
+  });
+
+  it("takes nobody through a link that came to name a simulated world some other way", async () => {
+    const { lab, simulated } = await withBoth();
+    // Nothing in the API makes a link like this. It's here for the day something does.
+    await t.db.insert(schema.joinLinks).values({
+      code: `slipped-${lab.id}`,
+      studyId: lab.studyId,
+      fill: "in-order",
+      worldIds: [simulated.id],
+    });
+    expect((await t.enter(lab.slug, `slipped-${lab.id}`)).status).toBe(403);
+    expect(await peopleIn(simulated.id)).toBe(0);
+  });
+
+  it("puts a researcher's test participant in a world of their own, not a simulated one", async () => {
+    const { lab, simulated } = await withBoth();
+    const pilot = await lab.admin("POST", `/admin/versions/${lab.versionId}/pilot`, {
+      condition: "none",
+    });
+    expect(pilot.status).toBeLessThan(300);
+    expect(await peopleIn(simulated.id)).toBe(0);
+    const { people } = await body<World>(
+      await t.commons((await lab.grant()).token)("GET", `/worlds/${simulated.id}`),
+    );
+    expect(people).toBe(0);
+  });
+
+  it("is kept by the database too: nobody can be written into a simulated world", async () => {
+    const { lab, simulated, real } = await withBoth();
+    const [participant] = await t.db
+      .insert(schema.participants)
+      .values({ studyId: lab.studyId, externalId: `direct-${lab.id}`, source: "test" })
+      .returning();
+    const member = async (worldId: string) => {
+      const [actor] = await t.db
+        .insert(schema.actors)
+        .values({
+          studyVersionId: lab.versionId,
+          worldId,
+          participantId: participant?.id as string,
+          username: `direct-${worldId.slice(0, 8)}`,
+          driver: "human",
+        })
+        .returning();
+      return t.db.insert(schema.worldMemberships).values({
+        worldId,
+        participantId: participant?.id as string,
+        actorId: actor?.id as string,
+      });
+    };
+    await expect(member(simulated.id)).rejects.toThrow();
+    expect(await peopleIn(simulated.id)).toBe(0);
+    await member(real.id);
+    expect(await peopleIn(real.id)).toBe(1);
+  });
+});

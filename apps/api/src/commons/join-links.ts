@@ -10,12 +10,25 @@ import { findMadeWorld, isMade, type MadeWorldRow } from "./worlds.ts";
 /** Sixteen characters that are safe in an address. */
 const newCode = () => randomBytes(12).toString("base64url");
 
-/** Makes a link over some of the grant's worlds, or null if any of them isn't one. */
+/**
+ * Makes a link over some of the grant's worlds, or null if any of them isn't one. A simulated
+ * world takes no people (ADR 116), so a link that names one is a problem, said back.
+ */
 export async function makeJoinLink(db: Database, grant: Grant, asked: NewJoinLink) {
+  const simulated: string[] = [];
   for (const worldId of asked.worldIds) {
-    if (!(await findMadeWorld(db, grant, worldId))) {
+    const world = await findMadeWorld(db, grant, worldId);
+    if (!world) {
       return null;
     }
+    if (world.simulated) {
+      simulated.push(world.id);
+    }
+  }
+  if (simulated.length > 0) {
+    return {
+      problem: `A simulated world takes no people, so a join link can't lead to one: ${simulated.join(", ")}.`,
+    };
   }
   const [link] = await db
     .insert(schema.joinLinks)
@@ -58,7 +71,8 @@ export async function pickWorld(
     .where(inArray(schema.worlds.id, link.worldIds))
     .orderBy(asc(schema.worlds.id))
     .for("update");
-  const worlds = rows.filter(isMade);
+  // Never a simulated world, whatever the link says (ADR 116).
+  const worlds = rows.filter(isMade).filter(({ simulated }) => !simulated);
   const counts = await tx
     .select({ worldId: schema.worldMemberships.worldId, total: count() })
     .from(schema.worldMemberships)
