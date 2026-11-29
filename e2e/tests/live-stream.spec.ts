@@ -74,6 +74,27 @@ test("a participant finds a live channel, watches it as live, follows it, and ca
   await expect(every.getByRole("listitem", { name: "Line at 1:05" })).toContainText(
     "added in the builder",
   );
+  // A change that can't be saved says so, and what was typed stays in the box to try again.
+  await page.route("**/admin/drafts/*/items/*", (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 500, json: { message: "That didn't save." } })
+      : route.continue(),
+  );
+  await added.getByLabel("What they say").fill("typed and not saved");
+  await added.getByLabel("What they say").blur();
+  await expect(added.getByRole("alert")).toBeVisible();
+  await expect(added.getByLabel("What they say")).toHaveValue("typed and not saved");
+  await page.unroute("**/admin/drafts/*/items/*");
+  await added.getByLabel("What they say").fill("added in the builder");
+  await added.getByLabel("What they say").blur();
+  await expect(added.getByRole("alert")).toHaveCount(0);
+  // A line timed after the video ends would never show, and its row says so.
+  await added.getByLabel("Said at").fill("99:00");
+  await added.getByLabel("Said at").blur();
+  await expect(added.getByText("after the video ends")).toBeVisible();
+  await added.getByLabel("Said at").fill("1:05");
+  await added.getByLabel("Said at").blur();
+  await expect(added.getByText("after the video ends")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("chat-editor.png"), fullPage: true });
   await page.getByRole("link", { name: "Back to the feed" }).click();
   await expect(page.locator("article").first()).toBeVisible();
