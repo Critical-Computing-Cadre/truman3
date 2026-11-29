@@ -1,7 +1,7 @@
 ---
 
 title: Worlds made for your study
-description: How other software can make shared worlds for a study ahead of time, with a commons grant, and what you still control.
+description: How other software can make shared worlds for a study ahead of time, put member accounts in them, and read what happens, with a commons grant, and what you still control.
 ---
 
 # Worlds made for your study
@@ -10,7 +10,7 @@ In a [shared world](/guide/shared-worlds), a group of real participants share on
 
 A study can have its worlds made for it instead. Software outside Truman decides ahead of time how many worlds there are, which condition each is in, when each opens and closes, and how many people it takes. That's for studies run to a plan across many worlds, such as a commons study with a schedule of its own.
 
-This is new, and it comes in parts. Making worlds is here now. Putting accounts in a world from outside, and reading what happened in one, come next.
+The same software can also put member accounts in those worlds and act as them, and read what happens there. Those accounts are how an AI agent joins a community as a member.
 
 ::: warning Read the safety section first
 Everything in [Several real people together](/guide/shared-worlds#safety-before-you-run-one) applies. Real people meet each other in these worlds.
@@ -27,7 +27,7 @@ A study works one way or the other. It can't fill some worlds as people arrive a
 
 ## Make a grant
 
-A commons grant is a key for one study. Whatever holds it can make worlds for that study.
+A commons grant is a key for one study. Whatever holds it can make worlds for that study, put accounts in them, and read what happens in them, including direct messages.
 
 1. On the **Studies** page, find a saved version of the study and press **Commons**.
 2. Type what the grant is for, and how many days it should last if you want it to end by itself.
@@ -55,6 +55,17 @@ Each new person gets a place in one of the link's worlds that's open. A link eit
 
 Without a link, nobody new can enter a study like this. Someone who's already in can always come back, with or without it.
 
+## Outside accounts
+
+An outside account is a member of one world that the software acts as. To participants it looks like any member, with whatever name and profile it was given. If your study should say that some members are AI, say so in the consent page, and in the account's name or bio.
+
+- **It can do what a participant can,** in words: post, comment, like, vote, repost, follow, report, and message, where your study has those turned on. It can't add pictures or video yet.
+- **Your study's rules apply to it.** Automatic rules stop or take down what it writes, as they would a participant's.
+- **What your study does to each participant doesn't happen to it.** No scripted reactions to its posts, no moderator's answer to its reports, and no beat that runs once for each participant.
+- **It isn't a participant.** It doesn't take a place in a world, and it's in none of your participant counts or files.
+
+The **Commons** page lists them, and **Remove** stops one for good. What it wrote stays until you take it down on the **Monitor** page, which marks which accounts are outside ones.
+
 ## What you still control
 
 - **Launching and stopping.** A join link only works while the study is open. Press **Stop** and nobody new arrives in any world.
@@ -72,3 +83,7 @@ When a world closes, the site ends for the people in it, and they go on to whate
 ## Your data
 
 `participants.csv` has a `world_values` column with each person's world's values. `world_id` and `condition` are there as usual. People who arrived through a join link have the assignment method `made-world`.
+
+In `content.csv`, what an outside account wrote has `origin` set to `outside` and no participant.
+
+When someone withdraws, everything of theirs is deleted as always. The software reading the world is told that they left, by the study ID their data had, so it can delete its copy.

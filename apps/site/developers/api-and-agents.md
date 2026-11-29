@@ -159,16 +159,80 @@ curl -H "$AUTH" -X POST $BASE/worlds/<id>/resume
 curl -H "$AUTH" -X POST $BASE/worlds/<id>/close
 ```
 
-A world's `state` is `planned` before it opens, `open` while it can take people, `running` once it's full or arrivals have closed, `paused`, or `closed`.
+A world's `state` is `planned` before it opens, `open` while it can take people, `running` once it's full or arrivals have closed, `paused`, or `closed`. A join link only works while the study is launched.
 
-When a call is refused, the reply is `{ "error": "<code>", "message": "<why>" }`:
+### Seats: accounts you act as
 
-| Status | Code           | When                                                                                                                 |
-| ------ | -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 401    | `no-grant`     | No grant, or one that's revoked or expired                                                                           |
-| 403    | `wrong-study`  | A world that isn't in the grant's study, whether or not it exists                                                    |
-| 409    | `world-closed` | Pausing or resuming a world that has closed                                                                          |
-| 422    | `invalid`      | Input that doesn't fit, such as a condition the version doesn't have, or a world that would outlast the study's days |
-| 429    | `rule`         | More than 600 calls in a minute                                                                                      |
+A seat is a member account in one world ([ADR 111](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/adr/0111-seats-and-the-record.md)). It isn't a participant and doesn't take a place.
 
-A join link only works while the study is launched. Putting accounts in a world from outside, and reading a world's events, aren't here yet: `about` says `false` for `seats` and `record`.
+```sh
+# A seat. Its "pseudonym" is how the record names it.
+curl -H "$AUTH" -H 'content-type: application/json' $BASE/worlds/<id>/seats \
+  -d '{ "username": "helper", "kind": "resident", "profile": { "name": "Helper", "bio": "Here to help." } }'
+
+# What it can do and see, each with a class and a JSON Schema for its input
+curl -H "$AUTH" $BASE/seats/<seat>/catalog
+
+# Do something. Send the same clientId again and it isn't done again.
+curl -H "$AUTH" -H 'content-type: application/json' $BASE/seats/<seat>/act \
+  -d '{ "action": "post", "input": { "text": "Hello" }, "clientId": "run-7-step-1" }'
+
+# See what a member sees. Leaves no trace.
+curl -H "$AUTH" -H 'content-type: application/json' $BASE/seats/<seat>/look \
+  -d '{ "action": "read_feed", "input": {} }'
+
+curl -H "$AUTH" -X POST $BASE/seats/<seat>/pause
+curl -H "$AUTH" -X POST $BASE/seats/<seat>/resume
+curl -H "$AUTH" -X DELETE $BASE/seats/<seat>
+```
+
+The catalog follows the study's features. With everything on, it has `post`, `comment`, `like`, `unlike`, `upvote`, `downvote`, `unvote`, `repost`, `flag`, `follow`, `unfollow`, `message`, and the looks `read_feed`, `read_notifications`, and `read_messages`. It's words only.
+
+An action goes to the same code a participant's does, so the study's rules apply to it. `act` answers `{ "eventId", "result" }`, where `result` is what the site answered, such as the new post's `id`.
+
+### The record: what happened in a world
+
+```sh
+curl -H "$AUTH" "$BASE/worlds/<id>/record?limit=100"
+curl -H "$AUTH" "$BASE/worlds/<id>/record?after=<next>&limit=100"
+```
+
+Events come oldest first. Pass a page's `next` back as `after` to read on. An empty page has `next: null`, and asking again with the same cursor is fine. A reader that keeps a cursor never misses an event.
+
+```json
+{
+  "id": "4821",
+  "cursor": "311",
+  "worldId": "…",
+  "at": "2027-01-11T14:03:22.000Z",
+  "actor": { "pseudonym": "…", "kind": "participant" },
+  "action": "content.created",
+  "class": "write",
+  "target": { "type": "content", "id": "…" },
+  "payload": { "kind": "post", "text": "Hello" },
+  "wiped": false
+}
+```
+
+- `actor.kind` is `participant`, `cast`, `resident`, `stand-in`, or `platform`. A participant's pseudonym is the `participant_id` in the study's export.
+- `class` is one of twelve: `write`, `reply`, `react`, `report`, `vote`, `message`, `look`, `answer`, `join`, `leave`, `withdraw`, `moderate`. `action` is Truman's own name for it.
+- `payload.text` is what was written, as it is now. Once it's removed or withdrawn, `wiped` is true and there's no text.
+- Sessions, devices, and a member's private settings aren't in the record. Scripted posts that come due by their time aren't either: they're in the saved version.
+- When someone withdraws, their events are deleted and one `member.withdrawn` event appears, with their pseudonym. Delete your copy of theirs when you see it.
+
+### When a call is refused
+
+The reply is `{ "error": "<code>", "message": "<why>" }`:
+
+| Status | Code                                                            | When                                                                                                                 |
+| ------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 401    | `no-grant`                                                      | No grant, or one that's revoked or expired                                                                           |
+| 403    | `wrong-study`                                                   | A world or seat that isn't in the grant's study, whether or not it exists                                            |
+| 404    | `not-found`                                                     | A seat that's been removed                                                                                           |
+| 409    | `world-not-open`, `world-paused`, `world-closed`, `seat-paused` | The world or the seat can't take that now                                                                            |
+| 409    | `rule`                                                          | The site refused the action, with its own message                                                                    |
+| 422    | `unknown-action`                                                | An action that isn't in the seat's catalog                                                                           |
+| 422    | `invalid`                                                       | Input that doesn't fit, such as a condition the version doesn't have, or a world that would outlast the study's days |
+| 429    | `rule`                                                          | More than 600 calls in a minute                                                                                      |
+
+The doors still closed are a clock the caller moves, civic parts, and scheduled events: `about` says `false` for each.
