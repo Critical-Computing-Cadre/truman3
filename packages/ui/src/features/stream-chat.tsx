@@ -146,6 +146,32 @@ export interface ChatWait {
   reason?: string | undefined;
 }
 
+/**
+ * What the box is waiting for now, from what it was and what the server just said. Kept as it
+ * was when the two agree to within an ask's own delay, so the countdown doesn't jump about. A
+ * slow mode wait the page started itself, after a line, is kept, but never past the gap as it is
+ * now, so it ends at once when slow mode is turned off.
+ */
+export function nextWait(
+  had: ChatWait | null,
+  held: { seconds: number; why: "timeout" | "slow"; reason?: string | undefined } | null,
+  slowSeconds: number,
+  nowMs: number,
+): ChatWait | null {
+  if (!held) {
+    if (had?.why !== "slow" || slowSeconds <= 0 || had.untilMs <= nowMs) {
+      return null;
+    }
+    const cap = nowMs + slowSeconds * 1000;
+    return had.untilMs <= cap ? had : { untilMs: cap, why: "slow" };
+  }
+  const untilMs = nowMs + held.seconds * 1000;
+  if (had && had.why === held.why && Math.abs(had.untilMs - untilMs) < 2000) {
+    return had;
+  }
+  return { untilMs, why: held.why, ...(held.reason ? { reason: held.reason } : {}) };
+}
+
 /** A length of time as minutes and seconds, such as 1:05. */
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -210,6 +236,7 @@ export function StreamChat({
   const [text, setText] = useState("");
   const secondsLeft = useSecondsLeft(wait);
   const held = secondsLeft > 0;
+  const onItsWay = useRef(false);
   const list = useRef<HTMLUListElement>(null);
   // Follows the newest line, unless they've scrolled up to read.
   const following = useRef(true);
@@ -225,14 +252,20 @@ export function StreamChat({
   const send = (event?: FormEvent) => {
     event?.preventDefault();
     const said = text.trim();
-    if (said && !held) {
+    // One at a time: Enter pressed again while a line is on its way doesn't send it twice.
+    if (said && !held && !sending && !onItsWay.current) {
       following.current = true;
       const sent = onSend(said);
       if (sent instanceof Promise) {
-        sent.then(
-          () => setText((now) => (now.trim() === said ? "" : now)),
-          () => {},
-        );
+        onItsWay.current = true;
+        sent
+          .then(
+            () => setText((now) => (now.trim() === said ? "" : now)),
+            () => {},
+          )
+          .finally(() => {
+            onItsWay.current = false;
+          });
       } else {
         setText("");
       }

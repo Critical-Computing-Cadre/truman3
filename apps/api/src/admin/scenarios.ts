@@ -177,7 +177,10 @@ export async function startScenarioRun(
         status: "error",
         results: [{ name: "The run", passed: false, problems: ["Something went wrong."] }],
       });
-    });
+    })
+    // Saving that it failed can fail too, as when the database has gone away. Nothing is waiting
+    // on this, so it's logged, not thrown where nothing would catch it.
+    .catch((error: unknown) => console.error("A scenario run's result couldn't be saved:", error));
   return true;
 }
 

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type ChatLineView, dueLines, mergeLines, StreamChat } from "./stream-chat.tsx";
+import { type ChatLineView, dueLines, mergeLines, nextWait, StreamChat } from "./stream-chat.tsx";
 
 const line = (id: string, at: number, text = id): ChatLineView => ({
   id,
@@ -205,5 +205,44 @@ describe("moderation in chat", () => {
       await Promise.resolve();
     });
     expect(again.value).toBe("");
+  });
+
+  it("sends a line once, however many times Enter is pressed while it's on its way", () => {
+    const slow = vi.fn(() => new Promise(() => {}));
+    render(<StreamChat {...props} onSend={slow} lines={[]} />);
+    const box = screen.getByLabelText("Send a message");
+    fireEvent.change(box, { target: { value: "hello" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(slow).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what the box is waiting for", () => {
+  const now = 1_000_000;
+  it("takes the server's wait, and keeps its own count when they agree", () => {
+    const had = { untilMs: now + 20_000, why: "slow" as const };
+    expect(nextWait(null, { seconds: 20, why: "slow" }, 20, now)).toEqual(had);
+    expect(nextWait(had, { seconds: 19, why: "slow" }, 20, now)).toBe(had);
+    expect(nextWait(had, { seconds: 40, why: "timeout", reason: "Calm down" }, 20, now)).toEqual({
+      untilMs: now + 40_000,
+      why: "timeout",
+      reason: "Calm down",
+    });
+  });
+
+  it("keeps a slow mode wait it started itself, but never longer than the gap", () => {
+    const had = { untilMs: now + 8000, why: "slow" as const };
+    expect(nextWait(had, null, 10, now)).toBe(had);
+    expect(nextWait({ untilMs: now + 60_000, why: "slow" }, null, 10, now)).toEqual({
+      untilMs: now + 10_000,
+      why: "slow",
+    });
+  });
+
+  it("lets go when slow mode has been turned off, or a timeout is over", () => {
+    expect(nextWait({ untilMs: now + 8000, why: "slow" }, null, 0, now)).toBeNull();
+    expect(nextWait({ untilMs: now + 8000, why: "timeout" }, null, 10, now)).toBeNull();
+    expect(nextWait({ untilMs: now - 1, why: "slow" }, null, 10, now)).toBeNull();
   });
 });

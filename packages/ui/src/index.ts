@@ -29,6 +29,7 @@ export {
   type ChatWait,
   dueLines,
   mergeLines,
+  nextWait,
   StreamChat,
 } from "./features/stream-chat.tsx";
 export {

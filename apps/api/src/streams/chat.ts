@@ -203,7 +203,10 @@ export async function loadChat(
   const state = await chatState(db, context, stream, now);
   const lines = async (rows: readonly Row[]) =>
     moderateLines(await asLines(db, context, rows, atOf, mediaPublicUrl), state, stream.secondsIn);
-  const [pinned] = state.pinned ? await lines([state.pinned]) : [];
+  // A pinned line is for the conditions it was written for, like any scripted line.
+  const forThem = (row: Row) =>
+    row.conditions.length === 0 || row.conditions.includes(context.conditionKey);
+  const [pinned] = state.pinned && forThem(state.pinned) ? await lines([state.pinned]) : [];
   return {
     scripted: await lines(scripted),
     arrived: await lines(arrived),
@@ -351,7 +354,8 @@ export async function sendChat(
         targetContentId: stream.id,
         source: "participant",
         occurredAt: now,
-        clientEventId,
+        // Without the request's own ID, which is kept for the line itself: the same request sent
+        // again once the wait is over is taken.
       });
       return { refused: error.refusal };
     }

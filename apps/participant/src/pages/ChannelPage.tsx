@@ -7,6 +7,7 @@ import {
   countWords,
   dueLines,
   mergeLines,
+  nextWait,
   StreamChat,
   StreamPlayer,
   type StreamWatching,
@@ -130,17 +131,7 @@ export function ChannelPage({ username }: { username: string }) {
       moderation.current = inForce;
       setPinned((had) => (had?.id === pin?.id ? had : pin));
       setSlowSeconds(slow);
-      // Kept as it is unless the server's count differs by more than the ask's own delay, so the
-      // countdown doesn't jump about.
-      setWait((had) => {
-        if (!held) {
-          return had && had.untilMs > Date.now() && had.why === "slow" ? had : null;
-        }
-        const untilMs = Date.now() + held.seconds * 1000;
-        return had && had.why === held.why && Math.abs(had.untilMs - untilMs) < 2000
-          ? had
-          : { untilMs, why: held.why, reason: held.reason };
-      });
+      setWait((had) => nextWait(had, held, slow, Date.now()));
       const { due, waiting: later } = dueLines(
         moderateLines(mergeLines(waiting.current, chat.scripted), inForce, secondsInNow()),
         secondsInNow(),

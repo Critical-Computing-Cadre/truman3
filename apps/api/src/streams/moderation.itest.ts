@@ -174,6 +174,36 @@ describe("what's in force, for the page", () => {
     t.wait(-15 * SECOND);
   });
 
+  it("doesn't pin a line that's for another condition", async () => {
+    const { slug } = await t.study({
+      arms: "[{ key: a }, { key: b }]",
+      chat: ["id,stream,actor,seconds,text,condition", "for-b,launch,ann,30,Only for b,b", ""].join(
+        "\n",
+      ),
+      beats: beats(
+        "{ id: pin, when: { stream: launch, seconds: 60 }, do: { action: pin, actor: ann, on: { post: for-b } } }",
+      ),
+    });
+    // Someone in each condition, however many it takes to get one of each.
+    const seen = new Set<string>();
+    for (let tries = 0; tries < 40 && seen.size < 2; tries++) {
+      const someone = await t.person(slug);
+      const { conditionKey } = await someone.context();
+      if (seen.has(conditionKey)) {
+        continue;
+      }
+      seen.add(conditionKey);
+      const { chat } = (await (await someone.post("/streams/ann/here")).json()) as { chat: Chat };
+      if (conditionKey === "b") {
+        expect(chat.moderation.pinned?.text).toBe("Only for b");
+      } else {
+        expect(chat.moderation.pinned).toBeNull();
+        expect(JSON.stringify(chat)).not.toContain("Only for b");
+      }
+    }
+    expect(seen.size).toBe(2);
+  });
+
   it("follows a pin that ends, a newer pin, and slow mode turned off", async () => {
     const { here } = await setUp(
       beats(
@@ -275,6 +305,20 @@ describe("the participant chatting under moderation", () => {
     t.wait(15 * SECOND);
     expect((await say("second")).status).toBe(200);
     t.wait(-20 * SECOND);
+  });
+
+  it("takes a refused request sent again once the wait is over", async () => {
+    const { here, say, someone } = await setUp(beats(SLOW));
+    await here();
+    await say("first");
+    const clientEventId = crypto.randomUUID();
+    const send = () => someone.post("/streams/ann/chat", { text: "second", clientEventId });
+    expect((await send()).status).toBe(429);
+    t.wait(21 * SECOND);
+    const taken = await send();
+    expect(taken.status).toBe(200);
+    expect(((await taken.json()) as Line).text).toBe("second");
+    t.wait(-21 * SECOND);
   });
 
   it("lets only one of two lines sent at once through slow mode", async () => {
