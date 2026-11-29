@@ -1,6 +1,6 @@
 import { type Database, recordEvent, schema } from "@truman3/db";
 import type { Storage } from "@truman3/storage";
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 export type WithdrawResult =
   | { status: "not-found" }
@@ -35,7 +35,9 @@ export async function deleteParticipant(
     .innerJoin(schema.worlds, eq(schema.worlds.id, schema.worldMemberships.worldId))
     .where(
       and(eq(schema.worldMemberships.participantId, participantId), isNotNull(schema.worlds.size)),
-    );
+    )
+    // Always in the same order, so two withdrawals can't wait on each other's worlds.
+    .orderBy(asc(schema.worlds.id));
 
   const row = await db.transaction(async (tx) => {
     const [deleted] = await tx.execute<{ deleted: number }>(

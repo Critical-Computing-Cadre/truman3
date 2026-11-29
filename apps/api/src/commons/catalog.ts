@@ -39,6 +39,8 @@ const content = z.uuid().describe("The ID of a post or comment, from a look.");
 const username = z
   .string()
   .regex(/^[A-Za-z0-9_.-]{1,30}$/)
+  // It goes into an address, where a name of only dots would mean somewhere else.
+  .refine((name) => !/^\.+$/.test(name))
   .describe("Someone's username, without the @.");
 const always = () => true;
 

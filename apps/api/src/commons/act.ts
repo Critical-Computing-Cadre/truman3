@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { type RefusalCode, worldState } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { type ParticipantContext, seatEnv } from "../participants/session.ts";
 import type { CatalogEntry, SiteRequest } from "./catalog.ts";
 import type { SeatRow } from "./seats.ts";
@@ -17,7 +17,7 @@ import { type MadeWorldRow, peopleIn } from "./worlds.ts";
 export type Site = (path: string, init: RequestInit, env: object) => Response | Promise<Response>;
 
 export interface Refused {
-  status: 409 | 422;
+  status: 404 | 409 | 422;
   error: RefusalCode;
   message: string;
 }
@@ -76,9 +76,20 @@ async function send(site: Site, seatId: string, request: SiteRequest) {
   return { status: response.status, result };
 }
 
-/** What the site said no with, as a refusal. Something not found or malformed is the input's fault. */
-function refusedBySite(status: number, result: Record<string, unknown>): Refused {
+/**
+ * What the site said no with, as a refusal. Something not found or malformed is the input's fault.
+ * The site failing isn't a refusal at all: that's thrown, so the caller gets a 500 and tries again
+ * rather than taking it as final.
+ */
+export function refusedBySite(status: number, result: Record<string, unknown>): Refused {
   const said = typeof result.error === "string" ? result.error : null;
+  if (status >= 500) {
+    throw new Error(`The site failed while a seat was acting (${status}).`);
+  }
+  // The site no longer knows the seat: it was removed between the check and the call.
+  if (status === 401) {
+    return { status: 404, error: "not-found", message: "That seat has been removed." };
+  }
   return status === 400 || status === 404 || status === 422
     ? { status: 422, error: "invalid", message: said ?? "That input doesn't fit." }
     : { status: 409, error: "rule", message: said ?? "The site didn't allow that." };
@@ -119,9 +130,62 @@ export async function act(
   return { eventId: String(event.id), result };
 }
 
+/** Every object in what the site answered that names someone by username. */
+function named(value: unknown, found: { username: string }[] = []): { username: string }[] {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      named(item, found);
+    }
+  } else if (value && typeof value === "object") {
+    if (typeof (value as { username?: unknown }).username === "string") {
+      found.push(value as { username: string });
+    }
+    for (const inner of Object.values(value)) {
+      named(inner, found);
+    }
+  }
+  return found;
+}
+
+/**
+ * Puts each member's pseudonym beside their username, wherever what a seat sees names one. It's
+ * the pseudonym the world's record uses, so an author in a feed can be tied to an event there. A
+ * participant's is their participant ID, and anyone else's is their actor's ID.
+ */
+async function addPseudonyms(db: Database, context: ParticipantContext, result: unknown) {
+  const people = named(result);
+  if (people.length === 0) {
+    return;
+  }
+  const actors = await db
+    .select({
+      username: schema.actors.username,
+      id: schema.actors.id,
+      participantId: schema.actors.participantId,
+    })
+    .from(schema.actors)
+    .where(
+      and(
+        eq(schema.actors.studyVersionId, context.studyVersionId),
+        or(isNull(schema.actors.worldId), eq(schema.actors.worldId, context.worldId)),
+        inArray(schema.actors.username, [...new Set(people.map(({ username }) => username))]),
+      ),
+    );
+  const pseudonyms = new Map(
+    actors.map(({ username, id, participantId }) => [username, participantId ?? id]),
+  );
+  for (const person of people) {
+    const pseudonym = pseudonyms.get(person.username);
+    if (pseudonym) {
+      (person as { pseudonym?: string }).pseudonym = pseudonym;
+    }
+  }
+}
+
 /** Looks as a seat: what a member would be shown, with no trace left. */
 export async function look(
-  site: Site,
+  { db, site }: { db: Database; site: Site },
+  context: ParticipantContext,
   seat: SeatRow,
   entry: CatalogEntry,
   input: unknown,
@@ -131,5 +195,9 @@ export async function look(
     seat.id,
     entry.request(input, { clientEventId: "", occurredAt: "" }),
   );
-  return status >= 200 && status < 300 ? { result } : refusedBySite(status, result);
+  if (status < 200 || status >= 300) {
+    return refusedBySite(status, result);
+  }
+  await addPseudonyms(db, context, result);
+  return { result };
 }

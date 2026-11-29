@@ -57,7 +57,7 @@ Without a link, nobody new can enter a study like this. Someone who's already in
 
 ## Outside accounts
 
-An outside account is a member of one world that the software acts as. To participants it looks like any member, with whatever name and profile it was given. If your study should say that some members are AI, say so in the consent page, and in the account's name or bio.
+An outside account is a member of one world that the software acts as. To participants it looks like any member, with whatever name and profile it was given. It reads what participants post, and sees the usernames and profiles they chose, as any member would. Say so in your consent page: that AI agents will read what participants post and the username they chose. If members should know which accounts are AI, say that in the account's name or bio too.
 
 - **It can do what a participant can,** in words: post, comment, like, vote, repost, follow, report, and message, where your study has those turned on. It can't add pictures or video yet.
 - **Your study's rules apply to it.** Automatic rules stop or take down what it writes, as they would a participant's.

@@ -101,6 +101,7 @@ describe("a seat", () => {
     await refused(await seat({ username: "helper", kind: "resident" }), 422, "invalid");
     await refused(await seat({ username: "ann", kind: "resident" }), 422, "invalid");
     await refused(await seat({ username: "has spaces", kind: "resident" }), 422, "invalid");
+    await refused(await seat({ username: "..", kind: "resident" }), 422, "invalid");
     await refused(
       await seat({ username: "other", kind: "resident", profile: { startsFollowed: true } }),
       422,
@@ -139,7 +140,7 @@ describe("a seat", () => {
     expect(await (await call("GET", `/worlds/${worldId}`)).json()).toMatchObject({ seats: 0 });
   });
 
-  it("answers another study's grant 403 on every route, as it does a made-up seat", async () => {
+  it("answers another study's grant 404 on every route, as it does a made-up seat", async () => {
     const { worldId, seat } = await setUp();
     const other = await setUp();
     const { id } = (await (await seat({ username: "helper", kind: "resident" })).json()) as {
@@ -147,13 +148,13 @@ describe("a seat", () => {
     };
     await refused(
       await other.call("POST", `/worlds/${worldId}/seats`, { username: "x", kind: "resident" }),
-      403,
-      "wrong-study",
+      404,
+      "not-found",
     );
     for (const seatId of [id, randomUUID(), "not-an-id"]) {
-      await refused(await other.call("POST", `/seats/${seatId}/pause`), 403, "wrong-study");
-      await refused(await other.call("POST", `/seats/${seatId}/resume`), 403, "wrong-study");
-      await refused(await other.call("DELETE", `/seats/${seatId}`), 403, "wrong-study");
+      await refused(await other.call("POST", `/seats/${seatId}/pause`), 404, "not-found");
+      await refused(await other.call("POST", `/seats/${seatId}/resume`), 404, "not-found");
+      await refused(await other.call("DELETE", `/seats/${seatId}`), 404, "not-found");
     }
   });
 });

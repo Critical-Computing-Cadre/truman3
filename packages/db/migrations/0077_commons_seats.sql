@@ -20,7 +20,8 @@ ALTER TABLE "seats" ADD CONSTRAINT "seats_owner_actor_id_actors_id_fk" FOREIGN K
 ALTER TABLE "seats" ADD CONSTRAINT "seats_made_by_grant_id_commons_grants_id_fk" FOREIGN KEY ("made_by_grant_id") REFERENCES "public"."commons_grants"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "seats_world" ON "seats" USING btree ("world_id");--> statement-breakpoint
 ALTER TABLE "actors" ADD CONSTRAINT "actors_driver" CHECK ("actors"."driver" in ('scripted', 'llm', 'human', 'withdrawn', 'outside'));--> statement-breakpoint
--- Added without checking the rows already there, then checked in a second step, so a large events
--- table is only locked for a moment. Every existing row passed the narrower rule this replaces.
+-- Every existing row passed the narrower rule this replaces. Replacing it locks the events table
+-- while its rows are checked, and migrations run together in one transaction, so on a Truman with
+-- a very large events table, run this at a quiet time.
 ALTER TABLE "events" ADD CONSTRAINT "events_source" CHECK ("events"."source" in ('participant', 'script', 'llm', 'researcher', 'system', 'outside')) NOT VALID;--> statement-breakpoint
 ALTER TABLE "events" VALIDATE CONSTRAINT "events_source";

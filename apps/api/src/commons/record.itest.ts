@@ -42,7 +42,11 @@ interface Page {
 async function setUp(extra = "") {
   const lab = await t.lab({
     beats: BEATS,
-    extra: `platform: { style: text, features: { removal: true } }\n${extra}`,
+    extra: `platform: { style: text, features: { removal: true, autoRules: true, following: true } }\n${extra}`,
+    files: {
+      "auto-rules.csv":
+        "id,on,match,action,actor,after,message\nsure,both,are you sure,confirm,ann,0:00,Really?\n",
+    },
   });
   const call = t.commons((await lab.grant()).token);
   await lab.launch();
@@ -158,7 +162,7 @@ describe("the record", () => {
     const other = (await (await one.call("GET", `/worlds/${second.id}/record`)).json()) as Page;
     expect(other.events).toEqual([]);
     const elsewhere = await setUp();
-    expect((await elsewhere.call("GET", `/worlds/${one.worldId}/record`)).status).toBe(403);
+    expect((await elsewhere.call("GET", `/worlds/${one.worldId}/record`)).status).toBe(404);
   });
 
   it("has no IP address, device, or recruitment ID in it", async () => {
@@ -187,6 +191,49 @@ describe("the record", () => {
       actor: { kind: "cast" },
       target: { type: "content", id: result.id },
     });
+  });
+});
+
+describe("what the record keeps to itself, and how it names people", () => {
+  it("doesn't carry words a rule stopped someone from posting", async () => {
+    const { record, join } = await setUp();
+    const someone = await join("p1");
+    await someone.post("are you sure nobody reads this");
+    const text = JSON.stringify(await record("?limit=500"));
+    expect(text).toContain("moderation.rule_fired");
+    expect(text).not.toContain("nobody reads this");
+    expect(text).not.toContain("unpostedText");
+  });
+
+  it("names a member something was done to by the same pseudonym their own events carry", async () => {
+    const { act, record, join, worldId } = await setUp();
+    const someone = await join("p1");
+    const pseudonym = await participantOf(worldId);
+    const me = await someone.get<{ username: string }>("/me");
+    expect((await act("follow", { who: me.username })).status).toBe(200);
+    const { events } = await record("?limit=500");
+    expect(events.find((event) => event.action === "actor.followed")).toMatchObject({
+      class: "react",
+      target: { type: "member", id: pseudonym },
+    });
+  });
+
+  it("puts each member's pseudonym beside their username in what a seat sees", async () => {
+    const { call, seat, join, worldId } = await setUp();
+    const someone = await join("p1");
+    const pseudonym = await participantOf(worldId);
+    await someone.post("who wrote this?");
+    const looked = (await (
+      await call("POST", `/seats/${seat.id}/look`, { action: "read_feed", input: {} })
+    ).json()) as { result: { posts: { body: string; author: Record<string, string> }[] } };
+    const theirs = looked.result.posts.find((post) => post.body === "who wrote this?");
+    expect(theirs?.author.pseudonym).toBe(pseudonym);
+    const scripted = looked.result.posts.find((post) => post.body === "hello");
+    expect(scripted?.author.username).toBe("ann");
+    expect(scripted?.author.pseudonym).toMatch(/^[0-9a-f-]{36}$/);
+    // A participant's own feed is as it always was.
+    const own = JSON.stringify(await (await someone.feed()).json());
+    expect(own).not.toContain("pseudonym");
   });
 });
 
@@ -275,6 +322,25 @@ describe("the order events are saved in", () => {
     expect(events).toHaveLength(2);
     expect(Number(events[0]?.cursor)).toBeLessThan(Number(events[1]?.cursor));
     expect(Number(events[0]?.id)).toBeLessThan(Number(events[1]?.id));
+  });
+
+  it("doesn't deadlock with someone arriving, who holds the world's row while they join", async () => {
+    const { lab, worldId } = await setUp();
+    let rowHeld = () => {};
+    const holding = new Promise<void>((resolve) => {
+      rowHeld = resolve;
+    });
+    // As joining does: the world's row first, then an event in that world.
+    const arriving = t.db.transaction(async (tx) => {
+      await tx.select().from(schema.worlds).where(eq(schema.worlds.id, worldId)).for("update");
+      rowHeld();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await recordEvent(tx, event(worldId, lab.versionId));
+    });
+    await holding;
+    // As a like does: an event first.
+    const acting = t.db.transaction((tx) => recordEvent(tx, event(worldId, lab.versionId)));
+    await expect(Promise.all([arriving, acting])).resolves.toBeDefined();
   });
 
   it("takes no lock in a world that wasn't made on request", async () => {

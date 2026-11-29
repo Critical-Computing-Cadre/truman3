@@ -188,6 +188,8 @@ curl -H "$AUTH" -X DELETE $BASE/seats/<seat>
 
 The catalog follows the study's features. With everything on, it has `post`, `comment`, `like`, `unlike`, `upvote`, `downvote`, `unvote`, `repost`, `flag`, `follow`, `unfollow`, `message`, and the looks `read_feed`, `read_notifications`, and `read_messages`. It's words only.
 
+Wherever a look's answer names someone by `username`, their `pseudonym` is beside it: the same one the record uses.
+
 An action goes to the same code a participant's does, so the study's rules apply to it. `act` answers `{ "eventId", "result" }`, where `result` is what the site answered, such as the new post's `id`.
 
 ### The record: what happened in a world
@@ -217,7 +219,8 @@ Events come oldest first. Pass a page's `next` back as `after` to read on. An em
 - `actor.kind` is `participant`, `cast`, `resident`, `stand-in`, or `platform`. A participant's pseudonym is the `participant_id` in the study's export.
 - `class` is one of twelve: `write`, `reply`, `react`, `report`, `vote`, `message`, `look`, `answer`, `join`, `leave`, `withdraw`, `moderate`. `action` is Truman's own name for it.
 - `payload.text` is what was written, as it is now. Once it's removed or withdrawn, `wiped` is true and there's no text.
-- Sessions, devices, and a member's private settings aren't in the record. Scripted posts that come due by their time aren't either: they're in the saved version.
+- `target` is what it was done to: `content` by its ID, or a `member` by their pseudonym.
+- Sessions, devices, and a member's private settings aren't in the record. Nor is what someone wrote for a moderator or the research team: an appeal, a report's reason, answers to the study's questions. Scripted posts that come due by their time aren't either: they're in the saved version.
 - When someone withdraws, their events are deleted and one `member.withdrawn` event appears, with their pseudonym. Delete your copy of theirs when you see it.
 
 ### When a call is refused
@@ -227,8 +230,8 @@ The reply is `{ "error": "<code>", "message": "<why>" }`:
 | Status | Code                                                            | When                                                                                                                 |
 | ------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 401    | `no-grant`                                                      | No grant, or one that's revoked or expired                                                                           |
-| 403    | `wrong-study`                                                   | A world or seat that isn't in the grant's study, whether or not it exists                                            |
-| 404    | `not-found`                                                     | A seat that's been removed                                                                                           |
+| 403    | `wrong-study`                                                   | Asking for a world from a version of another study                                                                   |
+| 404    | `not-found`                                                     | A world or seat that isn't this grant's: another study's, removed, or never there. The answer is the same for each   |
 | 409    | `world-not-open`, `world-paused`, `world-closed`, `seat-paused` | The world or the seat can't take that now                                                                            |
 | 409    | `rule`                                                          | The site refused the action, with its own message                                                                    |
 | 422    | `unknown-action`                                                | An action that isn't in the seat's catalog                                                                           |

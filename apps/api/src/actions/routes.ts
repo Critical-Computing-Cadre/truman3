@@ -2218,7 +2218,11 @@ export function createActionRoutes({
     const now = clock();
     await catchUp(db, context, { writer, now });
     const messages = await conversationWith(db, context, actor.id, now);
-    // Opening it marks what's in it as read, so it's recorded each time.
+    // Opening it marks what's in it as read, so it's recorded each time. A seat's look leaves no
+    // trace (ADR 111).
+    if (context.seat) {
+      return c.json({ with: personOf(actor, context.conditionKey, mediaPublicUrl), messages }, 200);
+    }
     await recordEvent(db, {
       ...participantEvent(context, now.toISOString(), randomUUID()),
       type: "messages.opened",

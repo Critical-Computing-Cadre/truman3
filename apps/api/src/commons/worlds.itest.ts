@@ -99,7 +99,8 @@ describe("making a world", () => {
       422,
       "invalid",
     );
-    await refused(await call("POST", "/worlds", t.newWorld(other.slug)), 422, "invalid");
+    // Naming another study's version is the one thing that says "wrong study".
+    await refused(await call("POST", "/worlds", t.newWorld(other.slug)), 403, "wrong-study");
   });
 
   it("refuses a study that fills its worlds as people arrive, or has none", async () => {
@@ -152,17 +153,19 @@ describe("running a world", () => {
     await refused(await call("POST", `/worlds/${id}/resume`), 409, "world-closed");
   });
 
-  it("answers another study's grant, and a made-up world, the same: 403 wrong-study", async () => {
+  it("answers another study's grant, and a made-up world, the same: 404 not-found", async () => {
     const { lab, call } = await setUp();
     const other = await setUp();
     const { id } = (await (await call("POST", "/worlds", t.newWorld(lab.slug))).json()) as {
       id: string;
     };
+    const messages = new Set<string>();
     for (const url of [`/worlds/${id}`, `/worlds/${randomUUID()}`, "/worlds/not-an-id"]) {
-      await refused(await other.call("GET", url), 403, "wrong-study");
+      messages.add(await refused(await other.call("GET", url), 404, "not-found"));
     }
+    expect(messages.size).toBe(1);
     for (const action of ["pause", "resume", "close"]) {
-      await refused(await other.call("POST", `/worlds/${id}/${action}`), 403, "wrong-study");
+      await refused(await other.call("POST", `/worlds/${id}/${action}`), 404, "not-found");
     }
     await refused(await t.commons("")("GET", `/worlds/${id}`), 401, "no-grant");
     expect((await call("GET", `/worlds/${id}`)).status).toBe(200);

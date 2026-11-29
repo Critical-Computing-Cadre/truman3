@@ -109,7 +109,7 @@ export async function makeWorld(
   db: Database,
   grant: Grant,
   asked: NewWorld,
-): Promise<{ world: MadeWorldRow } | { problem: string }> {
+): Promise<{ world: MadeWorldRow } | { problem: string; wrongStudy?: true }> {
   if (asked.simulated) {
     return { problem: "This Truman doesn't run simulated worlds yet." };
   }
@@ -118,7 +118,10 @@ export async function makeWorld(
     return { problem: 'studyVersion names a saved version as "slug@number", like "commons@1".' };
   }
   if (slug !== grant.studySlug) {
-    return { problem: `This grant is for the study "${grant.studySlug}", not "${slug}".` };
+    return {
+      problem: `This grant is for the study "${grant.studySlug}", not "${slug}".`,
+      wrongStudy: true,
+    };
   }
   const [version] = await db
     .select()

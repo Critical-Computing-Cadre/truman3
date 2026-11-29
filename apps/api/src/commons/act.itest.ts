@@ -147,6 +147,8 @@ describe("acting and looking", () => {
     await refused(await act("post", {}), 422, "invalid");
     await refused(await act("post", { text: "x", extra: 1 }), 422, "invalid");
     await refused(await act("comment", { on: "not-an-id", text: "x" }), 422, "invalid");
+    await refused(await act("message", { to: "..", text: "x" }), 422, "invalid");
+    await refused(await look("read_messages", { with: "." }), 422, "invalid");
     await refused(
       await act("comment", { on: "01a22584-f0d1-79ab-bc88-456a35e24695", text: "x" }),
       422,
@@ -173,7 +175,7 @@ describe("acting and looking", () => {
     expect(await counts()).toEqual(before);
   });
 
-  it("is 404 for a removed seat, whose post stays, and 403 for another study's", async () => {
+  it("is 404 for a removed seat, whose post stays, and for another study's", async () => {
     const { call, seat, act, look } = await setUp();
     await act("post", { text: "what I leave behind" });
     const other = await setUp();
@@ -183,10 +185,10 @@ describe("acting and looking", () => {
         input: { text: "x" },
         clientId: "client-9999",
       }),
-      403,
-      "wrong-study",
+      404,
+      "not-found",
     );
-    await refused(await other.call("GET", `/seats/${seat.id}/catalog`), 403, "wrong-study");
+    await refused(await other.call("GET", `/seats/${seat.id}/catalog`), 404, "not-found");
     await call("DELETE", `/seats/${seat.id}`);
     await refused(await act("post", { text: "gone" }), 404, "not-found");
     await refused(await look("read_feed"), 404, "not-found");
@@ -199,6 +201,7 @@ describe("acting and looking", () => {
     for (const action of ["read_feed", "read_notifications", "read_messages"]) {
       expect((await look(action)).status).toBe(200);
     }
+    expect((await look("read_messages", { with: "ann" })).status).toBe(200);
     expect(await counts()).toEqual(before);
   });
 });

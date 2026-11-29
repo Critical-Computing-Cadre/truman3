@@ -101,7 +101,7 @@ export async function makeSeat(
         "A stand-in plays a participant in a simulated world, and this Truman doesn't run those yet.",
     };
   }
-  if (!USERNAME.test(asked.username)) {
+  if (!USERNAME.test(asked.username) || /^\.+$/.test(asked.username)) {
     return {
       problem: "A username is 1 to 30 letters, numbers, dots, dashes, or underscores.",
     };

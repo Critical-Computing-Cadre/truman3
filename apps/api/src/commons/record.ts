@@ -20,8 +20,22 @@ const IN_THE_RECORD = (Object.keys(EVENT_CLASSES) as EventType[]).filter(
   (type) => EVENT_CLASSES[type] !== null,
 );
 
-/** What never leaves in a payload, whatever kind of event it's in. */
-const NEVER = new Set(["ipAddress", "device", "browser", "os", "externalId"]);
+/**
+ * What never leaves in a payload, whatever kind of event it's in: what could identify someone, and
+ * what they wrote for a moderator or the research team and not for the community (words a rule
+ * stopped, an appeal, a report's reason, answers to the study's questions).
+ */
+const NEVER = new Set([
+  "ipAddress",
+  "device",
+  "browser",
+  "os",
+  "externalId",
+  "unpostedText",
+  "text",
+  "reason",
+  "answers",
+]);
 
 const KIND_OF_DRIVER: Record<string, ActorKind> = {
   human: "participant",
@@ -82,6 +96,15 @@ export async function readRecord(
           ),
         )
     : [];
+  // Who something was done to, named the way their own events name them.
+  const targeted = rows.flatMap(({ event }) => (event.targetActorId ? [event.targetActorId] : []));
+  const targets = targeted.length
+    ? await db
+        .select({ id: schema.actors.id, participantId: schema.actors.participantId })
+        .from(schema.actors)
+        .where(inArray(schema.actors.id, targeted))
+    : [];
+  const pseudonymOf = new Map(targets.map(({ id, participantId }) => [id, participantId ?? id]));
   const contentById = new Map(content.map((item) => [item.id, item]));
   const removedIds = new Set(removed.map(({ id }) => id));
 
@@ -112,7 +135,7 @@ export async function readRecord(
     const target = event.targetContentId
       ? { type: "content", id: event.targetContentId }
       : event.targetActorId
-        ? { type: "member", id: event.targetActorId }
+        ? { type: "member", id: pseudonymOf.get(event.targetActorId) ?? event.targetActorId }
         : undefined;
     return {
       id: String(event.id),

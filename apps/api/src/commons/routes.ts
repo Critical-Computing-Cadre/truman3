@@ -53,8 +53,8 @@ const refusal = (description: string) => ({
 /** What any route here can answer instead. */
 export const refusals = {
   401: refusal("No grant, or one that's been revoked or has expired"),
-  403: refusal("Not in this grant's study"),
-  404: refusal("Not found"),
+  403: refusal("A version of a study this grant isn't for"),
+  404: refusal("No such world or seat for this grant, whether or not one exists elsewhere"),
   409: refusal("Not possible in the state it's in"),
   422: refusal("The request doesn't fit"),
   429: refusal("Too many calls"),
@@ -221,10 +221,11 @@ const recordRoute = createRoute({
   },
 });
 
-const WRONG_SEAT = "That isn't a seat of this grant's study.";
-const REMOVED_SEAT = "That seat has been removed.";
+// The same words whether it never existed, was removed, or is another study's, so a caller can't
+// tell which.
+const NO_SUCH_SEAT = "There's no such seat.";
 
-const WRONG_STUDY = "That isn't a world of this grant's study.";
+const NO_SUCH_WORLD = "There's no such world.";
 
 export function createCommonsRoutes(
   {
@@ -289,7 +290,9 @@ export function createCommonsRoutes(
   app.openapi(makeWorldRoute, async (c) => {
     const made = await makeWorld(db, c.get("grant"), c.req.valid("json"));
     if ("problem" in made) {
-      return refuse(c, 422, "invalid", made.problem);
+      return made.wrongStudy
+        ? refuse(c, 403, "wrong-study", made.problem)
+        : refuse(c, 422, "invalid", made.problem);
     }
     return c.json(await describeWorld(db, made.world, clock()), 200);
   });
@@ -297,7 +300,7 @@ export function createCommonsRoutes(
   app.openapi(readWorldRoute, async (c) => {
     const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
     if (!world) {
-      return refuse(c, 403, "wrong-study", WRONG_STUDY);
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
     }
     return c.json(await describeWorld(db, world, clock()), 200);
   });
@@ -310,7 +313,7 @@ export function createCommonsRoutes(
     app.openapi(changeWorldRoute(action, summary), async (c) => {
       const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
       if (!world) {
-        return refuse(c, 403, "wrong-study", WRONG_STUDY);
+        return refuse(c, 404, "not-found", NO_SUCH_WORLD);
       }
       const changed = await changeWorld(db, world, action, clock());
       if (changed === "closed") {
@@ -324,7 +327,7 @@ export function createCommonsRoutes(
     const grant = c.get("grant");
     const world = await findMadeWorld(db, grant, c.req.valid("param").worldId);
     if (!world) {
-      return refuse(c, 403, "wrong-study", WRONG_STUDY);
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
     }
     const made = await makeSeat(db, grant, world, c.req.valid("json"), clock());
     if ("problem" in made) {
@@ -338,10 +341,10 @@ export function createCommonsRoutes(
   const seatChange = (action: "pause" | "resume" | "remove") => async (c: SeatContext) => {
     const seat = await findSeat(db, c.get("grant"), c.req.param("seatId"));
     if (!seat) {
-      return refuse(c, 403, "wrong-study", WRONG_SEAT);
+      return refuse(c, 404, "not-found", NO_SUCH_SEAT);
     }
     if (seat === "removed") {
-      return refuse(c, 404, "not-found", REMOVED_SEAT);
+      return refuse(c, 404, "not-found", NO_SUCH_SEAT);
     }
     return c.json(await describeSeat(db, await changeSeat(db, seat, action, clock())), 200);
   };
@@ -357,15 +360,15 @@ export function createCommonsRoutes(
     const grant = c.get("grant");
     const seat = await findSeat(db, grant, seatId);
     if (!seat) {
-      return { refusal: refuse(c, 403, "wrong-study", WRONG_SEAT) };
+      return { refusal: refuse(c, 404, "not-found", NO_SUCH_SEAT) };
     }
     if (seat === "removed") {
-      return { refusal: refuse(c, 404, "not-found", REMOVED_SEAT) };
+      return { refusal: refuse(c, 404, "not-found", NO_SUCH_SEAT) };
     }
     const world = await findMadeWorld(db, grant, seat.worldId);
     const context = await loadSeatContext(db, seat.id);
     if (!world || !context) {
-      return { refusal: refuse(c, 404, "not-found", REMOVED_SEAT) };
+      return { refusal: refuse(c, 404, "not-found", NO_SUCH_SEAT) };
     }
     return { seat, world, context, catalog: catalogFor(context.settings, context.conditionKey) };
   }
@@ -432,7 +435,7 @@ export function createCommonsRoutes(
               asked.clientId,
               now,
             )
-          : await look(site, found.seat, entry, input.data);
+          : await look({ db, site }, found.context, found.seat, entry, input.data);
       if ("error" in done) {
         return refuse(c, done.status, done.error, done.message);
       }
@@ -443,7 +446,7 @@ export function createCommonsRoutes(
   app.openapi(recordRoute, async (c) => {
     const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
     if (!world) {
-      return refuse(c, 403, "wrong-study", WRONG_STUDY);
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
     }
     const { after, limit } = c.req.valid("query");
     return c.json(
@@ -456,7 +459,7 @@ export function createCommonsRoutes(
     const grant = c.get("grant");
     const link = await makeJoinLink(db, grant, c.req.valid("json"));
     if (!link) {
-      return refuse(c, 403, "wrong-study", "One of those isn't a world of this grant's study.");
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
     }
     const [study] = await db
       .select({ domain: schema.studies.participantDomain })
