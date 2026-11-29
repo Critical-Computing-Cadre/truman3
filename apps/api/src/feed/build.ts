@@ -1568,47 +1568,52 @@ export async function buildFeed(
       : undefined,
   });
 
-  await db.insert(schema.feedImpressions).values({
-    worldId: context.worldId,
-    viewerActorId: context.actorId,
-    conditionId: context.conditionId,
-    surface,
-    spaceId: space?.id,
-    sort,
-    ranker: feed.ranker,
-    rankerVersion: feed.rankerVersion,
-    commentOrder: feed.commentOrder,
-    commentOrderVersion: feed.commentOrderVersion,
-    commentSort,
-    seed: feed.seed,
-    shownAt: now,
-    karmaShown: karmaOn ? karmaShownIn(shaped) : null,
-    items: feed.posts.map((post, index) => ({
-      contentId: post.id,
-      position: index,
-      pinned: post.pinned,
-      commentIds: commentsHere ? post.commentIds : [],
-      ...(post.score === undefined ? {} : { score: post.score }),
-      // What was on screen in place of it, since a removal depends on the moment and the person.
-      ...(removals.has(post.id) ? { removed: true } : {}),
-      ...(contextNotes.has(rootOf(rowsById.get(post.id) as ContentRow).id) &&
-      !removals.has(rootOf(rowsById.get(post.id) as ContentRow).id)
-        ? { contextNote: contextNotes.get(rootOf(rowsById.get(post.id) as ContentRow).id)?.ref }
-        : {}),
-      ...(commentsHere && post.commentIds.some((id) => removals.has(id))
-        ? { removedCommentIds: post.commentIds.filter((id) => removals.has(id)) }
-        : {}),
-      // Which labels were on it, and on its comments, since they come and go as removals do.
-      ...(!removals.has(post.id) && labels.has(post.id)
-        ? { labels: labels.get(post.id)?.map(({ text }) => text) }
-        : {}),
-      ...(commentsHere && post.commentIds.some((id) => labels.has(id) && !removals.has(id))
-        ? {
-            labeledCommentIds: post.commentIds.filter((id) => labels.has(id) && !removals.has(id)),
-          }
-        : {}),
-    })),
-  });
+  // What a participant was shown is kept. A seat's look leaves no trace (ADR 111).
+  if (!context.seat) {
+    await db.insert(schema.feedImpressions).values({
+      worldId: context.worldId,
+      viewerActorId: context.actorId,
+      conditionId: context.conditionId,
+      surface,
+      spaceId: space?.id,
+      sort,
+      ranker: feed.ranker,
+      rankerVersion: feed.rankerVersion,
+      commentOrder: feed.commentOrder,
+      commentOrderVersion: feed.commentOrderVersion,
+      commentSort,
+      seed: feed.seed,
+      shownAt: now,
+      karmaShown: karmaOn ? karmaShownIn(shaped) : null,
+      items: feed.posts.map((post, index) => ({
+        contentId: post.id,
+        position: index,
+        pinned: post.pinned,
+        commentIds: commentsHere ? post.commentIds : [],
+        ...(post.score === undefined ? {} : { score: post.score }),
+        // What was on screen in place of it, since a removal depends on the moment and the person.
+        ...(removals.has(post.id) ? { removed: true } : {}),
+        ...(contextNotes.has(rootOf(rowsById.get(post.id) as ContentRow).id) &&
+        !removals.has(rootOf(rowsById.get(post.id) as ContentRow).id)
+          ? { contextNote: contextNotes.get(rootOf(rowsById.get(post.id) as ContentRow).id)?.ref }
+          : {}),
+        ...(commentsHere && post.commentIds.some((id) => removals.has(id))
+          ? { removedCommentIds: post.commentIds.filter((id) => removals.has(id)) }
+          : {}),
+        // Which labels were on it, and on its comments, since they come and go as removals do.
+        ...(!removals.has(post.id) && labels.has(post.id)
+          ? { labels: labels.get(post.id)?.map(({ text }) => text) }
+          : {}),
+        ...(commentsHere && post.commentIds.some((id) => labels.has(id) && !removals.has(id))
+          ? {
+              labeledCommentIds: post.commentIds.filter(
+                (id) => labels.has(id) && !removals.has(id),
+              ),
+            }
+          : {}),
+      })),
+    });
+  }
 
   return shaped;
 }

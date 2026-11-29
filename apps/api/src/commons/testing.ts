@@ -41,7 +41,15 @@ export async function createCommonsTest(options: { hosted?: boolean } = {}) {
     });
 
   /** A team, its owner signed in, and a study imported for it. */
-  async function lab(study: { worlds?: string; beats?: string; days?: number } = {}) {
+  async function lab(
+    study: {
+      worlds?: string;
+      beats?: string;
+      days?: number;
+      extra?: string;
+      files?: Record<string, string>;
+    } = {},
+  ) {
     const id = randomUUID().slice(0, 8);
     const email = `${id}@example.edu`;
     const { teamId, password } = await setUpTeam(database.db, {
@@ -68,11 +76,13 @@ conditions:
   assignment: { method: uniform }
   arms: [{ key: none }, { key: few }]
 media: { baseUrl: "https://cdn.example.com/m" }
+${study.extra ?? ""}
 flow: [{ step: feed }, { step: exit }]
 `,
       "actors.csv": "username,name,moderator\nann,Ann,yes\n",
       "posts.csv": "id,body,actor,time,condition\np1,hello,ann,-1:00,\n",
       ...(study.beats ? { "beats.yaml": study.beats } : {}),
+      ...(study.files ?? {}),
     };
     for (const [name, text] of Object.entries(files)) {
       const file = path.join(dir, name);

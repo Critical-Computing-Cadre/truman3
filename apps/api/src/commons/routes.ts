@@ -1,8 +1,13 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   About,
+  ActRequest,
+  ActResult,
+  CatalogAction,
   COMMONS_CONTRACT,
   JoinLink,
+  LookRequest,
+  LookResult,
   NewJoinLink,
   NewSeat,
   NewWorld,
@@ -15,8 +20,10 @@ import { eq } from "drizzle-orm";
 import type { Context, MiddlewareHandler } from "hono";
 import { studyAddress } from "../admin/addresses.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
-import { realClock } from "../participants/session.ts";
+import { loadSeatContext, realClock } from "../participants/session.ts";
 import { createRateLimiter } from "../rate-limit.ts";
+import { act, look, type Site, whyNot } from "./act.ts";
+import { catalogFor } from "./catalog.ts";
 import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
 import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
@@ -145,19 +152,68 @@ const removeSeatRoute = createRoute({
   responses: seatReply,
 });
 
+const catalogRoute = createRoute({
+  method: "get",
+  path: "/commons/v0/seats/{seatId}/catalog",
+  summary: "What a seat can do and see, each with its common class and a schema for its input",
+  security: [{ grant: [] }],
+  request: { params: seatParams },
+  responses: {
+    200: {
+      description: "The actions",
+      content: { "application/json": { schema: z.array(CatalogAction) } },
+    },
+    ...refusals,
+  },
+});
+
+const actRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/seats/{seatId}/act",
+  summary: "Do one thing as a seat. The same clientId sent again isn't done again",
+  security: [{ grant: [] }],
+  request: {
+    params: seatParams,
+    body: { required: true, content: { "application/json": { schema: ActRequest } } },
+  },
+  responses: {
+    200: { description: "Done", content: { "application/json": { schema: ActResult } } },
+    ...refusals,
+  },
+});
+
+const lookRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/seats/{seatId}/look",
+  summary: "See what a seat's member would see. Leaves no trace",
+  security: [{ grant: [] }],
+  request: {
+    params: seatParams,
+    body: { required: true, content: { "application/json": { schema: LookRequest } } },
+  },
+  responses: {
+    200: { description: "What's there", content: { "application/json": { schema: LookResult } } },
+    ...refusals,
+  },
+});
+
 const WRONG_SEAT = "That isn't a seat of this grant's study.";
 const REMOVED_SEAT = "That seat has been removed.";
 
 const WRONG_STUDY = "That isn't a world of this grant's study.";
 
-export function createCommonsRoutes({
-  db,
-  clock = realClock,
-  hosted = false,
-  participantAppUrl = "http://localhost:5180",
-  participantDomains,
-  participantDomainDefault,
-}: ParticipantRouteDependencies) {
+export function createCommonsRoutes(
+  {
+    db,
+    clock = realClock,
+    hosted = false,
+    participantAppUrl = "http://localhost:5180",
+    participantDomains,
+    participantDomainDefault,
+  }: ParticipantRouteDependencies,
+  /** The API itself, for acting as a seat through the routes participants use. */
+  site: Site,
+) {
   const app = new OpenAPIHono<CommonsEnv>({
     // A body or address that doesn't fit is refused in the contract's words.
     defaultHook: (result, c) =>
@@ -271,6 +327,94 @@ export function createCommonsRoutes({
   );
   app.openapi(changeSeatRoute("resume", "Let a paused seat act again"), seatChange("resume"));
   app.openapi(removeSeatRoute, seatChange("remove"));
+
+  /** A seat ready to act or look, with its catalog, or the refusal to send. */
+  async function ready(c: Context<CommonsEnv>, seatId: string) {
+    const grant = c.get("grant");
+    const seat = await findSeat(db, grant, seatId);
+    if (!seat) {
+      return { refusal: refuse(c, 403, "wrong-study", WRONG_SEAT) };
+    }
+    if (seat === "removed") {
+      return { refusal: refuse(c, 404, "not-found", REMOVED_SEAT) };
+    }
+    const world = await findMadeWorld(db, grant, seat.worldId);
+    const context = await loadSeatContext(db, seat.id);
+    if (!world || !context) {
+      return { refusal: refuse(c, 404, "not-found", REMOVED_SEAT) };
+    }
+    return { seat, world, context, catalog: catalogFor(context.settings, context.conditionKey) };
+  }
+
+  app.openapi(catalogRoute, async (c) => {
+    const found = await ready(c, c.req.valid("param").seatId);
+    if ("refusal" in found) {
+      return found.refusal;
+    }
+    return c.json(
+      found.catalog.map((entry) => ({
+        name: entry.name,
+        kind: entry.kind,
+        class: entry.class,
+        description: entry.description,
+        input: z.toJSONSchema(entry.input) as Record<string, unknown>,
+      })),
+      200,
+    );
+  });
+
+  for (const kind of ["act", "look"] as const) {
+    app.openapi(kind === "act" ? actRoute : lookRoute, async (c) => {
+      const found = await ready(c, c.req.valid("param").seatId);
+      if ("refusal" in found) {
+        return found.refusal;
+      }
+      const now = clock();
+      const stopped = await whyNot(db, found.world, found.seat, now);
+      if (stopped) {
+        return refuse(c, stopped.status, stopped.error, stopped.message);
+      }
+      const asked = c.req.valid("json") as z.infer<typeof ActRequest> | z.infer<typeof LookRequest>;
+      const entry = found.catalog.find(
+        (candidate) => candidate.name === asked.action && candidate.kind === kind,
+      );
+      if (!entry) {
+        return refuse(
+          c,
+          422,
+          "unknown-action",
+          `This seat has no ${kind === "act" ? "action" : "look"} called "${asked.action}". Its catalog lists what it has.`,
+        );
+      }
+      const input = entry.input.safeParse(asked.input);
+      if (!input.success) {
+        return refuse(
+          c,
+          422,
+          "invalid",
+          input.error.issues
+            .map((issue) => [issue.path.join("."), issue.message].filter(Boolean).join(": "))
+            .join("; "),
+        );
+      }
+      const done =
+        kind === "act" && "clientId" in asked
+          ? await act(
+              { db, site },
+              found.context,
+              found.seat,
+              entry,
+              input.data,
+              asked.clientId,
+              now,
+            )
+          : await look(site, found.seat, entry, input.data);
+      if ("error" in done) {
+        return refuse(c, done.status, done.error, done.message);
+      }
+      return c.json(done, 200);
+    });
+  }
 
   app.openapi(makeJoinLinkRoute, async (c) => {
     const grant = c.get("grant");
