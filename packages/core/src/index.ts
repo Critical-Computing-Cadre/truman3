@@ -7,6 +7,7 @@ export {
 } from "./assignment.ts";
 export { MAX_RULE_MATCH_LENGTH, ruleMatches, ruleTerms } from "./auto-rules.ts";
 export { ACCENT_PATTERN, contrast, textOnAccent } from "./color.ts";
+export * from "./commons.ts";
 export {
   EVENT_SOURCES,
   type EventPayload,
