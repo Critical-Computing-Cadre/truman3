@@ -1,6 +1,6 @@
 import { featureOn, featuresFor, thumbnailKeyOf } from "@truman3/core";
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
-import { and, count, eq, gt, inArray, lte } from "drizzle-orm";
+import { and, count, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { onParticipantAct } from "../director/director.ts";
 import { bannedAt, loadBans, loadRemovals, mediaUrl, pictureUrlOf } from "../feed/build.ts";
 import type { ParticipantContext } from "../participants/session.ts";
@@ -387,6 +387,7 @@ export async function countUnreadNotifications(
     eq(schema.notifications.worldId, context.worldId),
     eq(schema.notifications.recipientActorId, context.actorId),
     inArray(schema.notifications.type, SHOWN_TO_PARTICIPANTS),
+    NOT_ABOUT_CHAT,
     lte(schema.notifications.dueAt, now),
     viewedAt ? gt(schema.notifications.dueAt, viewedAt) : undefined,
   );
@@ -454,6 +455,12 @@ export interface NotificationItem {
   unread: boolean;
 }
 
+/**
+ * What a moderator does to a line in a stream's chat shows in that chat, where it happened, and
+ * not as a notification (ADR 114).
+ */
+const NOT_ABOUT_CHAT = sql`not exists (select 1 from ${schema.content} where ${schema.content.id} = ${schema.notifications.targetContentId} and ${schema.content.kind} = 'chat')`;
+
 /** Votes change a score without telling anyone who voted, as on the platforms that have them. */
 export const SHOWN_TO_PARTICIPANTS = [
   "read",
@@ -504,6 +511,7 @@ export async function listNotifications(
         eq(schema.notifications.worldId, context.worldId),
         eq(schema.notifications.recipientActorId, context.actorId),
         inArray(schema.notifications.type, SHOWN_TO_PARTICIPANTS),
+        NOT_ABOUT_CHAT,
         lte(schema.notifications.dueAt, now),
       ),
     );

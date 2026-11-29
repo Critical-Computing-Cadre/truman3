@@ -74,6 +74,8 @@ export async function createStreamsTest() {
       posts?: string;
       /** A chat.csv, for the streams' scripted chat. */
       chat?: string;
+      /** The platform's features, as YAML, such as `{ removal: true }`. */
+      features?: string;
       /** A beats.yaml. */
       beats?: string;
       /** How long a video says it is, by file name, in seconds. */
@@ -102,7 +104,7 @@ entry: { idParam: PID, idLabel: ID, source: test }
 conditions:
   assignment: { method: uniform }
   arms: ${options.arms ?? "[{ key: a }]"}
-platform: { style: mixed, template: liveStream }
+platform: { style: mixed, template: liveStream${options.features ? `, features: ${options.features}` : ""} }
 flow: [{ step: feed }, { step: exit }]
 ${options.extra ?? ""}
 `,

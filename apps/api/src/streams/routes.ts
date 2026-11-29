@@ -374,6 +374,19 @@ const chatRoute = createRoute({
   },
   responses: {
     200: { description: "Their line", content: { "application/json": { schema: chatLineSchema } } },
+    429: {
+      description: "A moderator's timeout, or slow mode, is holding them (ADR 114)",
+      content: {
+        "application/json": {
+          schema: z.object({
+            error: z.string(),
+            why: z.enum(["timeout", "slow"]),
+            secondsLeft: z.number(),
+            reason: z.string().optional(),
+          }),
+        },
+      },
+    },
     400: {
       description: "Empty, or too long",
       content: { "application/json": { schema: errorSchema } },
@@ -556,6 +569,19 @@ export function createStreamRoutes({
         );
       },
     );
+    if ("refused" in line) {
+      const { why, secondsLeft } = line.refused;
+      return c.json(
+        {
+          error:
+            why === "timeout"
+              ? `A moderator has timed you out. You can chat again in ${secondsLeft} seconds.`
+              : `Slow mode is on. You can chat again in ${secondsLeft} seconds.`,
+          ...line.refused,
+        },
+        429,
+      );
+    }
     return c.json(line, 200);
   });
 
