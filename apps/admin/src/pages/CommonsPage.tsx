@@ -80,7 +80,7 @@ export function CommonsPage() {
   };
 
   return (
-    <main className="page page-narrow space-y-4">
+    <main className="page space-y-4">
       <p className="text-sm">
         <Link to="/" className="underline">
           Studies
