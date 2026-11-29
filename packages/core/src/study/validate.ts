@@ -1215,6 +1215,36 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     if ("time" in when && when.time >= beatLengthMs) {
       beatProblem("warning", `${label} is set for after the study ends, so it won't happen.`);
     }
+    // A moment in a stream, or a line in a stream's chat (ADR 113).
+    const streamOf = (ref: string) => study.posts.find((post) => post.ref === ref && post.stream);
+    if ("stream" in when && !("participant" in when)) {
+      const stream = streamOf(when.stream);
+      const length = stream?.videoDetails?.seconds;
+      if (!stream) {
+        beatProblem(
+          "error",
+          `${label} is set for a moment in "${when.stream}", which isn't a stream in posts.csv.`,
+        );
+      } else if (length !== undefined && when.seconds >= length) {
+        beatProblem(
+          "warning",
+          `${label} is set for ${when.seconds} seconds into "${when.stream}", which is only ${Math.round(length)} seconds long, so it won't happen.`,
+        );
+      }
+    }
+    if ("participant" in when && when.participant === "chat") {
+      if (siteLayout !== "live") {
+        beatProblem(
+          "warning",
+          `${label} waits for a line in a stream's chat, which only a Live stream site has, so it won't happen.`,
+        );
+      } else if (when.stream && !streamOf(when.stream)) {
+        beatProblem(
+          "error",
+          `${label} waits for a line in the chat of "${when.stream}", which isn't a stream in posts.csv.`,
+        );
+      }
+    }
     if ("participant" in when) {
       if (when.on && !usernames.has(when.on)) {
         beatProblem(
@@ -1307,7 +1337,9 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     for (const arm of settings.conditions.arms) {
       const inArm = beat.conditions.length === 0 || beat.conditions.includes(arm.key);
       const on = featuresFor(settings, arm.key);
-      if (inArm && !on[feature]) {
+      // On a live stream site a comment is a line in chat, which every such site has (ADR 113).
+      const inChat = action.action === "comment" && siteLayout === "live";
+      if (inArm && !on[feature] && !inChat) {
         beatProblem(
           "warning",
           `${label} needs ${feature}, which is off in "${arm.key}", so it won't happen there.`,

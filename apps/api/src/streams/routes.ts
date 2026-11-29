@@ -11,6 +11,7 @@ import {
 import { type Database, recordEvent, schema } from "@truman3/db";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { actionMetaSchema } from "../actions/request.ts";
+import { catchUp, noticeStream, onParticipantAct } from "../director/director.ts";
 import { feedAttachment, mediaUrl, pictureUrlOf } from "../feed/build.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { type PersonContext, personFromRequest, realClock } from "../participants/session.ts";
@@ -113,6 +114,8 @@ type VideoAttachment = Extract<Attachment, { type: "video" }>;
 /** A stream as it's kept: a post by someone in the cast, with a video and its stream settings. */
 interface StreamRow {
   id: string;
+  /** Its id in the study's files, which beats name it by. */
+  sourceRef: string | null;
   authorActorId: string;
   title: string | null;
   stream: Stream;
@@ -127,7 +130,7 @@ export async function loadChannels(
   now: Date,
   /** The channel whose video to include, if it's live. */
   withVideoOf?: string,
-): Promise<{ visit: number; channels: (Channel & { streamId?: string })[] }> {
+): Promise<{ visit: number; channels: (Channel & { streamId?: string; streamRef?: string })[] }> {
   const visit = await currentVisit(db, context, now);
   const visits = await db
     .select()
@@ -140,6 +143,7 @@ export async function loadChannels(
   const rows = await db
     .select({
       id: schema.content.id,
+      sourceRef: schema.content.sourceRef,
       authorActorId: schema.content.authorActorId,
       title: schema.content.title,
       stream: schema.content.stream,
@@ -209,7 +213,7 @@ export async function loadChannels(
       .map(({ startedAt, seconds }) => startedAt.getTime() + seconds * 1000)
       .sort((a, b) => b - a)[0];
     const following = follows.has(actor.id);
-    const channel: Channel & { streamId?: string } = {
+    const channel: Channel & { streamId?: string; streamRef?: string } = {
       username: actor.username,
       name: profile.name ?? actor.username,
       pictureUrl: pictureUrlOf(profile, context.conditionKey, mediaPublicUrl),
@@ -224,6 +228,7 @@ export async function loadChannels(
     if (onNow) {
       const live = onNow.status === "live";
       channel.streamId = onNow.row.id;
+      channel.streamRef = onNow.row.sourceRef ?? onNow.row.id;
       channel.stream = {
         id: onNow.row.id,
         title: onNow.row.title ?? "",
@@ -261,8 +266,11 @@ export async function loadChannels(
 }
 
 /** The channel as it goes to the page, without what's only for the server. */
-export const forPage = ({ streamId: _streamId, ...channel }: Channel & { streamId?: string }) =>
-  channel;
+export const forPage = ({
+  streamId: _streamId,
+  streamRef: _streamRef,
+  ...channel
+}: Channel & { streamId?: string; streamRef?: string }) => channel;
 
 /** How long the page can go quiet before coming back counts as joining again. */
 const SPELL_GAP_MS = 15 * 1000;
@@ -381,6 +389,7 @@ const chatRoute = createRoute({
 export function createStreamRoutes({
   db,
   mediaPublicUrl,
+  writer,
   clock = realClock,
 }: ParticipantRouteDependencies) {
   const app = new OpenAPIHono();
@@ -434,6 +443,16 @@ export function createStreamRoutes({
     }
     const { id, secondsIn, startedAt } = channel.stream;
     await noteHere(db, context, { id, secondsIn, visit }, asked.clientEventId, now);
+    // The cast's part in chat (ADR 113): beats set for a moment the stream has reached, and any
+    // that are due and need no model, are carried out now, so a line lands within a couple of
+    // seconds. One a model has to write is written in the background, as elsewhere.
+    await noticeStream(db, context, {
+      id,
+      ref: channel.streamRef ?? id,
+      startedAt: new Date(startedAt),
+      secondsIn,
+    });
+    await catchUp(db, context, { now, writer });
     const chat = await loadChat(
       db,
       context,
@@ -459,7 +478,10 @@ export function createStreamRoutes({
       return { problem: [{ error: "This stream isn't live right now." }, 409] as const };
     }
     const { id, secondsIn, startedAt } = channel.stream;
-    return { stream: { id, secondsIn, startedAt: new Date(startedAt) }, visit };
+    return {
+      stream: { id, ref: channel.streamRef ?? id, secondsIn, startedAt: new Date(startedAt) },
+      visit,
+    };
   }
 
   app.openapi(chatRoute, async (c) => {
@@ -481,6 +503,33 @@ export function createStreamRoutes({
       { text, clientEventId },
       mediaPublicUrl,
       now,
+      // What their line sets off, noted with it, so a beat never waits on a line that didn't save.
+      async (tx, lineId) => {
+        const theirs = await tx
+          .select({ parentId: schema.content.parentId })
+          .from(schema.content)
+          .where(
+            and(
+              eq(schema.content.worldId, context.worldId),
+              eq(schema.content.authorActorId, context.actorId),
+              eq(schema.content.kind, "chat"),
+            ),
+          );
+        await onParticipantAct(
+          tx,
+          context,
+          {
+            action: "chat",
+            contentId: lineId,
+            nth: theirs.length - 1,
+            stream: {
+              ref: found.stream.ref,
+              nth: theirs.filter(({ parentId }) => parentId === found.stream.id).length - 1,
+            },
+          },
+          now,
+        );
+      },
     );
     return c.json(line, 200);
   });

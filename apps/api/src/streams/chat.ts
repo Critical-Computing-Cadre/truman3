@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { MAX_CHAT_LENGTH } from "@truman3/core";
+import { CHAT_BACK_SECONDS, MAX_CHAT_LENGTH } from "@truman3/core";
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { and, asc, eq, gt, gte, inArray, isNull, lte } from "drizzle-orm";
 import { z } from "zod";
@@ -12,8 +11,6 @@ import type { PersonContext } from "../participants/session.ts";
  * participant sends, or a beat makes, is a row in their world with the moment it was said.
  */
 
-/** How much of what's already been said someone sees when they arrive, in seconds. */
-export const CHAT_BACK_SECONDS = 30;
 /** How far ahead scripted lines are sent, for the page to show each at its second. */
 const CHAT_AHEAD_SECONDS = 60;
 /**
@@ -217,19 +214,23 @@ export async function sendChat(
   now: Date,
   afterSaved?: (tx: Transaction, lineId: string) => Promise<void>,
 ): Promise<ChatLine> {
-  const id = randomUUID();
   try {
     await db.transaction(async (tx) => {
-      await tx.insert(schema.content).values({
-        id,
-        studyVersionId: context.studyVersionId,
-        worldId: context.worldId,
-        authorActorId: context.actorId,
-        kind: "chat",
-        body: text,
-        parentId: stream.id,
-        visibleAt: now,
-      });
+      // The database gives it its ID, which rises with time, so lines said in the same moment
+      // keep the order they were said in.
+      const [made] = await tx
+        .insert(schema.content)
+        .values({
+          studyVersionId: context.studyVersionId,
+          worldId: context.worldId,
+          authorActorId: context.actorId,
+          kind: "chat",
+          body: text,
+          parentId: stream.id,
+          visibleAt: now,
+        })
+        .returning({ id: schema.content.id });
+      const id = made?.id as string;
       const recorded = await recordEvent(tx, {
         type: "content.created",
         payload: { kind: "chat", secondsIn: Math.max(0, Math.floor(stream.secondsIn)) },

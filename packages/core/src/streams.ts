@@ -4,6 +4,9 @@ import { createRandom } from "./random.ts";
 // A live stream site's arithmetic (ADR 112): where a stream is at a moment, from when the
 // participant's visit started, and how many it says are watching.
 
+/** How much of what's already been said in chat someone sees when they arrive, in seconds (ADR 113). */
+export const CHAT_BACK_SECONDS = 30;
+
 export type StreamStatus = "upcoming" | "live" | "ended";
 
 /**
