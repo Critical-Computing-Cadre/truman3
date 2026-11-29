@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { beatSchema } from "./beats.ts";
 import { madeOnRequest, type StudyDefinition, studyDefinitionSchema } from "./definition.ts";
 import { hasErrors, validateStudy } from "./validate.ts";
 
@@ -1019,6 +1020,30 @@ describe("worlds made on request", () => {
   it("asks for the same consent wording as shared worlds", () => {
     expect(messages(study({ settings: settings({ worlds: { made: "on-request" } }) }))).toContain(
       "In shared worlds, participants meet other real people. Add a consent step that tells them so.",
+    );
+  });
+});
+
+describe("a beat limited to worlds with a value", () => {
+  const beat = beatSchema.parse({
+    id: "for-a",
+    when: { time: "0:01" },
+    world: { script: "a" },
+    do: { action: "post", actor: "ann", text: "hi" },
+  });
+
+  it("is fine where worlds are made on request", () => {
+    const definition = study({
+      settings: settings({ worlds: { made: "on-request" } }),
+      beats: [beat],
+    });
+    expect(definition.beats[0]?.world).toEqual({ script: "a" });
+    expect(messages(definition).filter((message) => message.includes("for-a"))).toEqual([]);
+  });
+
+  it("gets a warning anywhere else, since no world there has values", () => {
+    expect(messages(study({ beats: [beat] }))).toContain(
+      'The beat "for-a" is limited to worlds with certain values, but only worlds made on request have values, so it never runs. Add worlds: { made: on-request } to study.yaml, or take "world" off the beat.',
     );
   });
 });

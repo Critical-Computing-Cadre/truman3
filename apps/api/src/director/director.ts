@@ -74,7 +74,7 @@ type Script = Pick<BeatsFile, "beats" | "live" | "cast" | "decide" | "community"
  * changes the participant's condition instead of doing something in their world.
  */
 type Cue = Pick<BeatDefinition, "id" | "when" | "conditions" | "max" | "delay" | "unless"> &
-  Partial<Pick<BeatDefinition, "per" | "do">>;
+  Partial<Pick<BeatDefinition, "per" | "do" | "world">>;
 
 const asCue = (decision: DecisionDefinition): Cue => ({
   ...decision,
@@ -109,8 +109,10 @@ export function scriptFor(db: Db, studyVersionId: string): Promise<Script> {
   return loading;
 }
 
+/** Whether a beat is for this person's condition, and for a world with their world's values. */
 const inCondition = (beat: Cue, context: ParticipantContext) =>
-  beat.conditions.length === 0 || beat.conditions.includes(context.conditionKey);
+  (beat.conditions.length === 0 || beat.conditions.includes(context.conditionKey)) &&
+  Object.entries(beat.world ?? {}).every(([name, value]) => context.worldValues[name] === value);
 
 /**
  * How long after its trigger a run is due. A range is drawn from the same way every time for the

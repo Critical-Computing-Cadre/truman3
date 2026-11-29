@@ -754,6 +754,7 @@ export async function exportStudy(
         "enrolled_at",
         "world_id",
         "world_started_at",
+        "world_values",
         "reached_flow_step",
       ],
       participants.map((participant) => {
@@ -777,6 +778,7 @@ export async function exportStudy(
           enrolled_at: iso(participant.enrolledAt),
           world_id: membership?.worldId ?? "",
           world_started_at: iso(world?.startedAt),
+          world_values: JSON.stringify(world?.values ?? {}),
           reached_flow_step: participant.flowPosition,
         };
       }),
@@ -1140,6 +1142,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
     ["assignment_details", "For blocked assignment: position, block, and position in block"],
     ["status", "active, or completed if they reached the end. Active can mean they never returned"],
     ["enrolled_at, world_started_at", "When they enrolled, and when their timeline started"],
+    [
+      "world_values",
+      "The named values of their world, as JSON, where its worlds were made on request. {} otherwise",
+    ],
     [
       "world_id",
       "Their world. In a shared world, everyone with the same world_id was together, and saw each other",
