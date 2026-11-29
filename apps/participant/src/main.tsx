@@ -5,11 +5,14 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  useParams,
   useRouterState,
 } from "@tanstack/react-router";
+import { usePlatform } from "@truman3/ui";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import { ChannelPage } from "./pages/ChannelPage.tsx";
 import { EditProfilePage } from "./pages/EditProfilePage.tsx";
 import { ExplorePage, PlacePage, TagPage } from "./pages/ExplorePage.tsx";
 import { FeedPage } from "./pages/FeedPage.tsx";
@@ -24,6 +27,7 @@ import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { RulesPage, SitePage } from "./pages/RulesPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { SpacePage, SpacesPage } from "./pages/SpacesPage.tsx";
+import { StreamsPage } from "./pages/StreamsPage.tsx";
 import { track } from "./tracking.ts";
 
 function PageViews() {
@@ -59,10 +63,21 @@ const gateRoute = createRoute({
   component: FlowGate,
 });
 
+/** Home: the feed, or on a live stream site, its channels (ADR 112). */
+function HomePage() {
+  return usePlatform().layout === "live" ? <StreamsPage /> : <FeedPage />;
+}
+
+/** Someone's page: their profile, or on a live stream site, their channel. */
+function PersonPage() {
+  const { username } = useParams({ from: "/gate/u/$username" });
+  return usePlatform().layout === "live" ? <ChannelPage username={username} /> : <ProfilePage />;
+}
+
 const feedRoute = createRoute({
   getParentRoute: () => gateRoute,
   path: "/",
-  component: FeedPage,
+  component: HomePage,
 });
 
 const spacesRoute = createRoute({
@@ -155,7 +170,7 @@ const spaceModLogRoute = createRoute({
 const profileRoute = createRoute({
   getParentRoute: () => gateRoute,
   path: "/u/$username",
-  component: ProfilePage,
+  component: PersonPage,
 });
 
 const editProfileRoute = createRoute({

@@ -153,19 +153,15 @@ export const DECOR_ITEMS: Record<LayoutKey, readonly DecorItem[]> = {
       "Accessibility",
     ]),
   ],
-  // Until it has a header of its own, a streaming site's menu is the video site's.
   live: [
     { key: "search", label: "Search box", where: "Top bar" },
-    { key: "shorts", label: "Shorts", where: "Menu" },
-    { key: "subscriptions", label: "Subscriptions", where: "Menu", opens: "explore" },
-    { key: "history", label: "History", where: "Menu" },
-    { key: "watch-later", label: "Watch later", where: "Menu", opens: "saved" },
+    { key: "browse", label: "Browse", where: "Menu" },
+    { key: "esports", label: "Esports", where: "Menu" },
+    { key: "music", label: "Music", where: "Menu" },
     ...SETTINGS_DECOR,
     ...print([
       "About",
-      "Press",
-      "Creators",
-      "Advertise",
+      ["Community Guidelines", "rules"],
       ["Terms", "terms"],
       ["Privacy", "privacy"],
       "Help",

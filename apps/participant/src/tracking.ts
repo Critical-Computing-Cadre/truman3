@@ -43,6 +43,7 @@ type ReportedEvent =
         pauses: number;
         seeks: number;
         soundOn: boolean;
+        captionsOn?: boolean;
         surface: string;
       };
     }
