@@ -1,10 +1,11 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { roleOnStudy } from "@truman3/accounts";
-import { World } from "@truman3/core";
+import { Seat, World } from "@truman3/core";
 import { schema } from "@truman3/db";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Context } from "hono";
 import { newGrantToken } from "../commons/grant.ts";
+import { changeSeat, describeSeat } from "../commons/seats.ts";
 import { describeWorld, isMade } from "../commons/worlds.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { hashSessionToken, realClock } from "../participants/session.ts";
@@ -109,6 +110,34 @@ const worldsRoute = createRoute({
           schema: z.object({ worlds: z.array(World.extend({ madeAt: z.iso.datetime() })) }),
         },
       },
+    },
+    ...errors,
+  },
+});
+
+const seatsRoute = createRoute({
+  method: "get",
+  path: "/admin/studies/{studyId}/seats",
+  summary: "The seats in a study's made worlds: accounts something outside Truman acts as",
+  request: { params },
+  responses: {
+    200: {
+      description: "Newest first, without the ones that were removed",
+      content: { "application/json": { schema: z.object({ seats: z.array(Seat) }) } },
+    },
+    ...errors,
+  },
+});
+
+const removeSeatRoute = createRoute({
+  method: "delete",
+  path: "/admin/studies/{studyId}/seats/{seatId}",
+  summary: "Remove a seat for good, so nothing can act as it. What it wrote stays",
+  request: { params: params.extend({ seatId: z.uuid() }) },
+  responses: {
+    200: {
+      description: "Removed",
+      content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } },
     },
     ...errors,
   },
@@ -253,6 +282,45 @@ export function createCommonsAdminRoutes({
       }
     }
     return c.json({ worlds }, 200);
+  });
+
+  /** The seats of a study that haven't been removed. */
+  const seatsOf = (studyId: string) =>
+    db
+      .select({ seat: schema.seats })
+      .from(schema.seats)
+      .innerJoin(schema.worlds, eq(schema.worlds.id, schema.seats.worldId))
+      .innerJoin(schema.studyVersions, eq(schema.studyVersions.id, schema.worlds.studyVersionId))
+      .where(and(eq(schema.studyVersions.studyId, studyId), isNull(schema.seats.removedAt)))
+      .orderBy(desc(schema.seats.id));
+
+  app.openapi(seatsRoute, async (c) => {
+    const found = await studyFor(c, c.req.valid("param").studyId);
+    if ("problem" in found) {
+      return found.problem;
+    }
+    const seats = [];
+    for (const { seat } of await seatsOf(found.studyId)) {
+      seats.push(await describeSeat(db, seat));
+    }
+    return c.json({ seats }, 200);
+  });
+
+  app.openapi(removeSeatRoute, async (c) => {
+    const { studyId, seatId } = c.req.valid("param");
+    const found = await studyFor(c, studyId);
+    if ("problem" in found) {
+      return found.problem;
+    }
+    if (found.role === "viewer") {
+      return c.json(viewOnly, 403);
+    }
+    const seat = (await seatsOf(found.studyId)).find(({ seat }) => seat.id === seatId)?.seat;
+    if (!seat) {
+      return c.json({ error: "That isn't one of this study's seats." }, 404);
+    }
+    await changeSeat(db, seat, "remove", clock());
+    return c.json({ ok: true as const }, 200);
   });
 
   return app;

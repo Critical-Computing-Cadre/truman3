@@ -23,8 +23,8 @@ import { captionsUrl, mediaUrl } from "../feed/build.ts";
 import { isSealed } from "../lab-keys.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import {
-  type ParticipantContext,
-  participantFromRequest,
+  type PersonContext,
+  personFromRequest,
   realClock,
   SESSION_COOKIE,
 } from "../participants/session.ts";
@@ -241,7 +241,7 @@ const reportedEventSchema = z.discriminatedUnion("type", [
 ]);
 
 /** How much of a video someone has watched so far, over every spell recorded. */
-async function watchedSoFar(tx: Transaction, context: ParticipantContext, contentId: string) {
+async function watchedSoFar(tx: Transaction, context: PersonContext, contentId: string) {
   const rows = await tx
     .select({ payload: schema.events.payload })
     .from(schema.events)
@@ -290,7 +290,7 @@ const reportRoute = createRoute({
   },
 });
 
-const linkValues = ({ participantId, externalId }: ParticipantContext) => ({
+const linkValues = ({ participantId, externalId }: PersonContext) => ({
   participantId,
   externalId,
 });
@@ -298,7 +298,7 @@ const linkValues = ({ participantId, externalId }: ParticipantContext) => ({
 /** Finishing is final (ADR 9): they're marked completed, and every session stops working. */
 async function finishStudy(
   tx: Transaction,
-  context: ParticipantContext,
+  context: PersonContext,
   body: { clientEventId: string; occurredAt: string },
 ) {
   await recordEvent(tx, {
@@ -322,7 +322,7 @@ async function finishStudy(
 
 async function advance(
   db: Database,
-  context: ParticipantContext,
+  context: PersonContext,
   body: { position: number; clientEventId: string; occurredAt: string },
   now: Date,
 ): Promise<
@@ -389,7 +389,7 @@ export function createFlowRoutes({
   const pleaseSignIn = { error: "Please sign in." };
 
   /** Their context with the recruitment ID opened, for a link that carries it (ADR 82). */
-  const withOpenId = async (context: ParticipantContext): Promise<ParticipantContext> => {
+  const withOpenId = async (context: PersonContext): Promise<PersonContext> => {
     if (!isSealed(context.externalId)) {
       return context;
     }
@@ -401,7 +401,7 @@ export function createFlowRoutes({
   };
 
   app.openapi(flowRoute, async (c) => {
-    const context = await participantFromRequest(c, db, clock());
+    const context = await personFromRequest(c, db, clock());
     if (!context) {
       return c.json(pleaseSignIn, 401);
     }
@@ -481,7 +481,7 @@ export function createFlowRoutes({
   });
 
   app.openapi(advanceRoute, async (c) => {
-    const context = await participantFromRequest(c, db, clock());
+    const context = await personFromRequest(c, db, clock());
     if (!context) {
       return c.json(pleaseSignIn, 401);
     }
@@ -494,7 +494,7 @@ export function createFlowRoutes({
   });
 
   app.openapi(declineRoute, async (c) => {
-    const context = await participantFromRequest(c, db, clock());
+    const context = await personFromRequest(c, db, clock());
     if (!context) {
       return c.json(pleaseSignIn, 401);
     }
@@ -522,7 +522,7 @@ export function createFlowRoutes({
   });
 
   app.openapi(reportRoute, async (c) => {
-    const context = await participantFromRequest(c, db, clock());
+    const context = await personFromRequest(c, db, clock());
     if (!context) {
       return c.json(pleaseSignIn, 401);
     }

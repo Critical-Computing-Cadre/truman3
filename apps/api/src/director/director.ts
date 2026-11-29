@@ -9,11 +9,16 @@ import {
   featuresFor,
   formatStudyTime,
 } from "@truman3/core";
-import { type Database, schema, type Transaction } from "@truman3/db";
+import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { parseBeats } from "@truman3/study-files";
 import type { Writer } from "@truman3/writer";
 import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
-import { loadWorldContext, type ParticipantContext } from "../participants/session.ts";
+import {
+  isPerson,
+  loadWorldContext,
+  type ParticipantContext,
+  theirEvents,
+} from "../participants/session.ts";
 import { decide } from "./decisions.ts";
 import { chooseWords, mightWrite, saysSomething, type Writing } from "./wording.ts";
 
@@ -160,6 +165,11 @@ async function schedule(
   at: Date,
 ) {
   const forActorId = forActorOf(beat, context);
+  // A beat that happens once for each participant isn't for a seat. One for the whole world can
+  // still be set off or noticed by a seat (ADR 111).
+  if (forActorId && context.seat) {
+    return;
+  }
   const runs = await tx
     .select({ run: schema.beatRuns.run })
     .from(schema.beatRuns)
@@ -772,7 +782,8 @@ async function decideDue(
       continue;
     }
     const decision = decisions.get(run.beat);
-    if (decision) {
+    // A decision point is about one participant, so there's none for a seat.
+    if (decision && isPerson(here)) {
       if (!inCondition(asCue(decision), here)) {
         await record({ reason: `they're not in its conditions any more` });
         continue;
@@ -883,6 +894,27 @@ async function fire(
         writing,
       })
       .where(eq(schema.beatRuns.id, run.id));
+    // In a world made on request, what the cast writes as it runs is part of the world's record
+    // (ADR 111). Elsewhere it's in the content table alone, as it always was.
+    if (done.contentId && context.worldClosesAt) {
+      const [written] = await tx
+        .select({ kind: schema.content.kind, authorActorId: schema.content.authorActorId })
+        .from(schema.content)
+        .where(eq(schema.content.id, done.contentId));
+      if (written && (written.kind === "post" || written.kind === "comment")) {
+        await recordEvent(tx, {
+          type: "content.created",
+          payload: { kind: written.kind },
+          worldId: context.worldId,
+          studyVersionId: context.studyVersionId,
+          conditionId: context.conditionId,
+          actorId: written.authorActorId,
+          targetContentId: done.contentId,
+          source: writing ? "llm" : "script",
+          occurredAt: at,
+        });
+      }
+    }
     const made = done.contentId ?? done.targetContentId;
     await scheduleFollowers(tx, context, cues, beat.id, run.id, made, at);
   });
@@ -1059,7 +1091,7 @@ export async function nthOf(
     .where(
       and(
         eq(schema.events.worldId, context.worldId),
-        eq(schema.events.participantId, context.participantId),
+        theirEvents(context),
         eq(schema.events.type, type),
       ),
     );

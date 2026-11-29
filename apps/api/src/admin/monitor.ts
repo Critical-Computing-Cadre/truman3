@@ -263,6 +263,8 @@ const liveRoute = createRoute({
                 body: z.string(),
                 at: z.iso.datetime(),
                 removed: z.boolean(),
+                /** By an account something outside Truman acts as, not a participant. */
+                outside: z.boolean(),
               }),
             ),
             /** Who removals are by: someone in the cast with moderator: true. */
@@ -825,6 +827,7 @@ export function createMonitorRoutes({ db, storage, labKeys }: ParticipantRouteDe
         worldId: schema.content.worldId,
         kind: schema.content.kind,
         author: schema.actors.username,
+        driver: schema.actors.driver,
         body: schema.content.body,
         title: schema.content.title,
         at: schema.content.visibleAt,
@@ -834,7 +837,8 @@ export function createMonitorRoutes({ db, storage, labKeys }: ParticipantRouteDe
       .where(
         and(
           inArray(schema.content.worldId, worldIds),
-          eq(schema.actors.driver, "human"),
+          // Participants, and accounts acted from outside (ADR 111), which are watched the same way.
+          inArray(schema.actors.driver, ["human", "outside"]),
           isNull(schema.content.withdrawnAt),
         ),
       )
@@ -873,6 +877,7 @@ export function createMonitorRoutes({ db, storage, labKeys }: ParticipantRouteDe
           body: [item.title, item.body].filter(Boolean).join("\n"),
           at: (item.at as Date).toISOString(),
           removed: removedIds.has(item.id),
+          outside: item.driver === "outside",
         })),
         moderator: moderator?.username ?? null,
       },

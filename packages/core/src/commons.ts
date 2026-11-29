@@ -5,7 +5,7 @@ import { z } from "zod";
 // will be checked against that contract's own test suite when it exists. See ADR 110.
 
 /** The version of the contract these shapes follow. */
-export const COMMONS_CONTRACT = "0.1";
+export const COMMONS_CONTRACT = "0.2";
 
 /** The most named values a world can carry. */
 export const MAX_WORLD_VALUES = 20;
@@ -78,6 +78,103 @@ export const About = z.object({
 });
 export type About = z.infer<typeof About>;
 
+/**
+ * The twelve kinds of thing a member can do, the same on any platform, so a measure such as
+ * participation means the same on a forum and in a chat. A platform keeps its own action names
+ * beside the class.
+ */
+export const CommonClass = z.enum([
+  "write",
+  "reply",
+  "react",
+  "report",
+  "vote",
+  "message",
+  "look",
+  "answer",
+  "join",
+  "leave",
+  "withdraw",
+  "moderate",
+]);
+export type CommonClass = z.infer<typeof CommonClass>;
+
+/** Who did something: a person, the platform's own cast, a seat of either kind, or the platform. */
+export const ActorKind = z.enum(["participant", "cast", "resident", "stand-in", "platform"]);
+export type ActorKind = z.infer<typeof ActorKind>;
+
+/** A resident joins from outside as a member. A stand-in plays a participant in a simulated world. */
+export const SeatKind = z.enum(["resident", "stand-in"]);
+export type SeatKind = z.infer<typeof SeatKind>;
+
+const newSeatFields = z.object({
+  username: z.string().min(1).max(40),
+  profile: z.record(z.string(), z.unknown()).default({}),
+  kind: SeatKind,
+  /** Another member of the world this seat acts for, by pseudonym. */
+  owner: z.string().optional(),
+});
+export const NewSeat = newSeatFields;
+export type NewSeat = z.infer<typeof NewSeat>;
+
+export const Seat = newSeatFields.extend({
+  id: z.string(),
+  worldId: z.string(),
+  pseudonym: z.string(),
+  paused: z.boolean(),
+});
+export type Seat = z.infer<typeof Seat>;
+
+export const CatalogAction = z.object({
+  name: z.string(),
+  kind: z.enum(["act", "look"]),
+  class: CommonClass,
+  description: z.string(),
+  /** A JSON Schema for the action's input. */
+  input: z.record(z.string(), z.unknown()),
+});
+export type CatalogAction = z.infer<typeof CatalogAction>;
+
+export const ActRequest = z.object({
+  action: z.string(),
+  input: z.record(z.string(), z.unknown()),
+  /** The caller's own ID for this action. Sent again, the action isn't done again. */
+  clientId: z.string().min(8).max(200),
+});
+export type ActRequest = z.infer<typeof ActRequest>;
+
+export const ActResult = z.object({ eventId: z.string(), result: z.unknown() });
+export type ActResult = z.infer<typeof ActResult>;
+
+export const LookRequest = z.object({
+  action: z.string(),
+  input: z.record(z.string(), z.unknown()),
+});
+export type LookRequest = z.infer<typeof LookRequest>;
+
+export const LookResult = z.object({ result: z.unknown() });
+export type LookResult = z.infer<typeof LookResult>;
+
+export const RecordEvent = z.object({
+  id: z.string(),
+  /** Pass the last one back as `after` to read on from there. */
+  cursor: z.string(),
+  worldId: z.string(),
+  at: z.iso.datetime(),
+  actor: z.object({ pseudonym: z.string(), kind: ActorKind }),
+  /** The platform's own name for what happened. */
+  action: z.string(),
+  class: CommonClass,
+  target: z.object({ type: z.string(), id: z.string() }).optional(),
+  payload: z.record(z.string(), z.unknown()),
+  /** What it made has since been withdrawn or removed, so its words aren't here. */
+  wiped: z.boolean(),
+});
+export type RecordEvent = z.infer<typeof RecordEvent>;
+
+export const RecordPage = z.object({ events: z.array(RecordEvent), next: z.string().nullable() });
+export type RecordPage = z.infer<typeof RecordPage>;
+
 export const RefusalCode = z.enum([
   "no-grant",
   "wrong-study",
@@ -91,6 +188,8 @@ export const RefusalCode = z.enum([
   "not-simulated",
   "clock-backwards",
   "rule",
+  /** Asked too often. Nothing was done, and the same call can be made again later. */
+  "too-many-calls",
 ]);
 export type RefusalCode = z.infer<typeof RefusalCode>;
 

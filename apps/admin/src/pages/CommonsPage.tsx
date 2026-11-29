@@ -24,6 +24,14 @@ interface World {
   closesAt: string;
 }
 
+interface Seat {
+  id: string;
+  worldId: string;
+  username: string;
+  kind: "resident" | "stand-in";
+  paused: boolean;
+}
+
 const day = (iso: string) => new Date(iso).toLocaleDateString();
 const moment = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -51,6 +59,17 @@ export function CommonsPage() {
   const worlds = useQuery({
     queryKey: ["commons-worlds", studyId],
     queryFn: () => get<{ worlds: World[] }>(`${base}/worlds`),
+  });
+  const seats = useQuery({
+    queryKey: ["commons-seats", studyId],
+    queryFn: () => get<{ seats: Seat[] }>(`${base}/seats`),
+  });
+  const removeSeat = useMutation({
+    mutationFn: (id: string) => send("DELETE", `${base}/seats/${id}`),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["commons-seats", studyId] });
+      client.invalidateQueries({ queryKey: ["commons-worlds", studyId] });
+    },
   });
   const [name, setName] = useState("");
   const [days, setDays] = useState("");
@@ -88,9 +107,9 @@ export function CommonsPage() {
       </p>
       <h1 className="text-2xl font-semibold">Commons</h1>
       <p className="text-sm text-stone-700">
-        A commons grant lets something outside Truman make worlds for this study and, once seats are
-        added, put accounts in them that participants will meet. Give it only to software you run or
-        trust. You can revoke it at any time.
+        A commons grant lets something outside Truman make worlds for this study, put accounts in
+        them that participants will meet, and read what happens there. Give it only to software you
+        run or trust. You can revoke it at any time.
       </p>
 
       <form onSubmit={submit} className="card flex flex-wrap items-end gap-2 p-3">
@@ -238,6 +257,55 @@ export function CommonsPage() {
                   <td className="text-stone-600">{moment(world.closesAt)}</td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <h2 className="text-lg font-semibold">Outside accounts</h2>
+      <p className="text-sm text-stone-700">
+        Accounts in those worlds that something outside Truman acts as. Participants see them as
+        members. Removing one stops it for good and leaves what it wrote, which you can take down on
+        the Monitor page.
+      </p>
+      <section aria-label="Outside accounts" className="card overflow-x-auto">
+        {seats.data?.seats.length === 0 && (
+          <p className="p-6 text-center text-sm text-stone-600">None yet.</p>
+        )}
+        {(seats.data?.seats.length ?? 0) > 0 && (
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Username</th>
+                <th scope="col">Kind</th>
+                <th scope="col">World</th>
+                <th scope="col">State</th>
+                <th scope="col" aria-label="Remove" />
+              </tr>
+            </thead>
+            <tbody>
+              {seats.data?.seats.map((seat) => {
+                const world = worlds.data?.worlds.find(({ id }) => id === seat.worldId);
+                return (
+                  <tr key={seat.id}>
+                    <td className="font-medium">{seat.username}</td>
+                    <td>{seat.kind === "resident" ? "Resident" : "Stand-in"}</td>
+                    <td className="text-stone-600">
+                      {world ? `${world.arm}, opened ${moment(world.opensAt)}` : ""}
+                    </td>
+                    <td>{seat.paused ? "Paused" : "Can act"}</td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => removeSeat.mutate(seat.id)}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

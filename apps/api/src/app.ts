@@ -138,7 +138,11 @@ export function createApp({
   app.route("/", createKeyEventRoutes(participantDependencies));
   app.route("/", createTokenRoutes(participantDependencies));
   app.route("/", createCommonsAdminRoutes(participantDependencies));
-  app.route("/", createCommonsRoutes(participantDependencies));
+  app.route(
+    "/",
+    // Acting as a seat goes back through this same app, as a participant's request would.
+    createCommonsRoutes(participantDependencies, (path, init, env) => app.request(path, init, env)),
+  );
   // The agent calls this same API, in this process, with a token made for its run.
   app.route(
     "/",

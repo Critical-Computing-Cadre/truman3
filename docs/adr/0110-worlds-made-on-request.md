@@ -19,8 +19,8 @@ A researcher's agent already works in Truman through a personal access token (AD
   - `GET /about`: which contract this follows, and which doors are open.
   - `POST /worlds`, `GET /worlds/{id}`, and `POST /worlds/{id}/pause`, `/resume`, `/close`.
   - `POST /join-links`.
-  - A refusal is `{ error, message }` with a code from a fixed list. No grant is 401 `no-grant`. A world that isn't in the grant's study is 403 `wrong-study`, whether or not it exists, so a caller can't find out what other studies have. Input that doesn't fit is 422 `invalid`.
-  - Each grant may make 600 calls a minute. Each copy of the API counts for itself, as the other rate limits do.
+  - A refusal is `{ error, message }` with a code from a fixed list. No grant is 401 `no-grant`. A world that isn't in the grant's study is 404 `not-found`, in the same words whether or not it exists, so a caller can't find out what other studies have. Asking for a world from another study's version is 403 `wrong-study`. Input that doesn't fit is 422 `invalid`. (Until ADR 111's pull request, the first of these was 403 `wrong-study`. The Long Commons contract settled on 404.)
+  - Each grant may make 600 calls a minute, and is answered 429 `too-many-calls` past that. Each copy of the API counts for itself, as the other rate limits do.
   - The shapes are copied from the Long Commons platform contract into `packages/core/src/commons.ts`. That contract will have a test suite any platform can run against itself. When it exists, it gets run against Truman.
 - **A study says its worlds are made for it:** `worlds: { made: on-request }` in `study.yaml`, in place of `size` and `waitMinutes`. A study has one or the other. What validation asks of shared worlds, it asks of these.
 - **A made world is a shared world** with more on its row: its size, when it opens, when arrivals close, when it closes, whether it's paused, and a few named values.

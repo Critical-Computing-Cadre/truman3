@@ -208,8 +208,8 @@ describe("a join link", () => {
       worldIds: [await world(), theirs],
       fill: "balanced",
     });
-    expect(mixed.status).toBe(403);
-    expect(await mixed.json()).toMatchObject({ error: "wrong-study" });
+    expect(mixed.status).toBe(404);
+    expect(await mixed.json()).toMatchObject({ error: "not-found" });
     const none = await call("POST", "/join-links", { worldIds: [], fill: "balanced" });
     expect(none.status).toBe(422);
     expect(await none.json()).toMatchObject({ error: "invalid" });

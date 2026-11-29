@@ -9,6 +9,7 @@ import {
 import { type Database, schema, type Transaction } from "@truman3/db";
 import { and, count, eq, isNull } from "drizzle-orm";
 import type { Grant } from "./grant.ts";
+import { seatsIn } from "./seats.ts";
 
 /** Worlds made on request through a commons grant: making one, and saying how it is. ADR 110. */
 
@@ -98,8 +99,7 @@ export async function describeWorld(
     simulated: false,
     state: worldState(world, people, now),
     people,
-    // Seats come with the next door.
-    seats: 0,
+    seats: await seatsIn(db, world.id),
     now: now.toISOString(),
   };
 }
@@ -109,7 +109,7 @@ export async function makeWorld(
   db: Database,
   grant: Grant,
   asked: NewWorld,
-): Promise<{ world: MadeWorldRow } | { problem: string }> {
+): Promise<{ world: MadeWorldRow } | { problem: string; wrongStudy?: true }> {
   if (asked.simulated) {
     return { problem: "This Truman doesn't run simulated worlds yet." };
   }
@@ -118,7 +118,10 @@ export async function makeWorld(
     return { problem: 'studyVersion names a saved version as "slug@number", like "commons@1".' };
   }
   if (slug !== grant.studySlug) {
-    return { problem: `This grant is for the study "${grant.studySlug}", not "${slug}".` };
+    return {
+      problem: `This grant is for the study "${grant.studySlug}", not "${slug}".`,
+      wrongStudy: true,
+    };
   }
   const [version] = await db
     .select()

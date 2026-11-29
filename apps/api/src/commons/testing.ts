@@ -9,6 +9,7 @@ import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder } from "@truman3/study-import";
 import { eq } from "drizzle-orm";
 import { createApp } from "../app.ts";
+import { seatEnv } from "../participants/session.ts";
 
 // What the commons tests share: a database, the API on a clock they move, and a lab with a study
 // whose worlds are made on request.
@@ -40,7 +41,15 @@ export async function createCommonsTest(options: { hosted?: boolean } = {}) {
     });
 
   /** A team, its owner signed in, and a study imported for it. */
-  async function lab(study: { worlds?: string; beats?: string; days?: number } = {}) {
+  async function lab(
+    study: {
+      worlds?: string;
+      beats?: string;
+      days?: number;
+      extra?: string;
+      files?: Record<string, string>;
+    } = {},
+  ) {
     const id = randomUUID().slice(0, 8);
     const email = `${id}@example.edu`;
     const { teamId, password } = await setUpTeam(database.db, {
@@ -67,11 +76,13 @@ conditions:
   assignment: { method: uniform }
   arms: [{ key: none }, { key: few }]
 media: { baseUrl: "https://cdn.example.com/m" }
+${study.extra ?? ""}
 flow: [{ step: feed }, { step: exit }]
 `,
       "actors.csv": "username,name,moderator\nann,Ann,yes\n",
       "posts.csv": "id,body,actor,time,condition\np1,hello,ann,-1:00,\n",
       ...(study.beats ? { "beats.yaml": study.beats } : {}),
+      ...(study.files ?? {}),
     };
     for (const [name, text] of Object.entries(files)) {
       const file = path.join(dir, name);
@@ -136,8 +147,8 @@ flow: [{ step: feed }, { step: exit }]
     json("POST", `/studies/${slug}/enter`, {}, { externalId, ...(link ? { link } : {}) });
 
   /** Someone who arrived through a join link, and what they can do as a participant. */
-  const person = async (slug: string, link?: string) => {
-    const entered = await enter(slug, link);
+  const person = async (slug: string, link?: string, externalId?: string) => {
+    const entered = await enter(slug, link, externalId);
     const cookie = cookieOf(entered);
     const post = (text: string) => {
       const form = new FormData();
@@ -158,9 +169,37 @@ flow: [{ step: feed }, { step: exit }]
     };
   };
 
+  /**
+   * Calls the participant routes as a seat, the way the commons routes do inside the server: with
+   * the seat named in the request's env, which nothing coming from outside can set.
+   */
+  const asSeat = (seatId: string) => {
+    const env = seatEnv(seatId);
+    const meta = () => ({ clientEventId: randomUUID(), occurredAt: now.toISOString() });
+    const send = (method: string, url: string, body?: object) =>
+      app.request(
+        url,
+        {
+          method,
+          headers: body ? { "content-type": "application/json" } : {},
+          ...(body ? { body: JSON.stringify({ ...meta(), ...body }) } : {}),
+        },
+        env,
+      );
+    const post = (text: string) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ ...meta(), body: text })) {
+        form.set(key, value);
+      }
+      return app.request("/posts", { method: "POST", body: form }, env);
+    };
+    return { send, post, get: (url: string) => app.request(url, {}, env) };
+  };
+
   return {
     app,
     db: database.db,
+    asSeat,
     person,
     json,
     lab,

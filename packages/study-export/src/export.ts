@@ -1025,7 +1025,11 @@ export async function exportStudy(
       content.map((item) => ({
         content_id: item.id,
         study_version: versionNumber.get(item.studyVersionId),
-        origin: item.worldId ? "world" : "scripted",
+        origin: !item.worldId
+          ? "scripted"
+          : actorById.get(item.authorActorId)?.driver === "outside"
+            ? "outside"
+            : "world",
         participant_id: item.worldId
           ? ownerOf(item.worldId, item.authorActorId, item.recipientActorId)
           : "",
@@ -1405,7 +1409,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
     ["pinned_on", "Which lists the study keeps it on top of, home or space, separated by |"],
     ["locked", "true if the study stopped comments on it"],
     ["tags", "Why it's covered until clicked: spoiler or adult, separated by |"],
-    ["origin", "scripted, from the study definition, or world, created during the study"],
+    [
+      "origin",
+      "scripted, from the study definition; world, created during the study; or outside, written during the study by an account something outside Truman acts as, which is never a participant",
+    ],
     [
       "provenance",
       "Who wrote it, for scripted content: file, researcher, pack, or generated, and whether it was later edited. A live community's posts are world content marked generated, and one post has the same source_ref for every participant",

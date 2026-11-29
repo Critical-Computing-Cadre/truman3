@@ -49,6 +49,8 @@ const FOR_PEOPLE_ONLY: { methods: string[]; path: RegExp }[] = [
     methods: ["GET", "POST", "DELETE"],
     path: /^\/admin\/studies\/[^/]+\/commons-grants(\/.*)?$/,
   },
+  // Removing a seat changes what participants meet (ADR 111). An agent can list them.
+  { methods: ["DELETE"], path: /^\/admin\/studies\/[^/]+\/seats\/[^/]+$/ },
   { methods: ["GET", "PATCH"], path: /^\/admin\/operator(\/.*)?$/ },
   { methods: ["GET", "PUT", "DELETE"], path: /^\/admin\/teams\/[^/]+\/ai$/ },
   {

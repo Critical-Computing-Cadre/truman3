@@ -1,22 +1,34 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   About,
+  ActRequest,
+  ActResult,
+  CatalogAction,
   COMMONS_CONTRACT,
   JoinLink,
+  LookRequest,
+  LookResult,
   NewJoinLink,
+  NewSeat,
   NewWorld,
+  RecordPage,
   Refusal,
+  Seat,
   World,
 } from "@truman3/core";
 import { schema } from "@truman3/db";
 import { eq } from "drizzle-orm";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { studyAddress } from "../admin/addresses.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
-import { realClock } from "../participants/session.ts";
+import { loadSeatContext, realClock } from "../participants/session.ts";
 import { createRateLimiter } from "../rate-limit.ts";
+import { act, alreadyDone, look, type Site, whyNot } from "./act.ts";
+import { catalogFor } from "./catalog.ts";
 import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
+import { readRecord } from "./record.ts";
+import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
 import { changeWorld, describeWorld, findMadeWorld, makeWorld } from "./worlds.ts";
 
 /**
@@ -29,6 +41,11 @@ const CALLS_PER_MINUTE = 600;
 
 export type CommonsEnv = { Variables: { grant: Grant } };
 
+type SeatContext = Context<
+  CommonsEnv,
+  "/commons/v0/seats/:seatId" | "/commons/v0/seats/:seatId/pause"
+>;
+
 const refusal = (description: string) => ({
   description,
   content: { "application/json": { schema: Refusal } },
@@ -36,8 +53,8 @@ const refusal = (description: string) => ({
 /** What any route here can answer instead. */
 export const refusals = {
   401: refusal("No grant, or one that's been revoked or has expired"),
-  403: refusal("Not in this grant's study"),
-  404: refusal("Not found"),
+  403: refusal("A version of a study this grant isn't for"),
+  404: refusal("No such world or seat for this grant, whether or not one exists elsewhere"),
   409: refusal("Not possible in the state it's in"),
   422: refusal("The request doesn't fit"),
   429: refusal("Too many calls"),
@@ -100,16 +117,128 @@ const makeJoinLinkRoute = createRoute({
   },
 });
 
-const WRONG_STUDY = "That isn't a world of this grant's study.";
+const seatReply = {
+  200: { description: "The seat", content: { "application/json": { schema: Seat } } },
+  ...refusals,
+};
+const seatParams = z.object({ seatId: z.string() });
 
-export function createCommonsRoutes({
-  db,
-  clock = realClock,
-  hosted = false,
-  participantAppUrl = "http://localhost:5180",
-  participantDomains,
-  participantDomainDefault,
-}: ParticipantRouteDependencies) {
+const makeSeatRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/worlds/{worldId}/seats",
+  summary: "Put a member account in a world, for something outside Truman to act as",
+  security: [{ grant: [] }],
+  request: {
+    params: worldParams,
+    body: { required: true, content: { "application/json": { schema: NewSeat } } },
+  },
+  responses: seatReply,
+});
+
+const changeSeatRoute = (action: "pause" | "resume", summary: string) =>
+  createRoute({
+    method: "post",
+    path: `/commons/v0/seats/{seatId}/${action}`,
+    summary,
+    security: [{ grant: [] }],
+    request: { params: seatParams },
+    responses: seatReply,
+  });
+
+const removeSeatRoute = createRoute({
+  method: "delete",
+  path: "/commons/v0/seats/{seatId}",
+  summary: "Remove a seat for good. What it wrote stays",
+  security: [{ grant: [] }],
+  request: { params: seatParams },
+  responses: seatReply,
+});
+
+const catalogRoute = createRoute({
+  method: "get",
+  path: "/commons/v0/seats/{seatId}/catalog",
+  summary: "What a seat can do and see, each with its common class and a schema for its input",
+  security: [{ grant: [] }],
+  request: { params: seatParams },
+  responses: {
+    200: {
+      description: "The actions",
+      content: { "application/json": { schema: z.array(CatalogAction) } },
+    },
+    ...refusals,
+  },
+});
+
+const actRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/seats/{seatId}/act",
+  summary: "Do one thing as a seat. The same clientId sent again isn't done again",
+  security: [{ grant: [] }],
+  request: {
+    params: seatParams,
+    body: { required: true, content: { "application/json": { schema: ActRequest } } },
+  },
+  responses: {
+    200: { description: "Done", content: { "application/json": { schema: ActResult } } },
+    ...refusals,
+  },
+});
+
+const lookRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/seats/{seatId}/look",
+  summary: "See what a seat's member would see. Leaves no trace",
+  security: [{ grant: [] }],
+  request: {
+    params: seatParams,
+    body: { required: true, content: { "application/json": { schema: LookRequest } } },
+  },
+  responses: {
+    200: { description: "What's there", content: { "application/json": { schema: LookResult } } },
+    ...refusals,
+  },
+});
+
+const recordRoute = createRoute({
+  method: "get",
+  path: "/commons/v0/worlds/{worldId}/record",
+  summary: "What happened in a world, oldest first, after a cursor",
+  security: [{ grant: [] }],
+  request: {
+    params: worldParams,
+    query: z.object({
+      /** The `next` of the last page read. Leave out to start from the beginning. */
+      after: z.string().regex(/^\d+$/).optional(),
+      limit: z.coerce.number().int().min(1).max(500).default(100),
+    }),
+  },
+  responses: {
+    200: {
+      description: "A page of events",
+      content: { "application/json": { schema: RecordPage } },
+    },
+    ...refusals,
+  },
+});
+
+// The same words whether it never existed, was removed, or is another study's, so a caller can't
+// tell which.
+const NO_SUCH_SEAT = "There's no such seat.";
+
+const NO_SUCH_WORLD = "There's no such world.";
+
+export function createCommonsRoutes(
+  {
+    db,
+    clock = realClock,
+    hosted = false,
+    participantAppUrl = "http://localhost:5180",
+    participantDomains,
+    participantDomainDefault,
+  }: ParticipantRouteDependencies,
+  /** The API itself, for acting as a seat through the routes participants use. */
+  site: Site,
+) {
   const app = new OpenAPIHono<CommonsEnv>({
     // A body or address that doesn't fit is refused in the contract's words.
     defaultHook: (result, c) =>
@@ -133,7 +262,12 @@ export function createCommonsRoutes({
       return refuse(c, 401, "no-grant", "This needs a commons grant that works.");
     }
     if (!allow(grant.id)) {
-      return refuse(c, 429, "rule", "Too many calls in a minute. Wait a little and try again.");
+      return refuse(
+        c,
+        429,
+        "too-many-calls",
+        "Too many calls in a minute. Wait a little and try again.",
+      );
     }
     c.set("grant", grant);
     await next();
@@ -147,8 +281,8 @@ export function createCommonsRoutes({
         platform: "truman3",
         doors: {
           worlds: true,
-          seats: false,
-          record: false,
+          seats: true,
+          record: true,
           clock: false,
           civic: false,
           scheduled: false,
@@ -161,7 +295,9 @@ export function createCommonsRoutes({
   app.openapi(makeWorldRoute, async (c) => {
     const made = await makeWorld(db, c.get("grant"), c.req.valid("json"));
     if ("problem" in made) {
-      return refuse(c, 422, "invalid", made.problem);
+      return made.wrongStudy
+        ? refuse(c, 403, "wrong-study", made.problem)
+        : refuse(c, 422, "invalid", made.problem);
     }
     return c.json(await describeWorld(db, made.world, clock()), 200);
   });
@@ -169,7 +305,7 @@ export function createCommonsRoutes({
   app.openapi(readWorldRoute, async (c) => {
     const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
     if (!world) {
-      return refuse(c, 403, "wrong-study", WRONG_STUDY);
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
     }
     return c.json(await describeWorld(db, world, clock()), 200);
   });
@@ -182,7 +318,7 @@ export function createCommonsRoutes({
     app.openapi(changeWorldRoute(action, summary), async (c) => {
       const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
       if (!world) {
-        return refuse(c, 403, "wrong-study", WRONG_STUDY);
+        return refuse(c, 404, "not-found", NO_SUCH_WORLD);
       }
       const changed = await changeWorld(db, world, action, clock());
       if (changed === "closed") {
@@ -192,11 +328,151 @@ export function createCommonsRoutes({
     });
   }
 
+  app.openapi(makeSeatRoute, async (c) => {
+    const grant = c.get("grant");
+    const world = await findMadeWorld(db, grant, c.req.valid("param").worldId);
+    if (!world) {
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
+    }
+    const made = await makeSeat(db, grant, world, c.req.valid("json"), clock());
+    if ("problem" in made) {
+      return made.closed
+        ? refuse(c, 409, "world-closed", made.problem)
+        : refuse(c, 422, "invalid", made.problem);
+    }
+    return c.json(await describeSeat(db, made.seat), 200);
+  });
+
+  const seatChange = (action: "pause" | "resume" | "remove") => async (c: SeatContext) => {
+    const seat = await findSeat(db, c.get("grant"), c.req.param("seatId"));
+    if (!seat) {
+      return refuse(c, 404, "not-found", NO_SUCH_SEAT);
+    }
+    if (seat === "removed") {
+      return refuse(c, 404, "not-found", NO_SUCH_SEAT);
+    }
+    return c.json(await describeSeat(db, await changeSeat(db, seat, action, clock())), 200);
+  };
+  app.openapi(
+    changeSeatRoute("pause", "Stop a seat acting, until it's resumed"),
+    seatChange("pause"),
+  );
+  app.openapi(changeSeatRoute("resume", "Let a paused seat act again"), seatChange("resume"));
+  app.openapi(removeSeatRoute, seatChange("remove"));
+
+  /** A seat ready to act or look, with its catalog, or the refusal to send. */
+  async function ready(c: Context<CommonsEnv>, seatId: string) {
+    const grant = c.get("grant");
+    const seat = await findSeat(db, grant, seatId);
+    if (!seat) {
+      return { refusal: refuse(c, 404, "not-found", NO_SUCH_SEAT) };
+    }
+    if (seat === "removed") {
+      return { refusal: refuse(c, 404, "not-found", NO_SUCH_SEAT) };
+    }
+    const world = await findMadeWorld(db, grant, seat.worldId);
+    const context = await loadSeatContext(db, seat.id);
+    if (!world || !context) {
+      return { refusal: refuse(c, 404, "not-found", NO_SUCH_SEAT) };
+    }
+    return { seat, world, context, catalog: catalogFor(context.settings, context.conditionKey) };
+  }
+
+  app.openapi(catalogRoute, async (c) => {
+    const found = await ready(c, c.req.valid("param").seatId);
+    if ("refusal" in found) {
+      return found.refusal;
+    }
+    return c.json(
+      found.catalog.map((entry) => ({
+        name: entry.name,
+        kind: entry.kind,
+        class: entry.class,
+        description: entry.description,
+        input: z.toJSONSchema(entry.input) as Record<string, unknown>,
+      })),
+      200,
+    );
+  });
+
+  for (const kind of ["act", "look"] as const) {
+    app.openapi(kind === "act" ? actRoute : lookRoute, async (c) => {
+      const found = await ready(c, c.req.valid("param").seatId);
+      if ("refusal" in found) {
+        return found.refusal;
+      }
+      const now = clock();
+      const asked = c.req.valid("json") as z.infer<typeof ActRequest> | z.infer<typeof LookRequest>;
+      // An action that already happened is answered as it was the first time, whatever has been
+      // paused or closed since. The caller is asking what happened, not to do it again.
+      if (kind === "act" && "clientId" in asked) {
+        const first = await alreadyDone(db, found.context, found.seat, asked.clientId);
+        if (first) {
+          return c.json(first, 200);
+        }
+      }
+      const stopped = await whyNot(db, found.world, found.seat, now);
+      if (stopped) {
+        return refuse(c, stopped.status, stopped.error, stopped.message);
+      }
+      const entry = found.catalog.find(
+        (candidate) => candidate.name === asked.action && candidate.kind === kind,
+      );
+      if (!entry) {
+        return refuse(
+          c,
+          422,
+          "unknown-action",
+          `This seat has no ${kind === "act" ? "action" : "look"} called "${asked.action}". Its catalog lists what it has.`,
+        );
+      }
+      const input = entry.input.safeParse(asked.input);
+      if (!input.success) {
+        return refuse(
+          c,
+          422,
+          "invalid",
+          input.error.issues
+            .map((issue) => [issue.path.join("."), issue.message].filter(Boolean).join(": "))
+            .join("; "),
+        );
+      }
+      const done =
+        kind === "act" && "clientId" in asked
+          ? await act(
+              { db, site },
+              found.context,
+              found.seat,
+              entry,
+              input.data,
+              asked.clientId,
+              now,
+            )
+          : await look({ db, site }, found.context, found.seat, entry, input.data);
+      if ("error" in done) {
+        return refuse(c, done.status, done.error, done.message);
+      }
+      return c.json(done, 200);
+    });
+  }
+
+  app.openapi(recordRoute, async (c) => {
+    const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
+    if (!world) {
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
+    }
+    const { after, limit } = c.req.valid("query");
+    return c.json(
+      await readRecord(db, world.id, { after: Number(after ?? 0), limit, now: clock() }),
+      200,
+    );
+  });
+
   app.openapi(makeJoinLinkRoute, async (c) => {
     const grant = c.get("grant");
     const link = await makeJoinLink(db, grant, c.req.valid("json"));
     if (!link) {
-      return refuse(c, 403, "wrong-study", "One of those isn't a world of this grant's study.");
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
     }
     const [study] = await db
       .select({ domain: schema.studies.participantDomain })

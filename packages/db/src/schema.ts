@@ -427,7 +427,11 @@ export const actors = pgTable(
       .where(sql`${table.worldId} is not null`),
     // "withdrawn" is a participant who left a shared world: their actor stays, wiped, since others'
     // records point at it, but they don't (ADR 67).
-    check("actors_driver", inList(table.driver, ["scripted", "llm", "human", "withdrawn"])),
+    // "outside" is a seat: an account something outside Truman acts as (ADR 111).
+    check(
+      "actors_driver",
+      inList(table.driver, ["scripted", "llm", "human", "withdrawn", "outside"]),
+    ),
     check(
       "actors_human_is_participant",
       sql`(${table.driver} = 'human') = (${table.participantId} is not null)`,
@@ -436,6 +440,40 @@ export const actors = pgTable(
       "actors_participant_has_world",
       sql`${table.participantId} is null or ${table.worldId} is not null`,
     ),
+  ],
+);
+
+/**
+ * A member account in one made world that something outside Truman acts as, through a commons
+ * grant. Its actor has the driver "outside". It's never a participant. See ADR 111.
+ */
+export const seats = pgTable(
+  "seats",
+  {
+    id: id(),
+    worldId: uuid("world_id")
+      .notNull()
+      .references(() => worlds.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .unique()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    /** A resident joins as a member. A stand-in plays a participant, in a simulated world. */
+    kind: text().notNull(),
+    /** Another member of the world this seat acts for. */
+    ownerActorId: uuid("owner_actor_id").references(() => actors.id, { onDelete: "set null" }),
+    /** Set while it can't act. */
+    pausedAt: time("paused_at"),
+    /** Set once it's removed for good. Its actor and what it wrote stay. */
+    removedAt: time("removed_at"),
+    madeByGrantId: uuid("made_by_grant_id").references(() => commonsGrants.id, {
+      onDelete: "set null",
+    }),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("seats_world").on(table.worldId),
+    check("seats_kind", inList(table.kind, ["resident", "stand-in"])),
   ],
 );
 
@@ -923,15 +961,24 @@ export const events = pgTable(
     clientEventId: uuid("client_event_id"),
     occurredAt: time("occurred_at").notNull(),
     recordedAt: time("recorded_at").notNull().defaultNow(),
+    /**
+     * In a world made on request, the event's place in that world's record (ADR 111). The database
+     * numbers it as it's saved, one at a time for each world, so a later number is never saved
+     * before an earlier one and a reader holding a cursor can't miss an event. Empty elsewhere.
+     */
+    recordSeq: bigint("record_seq", { mode: "number" }),
   },
   (table) => [
     unique().on(table.worldId, table.clientEventId),
     index("events_world").on(table.worldId, table.id),
+    index("events_world_record")
+      .on(table.worldId, table.recordSeq)
+      .where(sql`${table.recordSeq} is not null`),
     index("events_participant").on(table.participantId, table.id),
     index("events_version_type").on(table.studyVersionId, table.type, table.id),
     check(
       "events_source",
-      inList(table.source, ["participant", "script", "llm", "researcher", "system"]),
+      inList(table.source, ["participant", "script", "llm", "researcher", "system", "outside"]),
     ),
   ],
 );
