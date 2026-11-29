@@ -508,6 +508,14 @@ export interface DraftItemDetails {
   /** The post's video, as stored, to change one part of it, such as its captions. */
   video: { key: string; captions?: string; [more: string]: unknown } | null;
   preroll: "always" | "never" | null;
+  /** Makes it a stream on a live stream site. */
+  stream: {
+    visit: number;
+    minutesIn: number;
+    viewersFrom: number;
+    viewersTo?: number;
+    category?: string;
+  } | null;
   views: number;
   likedById: string | null;
   place: string | null;
