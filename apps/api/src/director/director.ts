@@ -165,6 +165,11 @@ async function schedule(
   at: Date,
 ) {
   const forActorId = forActorOf(beat, context);
+  // A beat that happens once for each participant isn't for a seat. One for the whole world can
+  // still be set off or noticed by a seat (ADR 111).
+  if (forActorId && context.seat) {
+    return;
+  }
   const runs = await tx
     .select({ run: schema.beatRuns.run })
     .from(schema.beatRuns)

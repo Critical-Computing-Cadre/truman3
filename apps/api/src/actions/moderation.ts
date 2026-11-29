@@ -286,6 +286,9 @@ export async function scheduleAppealAnswer(
   contentId: string,
   now: Date,
 ) {
+  if (context.seat) {
+    return;
+  }
   const answers = await tx
     .select()
     .from(schema.scriptedAppealAnswers)

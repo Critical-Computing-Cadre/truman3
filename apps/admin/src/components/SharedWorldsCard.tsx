@@ -16,6 +16,8 @@ interface Watched {
     body: string;
     at: string;
     removed: boolean;
+    /** By an account something outside Truman acts as, not a participant. */
+    outside: boolean;
   }[];
   moderator: string | null;
 }
@@ -70,8 +72,9 @@ export function SharedWorldsCard({ studyId, canEdit }: { studyId: string; canEdi
           {content.map((item) => (
             <li key={item.id} className="space-y-1 py-2">
               <p className="text-xs text-stone-500">
-                {KIND[item.kind]} by {item.author} in world {worldNumber.get(item.worldId)},{" "}
-                {shortTime(item.at)}
+                {KIND[item.kind]} by {item.author}
+                {item.outside ? " (an outside account)" : ""} in world{" "}
+                {worldNumber.get(item.worldId)}, {shortTime(item.at)}
               </p>
               <p
                 className={`break-words whitespace-pre-wrap ${item.removed ? "text-stone-400 line-through" : ""}`}

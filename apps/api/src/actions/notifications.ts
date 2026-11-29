@@ -40,6 +40,10 @@ export async function scheduleReactions(
       trigger.startAt ?? trigger.now,
     );
   }
+  // Scripted reactions are written for each participant's own posts, so a seat gets none (ADR 111).
+  if (context.seat) {
+    return;
+  }
 
   const reactions = await tx
     .select()
@@ -166,7 +170,8 @@ export async function scheduleFlagAnswer(
   now: Date,
 ) {
   const features = featuresFor(context.settings, context.conditionKey);
-  if (!features.flagAnswers || target.authorActorId === context.actorId) {
+  // A moderator's scripted answer is to the participant who flagged, so a seat's flag gets none.
+  if (context.seat || !features.flagAnswers || target.authorActorId === context.actorId) {
     return;
   }
   const answers = await tx
@@ -241,7 +246,7 @@ export async function scheduleReportAnswer(
   now: Date,
 ) {
   const features = featuresFor(context.settings, context.conditionKey);
-  if (!features.reportAnswers) {
+  if (context.seat || !features.reportAnswers) {
     return;
   }
   const answers = await tx
