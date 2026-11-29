@@ -11,6 +11,7 @@ ADR 19 gave the admin app its own address, so that `eatsnap.love/admin` wouldn't
 The cost is that an address of its own reads `admin.yourlab.edu/admin/`, and needs a redirect from `/`.
 
 **What sharing an address changes:**
+
 - **Cookies don't interfere.** The two apps use separate names, each route reads only its own, and signing out of one leaves the other. Tests cover this, and that a participant is refused on every admin route.
 - **Pages share an origin.** A script running on a participant page could call the admin API as a researcher signed in on that browser. Today nothing puts scripts on those pages, since researchers can't add code (ADR 18), so a flaw would have to be a real bug in how the app handles text. A lab that wants that risk removed can use a separate address.
 - **Participants can see the sign-in form,** and that the site is built on Truman. That matters if a study's cover story depends on it. Then leave `/admin/*` off that domain.

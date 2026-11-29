@@ -5,6 +5,7 @@
 Participants in a Truman study use what looks like a real social media site. Until now, every study ran at the participant app's single address. On production, that's app.truman-research.org, which tells anyone who looks at the address bar that it's research.
 
 Dominic has neutral domains, such as eatsnap.love, and wants labs to be able to bring their own. The vault note `Hosted Truman design`, section 6, has the plan in two parts:
+
 1. **This Truman's own participant domains,** which any lab's study can use.
 2. **A lab's own domain.**
 

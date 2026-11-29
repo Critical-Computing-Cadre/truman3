@@ -39,7 +39,9 @@ A few things about how the tests are written:
 | `integration` | Starts Postgres and storage, runs the migrations, runs the integration tests, then starts the API and checks it's ready                          |
 | `e2e`         | The browser tests, in six jobs: three shards against the apps as developed, three against production builds                                      |
 
-A merge into `main` runs `checks` again on the merged code. Changes to documentation alone skip CI.
+A pull request that only changes documentation runs `checks` and skips the other three: the formatter in `checks` reads Markdown, and the rest test code. A merge into `main` runs `checks` again on the merged code, unless it only changed documentation.
+
+`main` takes changes only through a pull request, and only once `sign-off` has passed (a ruleset in the repository's settings). `checks` runs on every pull request so that it can be required in the same way.
 
 Two more workflows run beside it:
 

@@ -291,6 +291,7 @@ gh api repos/<owner>/<repo>/environments/production --jq '.protection_rules'
 ## Staging and production
 
 There are two stages, each in its own AWS account ([ADR 73](adr/0073-production-stage.md)):
+
 - **`staging`**, in `truman3-staging`: for trying things, with no real participants.
 - **`production`**, in `truman3-production`: for real participants, at `app.truman-research.org`.
 
@@ -306,6 +307,7 @@ The code has one switch for what happens to data: `holdsRealData`, on for produc
 The apps bucket and the logs are deleted with the stack either way. They hold nothing that can't be made again.
 
 Other settings in `Stage` are chosen per stage:
+
 - zones, sizes, and `apiTasks`
 - storage and backups
 - the Anthropic secret
@@ -314,6 +316,7 @@ Other settings in `Stage` are chosen per stage:
 Everything else in `truman-stack.ts` is the same for every stage, including the single-zone database and how long logs are kept.
 
 **Production's extras:**
+
 - **DNS:** truman-research.org's zone is in production, made by hand. The domain is registered in Social Design Lab's account, with its name servers pointing there. The stack adds `app.truman-research.org`, its certificate, and the email records. Staging's email records were added to the zone by hand.
 - **Alerts:** eleven alarms and a monthly budget go to the SNS topic `truman3-production-alerts`. Six watch the API and the database from inside. Three ask the admin app, the participants' domain, and the site from outside AWS every 30 seconds, so a problem with DNS, a certificate, or CloudFront is noticed too. Two watch how much of Truman's email bounces or is marked as spam (ADR 87). Its email subscribers are added by hand, with the command in the `AlertsTopic` output.
 - **Restoring:** [Restoring from a backup](guides/restoring.md) checks a restore works, and says how to replace the database.

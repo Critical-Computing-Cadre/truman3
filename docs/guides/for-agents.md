@@ -1,6 +1,7 @@
 # Agents
 
 An AI agent, such as Claude, can help build and check studies. There are two ways to have one:
+
 - **Claude in your own MCP client,** like Claude Code, through Truman's MCP server, with a personal access token (ADR 64).
 - **"Draft from a brief"** on a draft's Agent page in the builder, which runs on the server with its Claude key and a budget (ADR 65).
 

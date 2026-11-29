@@ -3,6 +3,7 @@
 ## Context
 
 Phase 4 of the design plan: agents that help researchers build and run studies. The vault note `Researcher agents design` set the plan, and Dominic answered its questions:
+
 - **Limits:** an agent can't do anything that reaches real participants or their data. It can recommend those things, and the researcher does them.
 - **Where it runs:** on the researcher's own computer, at first. A hosted Truman for other labs is a later project.
 - **A "Draft from a brief" button** in the builder is a key feature too, and should help write simulations. That's a separate change.

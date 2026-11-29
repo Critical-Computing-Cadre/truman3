@@ -14,6 +14,7 @@ A feature is one building block of a platform, like likes or comments (ADR 18). 
 Settings show every feature in the catalog automatically, and the codebook lists them by condition.
 
 Then add tests:
+
 - A component test that it disappears when off (`packages/ui/src/FeedPostView.test.tsx`).
 - A server test that its route refuses when off (`apps/api/src/features.itest.ts`).
 

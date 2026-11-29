@@ -3,6 +3,7 @@
 ## Context
 
 Dominic wants participants to use a real phone app for their study, so it feels like a real platform. The vault note `Design plan v3` planned an Expo app as Phase 6, and he moved it up. The vault note `Mobile app design` set out the choices, and he answered them:
+
 - **A native shell around the participant website first,** with fully native screens later if needed.
 - **One neutral app by default,** with builds for each study possible later.
 - **Testing channels to start:** TestFlight and Google Play's closed testing.

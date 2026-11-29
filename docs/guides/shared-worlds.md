@@ -29,6 +29,7 @@ Recruit in bursts, so people arrive close together. With Prolific, that means op
 ## Ethics and safety
 
 Participants can now meet real people, who can be unkind. Before you run one:
+
 - **Say so in the consent page.** Participants should know others in the study may be real people, even if not which. `pnpm study validate` warns when the consent page doesn't seem to say so.
 - **Use the study's automatic rules** (`auto-rules.csv`, with `autoRules` and `removal` on), such as removing posts with words you choose. `studies/examples/town-talk` has one for threats of self-harm.
 - **Have a moderator in the cast,** with `moderator: yes` in `actors.csv`, and watch while it runs (below).

@@ -141,6 +141,7 @@ Phones check when the app is installed or updated, so deploy the site's half fir
 ## How it talks to the site
 
 The app never handles who someone is: the site keeps its own session, and the app tells the site what only the app knows, with a `truman-app` event on the page. `apps/participant/src/app-bridge.ts` listens, and sends it to the API:
+
 - the push token, to `POST /me/push`
 - `app.opened` and `app.closed`, with how long it was open
 - `push.permission`, whether they allowed notifications, with the phone's reason if it couldn't set them up

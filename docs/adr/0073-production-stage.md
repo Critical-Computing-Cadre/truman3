@@ -5,6 +5,7 @@
 Staging has run Truman 3 on AWS since ADR 23, with no real participants. A hosted Truman (ADRs 70–72) needs a production stage for other labs' real participants.
 
 The `Hosted Truman design` vault note set out what production needs:
+
 - its own domain
 - backups that can be restored
 - alerts

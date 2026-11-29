@@ -3,6 +3,7 @@
 A scenario is a made-up participant who does set things at set times. Each `expect` says what should be true by then: which beats have happened, which condition they're in, and what's in their feed. The scenario runs in a world that's fast-forwarded through the study, so two days take a moment.
 
 Use scenarios to check a study's logic before anyone real sees it. For example:
+
 - Sam steps in by minute 10 in one condition, and never in the other.
 - Answering Jake heads Sam off.
 - Someone who stops posting on day 2 is moved to the stronger nudge.

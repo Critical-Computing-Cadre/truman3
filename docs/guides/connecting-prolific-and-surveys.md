@@ -46,6 +46,7 @@ entry:
 ```
 
 In Prolific, under data collection:
+
 1. Set the study URL to `https://YOUR-SITE/join/YOUR-STUDY-SLUG`.
 2. Choose **I'll use URL parameters**. Prolific adds `PROLIFIC_PID` to the link for each person.
 
@@ -72,6 +73,7 @@ flow:
 **Include both.** The names in the link are yours to choose, but participants can see them in the address bar, so keep them neutral if your study has a cover story. `USER_ID` is what you'll use to match survey answers to study data without handling Prolific IDs. `pnpm study validate` warns you if the link passes on neither.
 
 In Qualtrics, so the survey keeps these values:
+
 1. Open **Survey flow**.
 2. Add an **Embedded Data** element, and drag it to the very top.
 3. Add two fields, named exactly `PROLIFIC_PID` and `USER_ID`. Capital letters have to match the link. Leave their values empty, set to come from the URL.
@@ -82,6 +84,7 @@ The values are now saved with each response, and appear as columns in your data.
 ## 3. Qualtrics back to Prolific
 
 So people get credit without typing a completion code:
+
 1. In Prolific, copy the redirect link from the **Completion paths** section.
 2. In Qualtrics, open the **End of Survey** element, and choose to redirect to a URL.
 3. Paste in the link.

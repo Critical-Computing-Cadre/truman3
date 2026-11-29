@@ -3,6 +3,7 @@
 ## Context
 
 Reference studies show how Truman 3 is meant to be used, and they're tests of it: #1 is `truman_2023` (EatSnap), and #2 is the bystander study, made up for Christof. In section 14 of the vault note `Christof design`, Dominic chose two of his published Truman experiments for #3 and #4:
+
 - **#3: Bhandari et al. (2021, JCMC) and Ozanne et al. (2022, Big Data & Society).** Who flagged a harassing comment (no one named, other users, or an automated system), crossed with how clear the harassment was, over two days. The measure is whether people flag a later harassing comment nobody moderated.
 - **#4: Aghajari et al. (2024, CHI).** How many people in a feed have a "vaccinated" frame on their profile picture (2, 5, or 9 of 30), and what that does to perceived norms.
 

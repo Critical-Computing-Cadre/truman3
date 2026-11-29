@@ -3,6 +3,7 @@
 ## Context
 
 The design plan's "Adaptive interventions" calls for SMART designs and just-in-time adaptive interventions. In these designs, a participant can be re-randomized partway through a study, based on what they've done, and every randomization's probability is kept for analysis. The `assignments` table has had a `decision_point` column for this since the start. Beats (ADR 51) decide what happens within a condition. This decides which condition someone is in. The answers in the vault note `Christof design`, section 9, settled three things:
+
 - the measures come from behavior first, with survey answers later
 - re-randomizations are recorded in `assignments`, moving people only forward
 - decision points go in `beats.yaml`

@@ -3,6 +3,7 @@
 ## Context
 
 Labs should be able to run studies on a Truman someone else hosts, without deploying their own, the way WordPress.com hosts WordPress. The vault note `Hosted Truman design` lays out what that takes. Dominic chose:
+
 - labs apply, and he approves each one
 - free for now, with limits he can change for any lab
 - he never sees what's in a lab's studies
