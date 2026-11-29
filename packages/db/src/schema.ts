@@ -186,6 +186,31 @@ export const studies = pgTable("studies", {
   participantDomain: text("participant_domain"),
 });
 
+/**
+ * A credential for one study that lets something outside Truman make worlds for it, and later put
+ * accounts in them. It reaches participants, so it's separate from researchers' tokens, which
+ * can't (ADR 64). Only its hash is kept. See ADR 110.
+ */
+export const commonsGrants = pgTable(
+  "commons_grants",
+  {
+    id: id(),
+    studyId: uuid("study_id")
+      .notNull()
+      .references(() => studies.id, { onDelete: "cascade" }),
+    /** What the researcher called it. */
+    name: text().notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdBy: uuid("created_by").references(() => researchers.id, { onDelete: "set null" }),
+    createdAt: time("created_at").notNull().defaultNow(),
+    /** Empty means it lasts until it's revoked. */
+    expiresAt: time("expires_at"),
+    lastUsedAt: time("last_used_at"),
+    revokedAt: time("revoked_at"),
+  },
+  (table) => [index("commons_grants_study").on(table.studyId)],
+);
+
 export const studyVersions = pgTable(
   "study_versions",
   {
@@ -243,8 +268,47 @@ export const worlds = pgTable(
     /** A shared world's condition, which everyone who joins it is in. */
     conditionId: uuid("condition_id"),
     closedAt: time("closed_at"),
+    // The rest are only set on a world made on request through a commons grant (ADR 110).
+    /** How many people it takes. Seats don't count. */
+    size: integer(),
+    /** When it opens, which is also when its study time starts. */
+    opensAt: time("opens_at"),
+    /** After this, nobody new arrives. */
+    arrivalsCloseAt: time("arrivals_close_at"),
+    closesAt: time("closes_at"),
+    /** Set while nobody in it can act. Its time keeps running. */
+    pausedAt: time("paused_at"),
+    /** Named values the study's beats can test, beside its condition. */
+    values: jsonb().$type<Record<string, string>>().notNull().default({}),
+    madeByGrantId: uuid("made_by_grant_id").references(() => commonsGrants.id, {
+      onDelete: "set null",
+    }),
   },
   (table) => [check("worlds_mode", inList(table.mode, ["solo", "shared"]))],
+);
+
+/**
+ * A group of made worlds that one address fills. Someone arriving through it gets a place in one
+ * that's open. See ADR 110.
+ */
+export const joinLinks = pgTable(
+  "join_links",
+  {
+    id: id(),
+    /** What the address carries. */
+    code: text().notNull().unique(),
+    studyId: uuid("study_id")
+      .notNull()
+      .references(() => studies.id, { onDelete: "cascade" }),
+    fill: text().notNull(),
+    /** In the order given, which `in-order` fills them in. */
+    worldIds: uuid("world_ids").array().notNull(),
+    madeByGrantId: uuid("made_by_grant_id").references(() => commonsGrants.id, {
+      onDelete: "set null",
+    }),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (table) => [check("join_links_fill", inList(table.fill, ["balanced", "in-order"]))],
 );
 
 export const participants = pgTable(

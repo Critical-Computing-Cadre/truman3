@@ -90,6 +90,8 @@ export interface FlowState {
   canSortComments: boolean;
   /** In a shared world that hasn't started: who's joined, and when it starts at the latest. */
   waiting?: { joined: number; size: number; startsBy: string };
+  /** Their world is paused for a moment, so the site waits. */
+  paused?: boolean;
   /** Whether others share their world, so the page listens for what they do. */
   shared: boolean;
   site: {

@@ -316,6 +316,11 @@ export const beatSchema = z.strictObject({
   delay: delaySchema.default({ minMs: 0, maxMs: 0 }),
   /** Leave out for every condition. */
   conditions: z.array(z.string().min(1)).default([]),
+  /**
+   * Only in worlds whose named values match all of these, like `{ script: a }`. Only worlds made
+   * on request carry values (ADR 110). Leave out for every world.
+   */
+  world: z.record(z.string().min(1), z.string()).optional(),
   /** How many times it can happen in one world, or for each participant. Most beats happen once. */
   max: z.number().int().positive().default(1),
   /**

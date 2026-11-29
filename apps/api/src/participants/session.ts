@@ -36,6 +36,12 @@ export interface ParticipantContext {
   flowPosition: number;
   /** The world's random seed. */
   seed: number;
+  /** A made world's named values (ADR 110). Empty for any other world. */
+  worldValues: Record<string, string>;
+  /** Set while a made world is paused, when it closes, and if it was closed early. */
+  worldPausedAt: Date | null;
+  worldClosesAt: Date | null;
+  worldClosedAt: Date | null;
   settings: StudySettings;
 }
 
@@ -58,6 +64,10 @@ export async function loadParticipantContext(
       worldStartedAt: schema.worlds.startedAt,
       worldMode: schema.worlds.mode,
       seed: schema.worlds.seed,
+      worldValues: schema.worlds.values,
+      worldPausedAt: schema.worlds.pausedAt,
+      worldClosesAt: schema.worlds.closesAt,
+      worldClosedAt: schema.worlds.closedAt,
       flowPosition: schema.participants.flowPosition,
       settings: schema.studyVersions.settings,
     })
@@ -137,6 +147,10 @@ export async function loadWorldContext(
       worldStartedAt: schema.worlds.startedAt,
       worldMode: schema.worlds.mode,
       seed: schema.worlds.seed,
+      worldValues: schema.worlds.values,
+      worldPausedAt: schema.worlds.pausedAt,
+      worldClosesAt: schema.worlds.closesAt,
+      worldClosedAt: schema.worlds.closedAt,
       flowPosition: schema.participants.flowPosition,
       settings: schema.studyVersions.settings,
     })

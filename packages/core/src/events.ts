@@ -201,6 +201,8 @@ export const eventPayloadSchemas = {
     text: z.string(),
     of: z.enum(["removal", "label"]).optional(),
   }),
+  /** Someone took a place in a world made on request, through this join link (ADR 110). */
+  "world.joined": z.strictObject({ link: z.string() }),
   /** Which space, by its key in the study. */
   "space.joined": z.strictObject({ space: z.string() }),
   "space.left": z.strictObject({ space: z.string() }),

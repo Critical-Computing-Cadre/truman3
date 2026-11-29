@@ -2,13 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, type EntryInfo, get } from "../api.ts";
+import { linkIn } from "../join-link.ts";
 import { Message } from "./Message.tsx";
 
 async function enter(slug: string, externalId: string) {
   const response = await fetch(`/api/studies/${encodeURIComponent(slug)}/enter`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ externalId }),
+    body: JSON.stringify({ externalId, ...linkIn(window.location.search) }),
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };

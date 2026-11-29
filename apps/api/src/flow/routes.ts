@@ -9,6 +9,7 @@ import {
   platformFor,
   prerollsFor,
   VIDEO_SOUNDS,
+  worldsOnArrival,
 } from "@truman3/core";
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { feedSettingsFor } from "@truman3/feed";
@@ -27,6 +28,7 @@ import {
   realClock,
   SESSION_COOKIE,
 } from "../participants/session.ts";
+import { flowElapsedMs, worldStop } from "../participants/world-gate.ts";
 import { prolificDeclineUrl, prolificFinishUrl } from "./prolific-exit.ts";
 
 const errorSchema = z.object({ error: z.string() });
@@ -46,6 +48,8 @@ const flowStateSchema = z.object({
   waiting: z
     .object({ joined: z.number(), size: z.number(), startsBy: z.iso.datetime() })
     .optional(),
+  /** Their world is paused for a moment (ADR 110), so the site waits. Absent otherwise. */
+  paused: z.boolean().optional(),
   /** Whether others share their world, so the page listens for what they do (ADR 68). */
   shared: z.boolean(),
   /** What their posts must contain. */
@@ -325,7 +329,7 @@ async function advance(
   | { outcome: "conflict"; message: string }
   | { outcome: "moved"; finished: boolean; redirectUrl: string | null }
 > {
-  const elapsedMs = now.getTime() - context.worldStartedAt.getTime();
+  const elapsedMs = flowElapsedMs(context, now);
   const { settings } = context;
   const { step, position } = currentFlowStep(settings, context.flowPosition, elapsedMs);
 
@@ -408,7 +412,7 @@ export function createFlowRoutes({
       .where(eq(schema.studyVersions.id, context.studyVersionId));
     const pages = (version?.pages ?? {}) as Record<string, string>;
 
-    const elapsedMs = clock().getTime() - context.worldStartedAt.getTime();
+    const elapsedMs = flowElapsedMs(context, clock());
     const { step, position } = currentFlowStep(context.settings, context.flowPosition, elapsedMs);
     const { site } = context.settings;
     // A shared world waiting for people doesn't start anyone's study time until it does.
@@ -422,7 +426,7 @@ export function createFlowRoutes({
                   .from(schema.worldMemberships)
                   .where(eq(schema.worldMemberships.worldId, context.worldId))
               )[0]?.total ?? 0,
-            size: context.settings.worlds?.size ?? 0,
+            size: worldsOnArrival(context.settings)?.size ?? 0,
             startsBy: context.worldStartedAt.toISOString(),
           }
         : null;
@@ -435,6 +439,7 @@ export function createFlowRoutes({
         pageText: step && "page" in step ? (pages[step.page] ?? "") : null,
         canFinish: step ? canLeaveFeed(step, elapsedMs) : false,
         ...(waiting ? { waiting } : {}),
+        ...(worldStop(context, clock()) === "paused" ? { paused: true } : {}),
         shared: context.worldMode === "shared",
         ...platformFor(context.settings, context.conditionKey),
         prerolls: (() => {
@@ -494,7 +499,7 @@ export function createFlowRoutes({
       return c.json(pleaseSignIn, 401);
     }
 
-    const elapsedMs = clock().getTime() - context.worldStartedAt.getTime();
+    const elapsedMs = flowElapsedMs(context, clock());
     const { step, position } = currentFlowStep(context.settings, context.flowPosition, elapsedMs);
     if (step?.step !== "consent" || c.req.valid("json").position !== position) {
       return c.json({ error: "This can't be declined now." }, 409);

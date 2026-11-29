@@ -235,6 +235,11 @@ export function FlowGate() {
     return null;
   }
 
+  // A paused world (ADR 110) takes no changes at any step, so every step waits.
+  if (flow.data.paused && flow.data.step !== "exit" && flow.data.step !== "done") {
+    return <Paused onCheck={refresh} />;
+  }
+
   switch (flow.data.step) {
     case "consent":
       return <ConsentStep flow={flow.data} onDone={refresh} onDeclined={setDeclined} />;
@@ -264,6 +269,25 @@ export function FlowGate() {
         />
       );
   }
+}
+
+/** How often a paused site checks whether it's back. */
+const PAUSED_CHECK_MS = 30_000;
+
+/** While their world is paused (ADR 110): a short note, and the site comes back by itself. */
+function Paused({ onCheck }: { onCheck: () => void }) {
+  useEffect(() => {
+    const timer = setInterval(onCheck, PAUSED_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [onCheck]);
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
+      <h1 className="text-2xl font-semibold">We'll be right back</h1>
+      <p role="status" className="text-stone-600" data-testid="paused">
+        Please check again in a few minutes.
+      </p>
+    </main>
+  );
 }
 
 /** How often the waiting room checks whether the world has started. */

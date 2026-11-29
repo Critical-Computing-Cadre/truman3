@@ -251,12 +251,14 @@ function LimitsForm({
   const [starter, setStarter] = useState(shown(team.limits.starterBudgetUsd));
   const [uploads, setUploads] = useState(shown(team.limits.uploadsGb));
   const [videos, setVideos] = useState(shown(team.limits.videosGb));
+  const [commons, setCommons] = useState(team.limits.commons === true);
   const changed =
     participants !== shown(team.limits.participantsPerMonth) ||
     running !== shown(team.limits.runningStudies) ||
     starter !== shown(team.limits.starterBudgetUsd) ||
     uploads !== shown(team.limits.uploadsGb) ||
-    videos !== shown(team.limits.videosGb);
+    videos !== shown(team.limits.videosGb) ||
+    commons !== (team.limits.commons === true);
   const asLimit = (value: string) => (value.trim() === "" ? undefined : Number(value));
 
   return (
@@ -284,6 +286,9 @@ function LimitsForm({
         const videoRoom = asLimit(videos);
         if (videoRoom !== undefined) {
           limits.videosGb = videoRoom;
+        }
+        if (commons) {
+          limits.commons = true;
         }
         onSave(limits);
       }}
@@ -345,6 +350,14 @@ function LimitsForm({
           onChange={(event) => setVideos(event.target.value)}
           className="w-36 rounded border border-stone-300 px-2 py-1"
         />
+      </label>
+      <label className="flex items-center gap-2 self-center">
+        <input
+          type="checkbox"
+          checked={commons}
+          onChange={(event) => setCommons(event.target.checked)}
+        />
+        May make commons grants
       </label>
       <button type="submit" disabled={!changed} className="btn">
         Save limits

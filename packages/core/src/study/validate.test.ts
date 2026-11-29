@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type StudyDefinition, studyDefinitionSchema } from "./definition.ts";
+import { beatSchema } from "./beats.ts";
+import { madeOnRequest, type StudyDefinition, studyDefinitionSchema } from "./definition.ts";
 import { hasErrors, validateStudy } from "./validate.ts";
 
 const HOUR = 3_600_000;
@@ -978,5 +979,71 @@ describe("stories and liked by", () => {
     const reaction = { on: "story", nth: 0, actor: "ann", afterMs: 0 };
     expect(errors({ reactions: [{ ...reaction, type: "read" }] })).toBe(false);
     expect(errors({ reactions: [{ ...reaction, type: "reply", body: "Hi" }] })).toBe(true);
+  });
+});
+
+describe("worlds made on request", () => {
+  const consent = {
+    settings: settings({
+      worlds: { made: "on-request" },
+      flow: [{ step: "consent", page: "consent" }, { step: "feed" }],
+    }),
+    actors: [{ username: "ann", name: "Ann", moderator: true }],
+    pages: { consent: "Some people you meet will be other participants." },
+  };
+
+  it("lets a study say its worlds are made for it", () => {
+    const definition = study(consent);
+    expect(madeOnRequest(definition.settings)).toBe(true);
+    expect(hasErrors(validateStudy(definition))).toBe(false);
+    expect(messages(definition).filter((message) => message.includes("waitMinutes"))).toEqual([]);
+  });
+
+  it("isn't on for a study that fills worlds as people arrive, or has none", () => {
+    expect(madeOnRequest(study().settings)).toBe(false);
+    expect(
+      madeOnRequest(
+        study({ settings: settings({ worlds: { size: 4, waitMinutes: 5 } }) }).settings,
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses made and size together", () => {
+    const result = studyDefinitionSchema.safeParse({
+      settings: settings({ worlds: { made: "on-request", size: 6, waitMinutes: 5 } }),
+      actors: [],
+      posts: [],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("asks for the same consent wording as shared worlds", () => {
+    expect(messages(study({ settings: settings({ worlds: { made: "on-request" } }) }))).toContain(
+      "In shared worlds, participants meet other real people. Add a consent step that tells them so.",
+    );
+  });
+});
+
+describe("a beat limited to worlds with a value", () => {
+  const beat = beatSchema.parse({
+    id: "for-a",
+    when: { time: "0:01" },
+    world: { script: "a" },
+    do: { action: "post", actor: "ann", text: "hi" },
+  });
+
+  it("is fine where worlds are made on request", () => {
+    const definition = study({
+      settings: settings({ worlds: { made: "on-request" } }),
+      beats: [beat],
+    });
+    expect(definition.beats[0]?.world).toEqual({ script: "a" });
+    expect(messages(definition).filter((message) => message.includes("for-a"))).toEqual([]);
+  });
+
+  it("gets a warning anywhere else, since no world there has values", () => {
+    expect(messages(study({ beats: [beat] }))).toContain(
+      'The beat "for-a" is limited to worlds with certain values, but only worlds made on request have values, so it never runs. Add worlds: { made: on-request } to study.yaml, or take "world" off the beat.',
+    );
   });
 });

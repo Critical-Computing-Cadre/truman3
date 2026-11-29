@@ -56,6 +56,7 @@ A token can do a lot, but we draw one line. Anything that reaches real participa
 - anything to do with Prolific
 - approving what the cast says to participants, and changing the director's live controls
 - making or revoking tokens
+- making, listing, or revoking commons grants
 - managing a team's members, invitations, or Claude key
 
 The list is in one place, `apps/api/src/admin/tokens.ts`, and it's checked before any route runs. So the limits hold whatever is calling: the MCP server, a script, or anything else.
@@ -120,3 +121,54 @@ Under the hood, it works like this:
 
 - [docs/guides/for-agents.md](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/guides/for-agents.md) is the repo's guide to both ways of having an agent.
 - [Studies as files](/developers/study-files) covers the command line, which is the other way to script Truman. It works on the database directly, so it's for whoever runs the server.
+
+## Commons grants: making worlds from outside
+
+A commons grant is a second kind of credential. It's for one study, and it lets software outside Truman make that study's shared worlds ahead of time ([ADR 110](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/adr/0110-worlds-made-on-request.md)). It reaches participants, which a personal access token never does, so a person makes it, on the study's **Commons** page. [Worlds made for your study](/guide/commons) is the researcher's side of this.
+
+The study's `study.yaml` needs `worlds: { made: on-request }`, and a saved version.
+
+Every route is under `/api/commons/v0` and takes the grant as a bearer token. It starts with `truman_cg_`.
+
+```sh
+BASE=https://your-truman.example/api/commons/v0
+AUTH="Authorization: Bearer $GRANT"
+
+# Which doors are open
+curl -H "$AUTH" $BASE/about
+
+# A world for 12 people in the condition "few", from version 1 of the study "commons"
+curl -H "$AUTH" -H 'content-type: application/json' $BASE/worlds -d '{
+  "studyVersion": "commons@1",
+  "arm": "few",
+  "size": 12,
+  "values": { "script": "a" },
+  "opensAt": "2027-01-11T14:00:00Z",
+  "arrivalsCloseAt": "2027-01-12T02:00:00Z",
+  "closesAt": "2027-01-14T14:00:00Z"
+}'
+
+# One address that fills two worlds evenly. Give its url to your recruiting platform.
+curl -H "$AUTH" -H 'content-type: application/json' $BASE/join-links \
+  -d '{ "worldIds": ["<id>", "<id>"], "fill": "balanced" }'
+
+# How a world is now, and stopping it
+curl -H "$AUTH" $BASE/worlds/<id>
+curl -H "$AUTH" -X POST $BASE/worlds/<id>/pause
+curl -H "$AUTH" -X POST $BASE/worlds/<id>/resume
+curl -H "$AUTH" -X POST $BASE/worlds/<id>/close
+```
+
+A world's `state` is `planned` before it opens, `open` while it can take people, `running` once it's full or arrivals have closed, `paused`, or `closed`.
+
+When a call is refused, the reply is `{ "error": "<code>", "message": "<why>" }`:
+
+| Status | Code           | When                                                                                                                 |
+| ------ | -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 401    | `no-grant`     | No grant, or one that's revoked or expired                                                                           |
+| 403    | `wrong-study`  | A world that isn't in the grant's study, whether or not it exists                                                    |
+| 409    | `world-closed` | Pausing or resuming a world that has closed                                                                          |
+| 422    | `invalid`      | Input that doesn't fit, such as a condition the version doesn't have, or a world that would outlast the study's days |
+| 429    | `rule`         | More than 600 calls in a minute                                                                                      |
+
+A join link only works while the study is launched. Putting accounts in a world from outside, and reading a world's events, aren't here yet: `about` says `false` for `seats` and `record`.

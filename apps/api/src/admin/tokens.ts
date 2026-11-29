@@ -20,7 +20,7 @@ const MAX_DAYS = 365;
 /**
  * What a token can't do, by method and path. Launching, publishing, stopping, deleting, withdrawing, real data
  * and participants' photos, what participants write in shared worlds, Prolific, approving what the cast says to participants, Christof's
- * controls, and tokens themselves.
+ * controls, commons grants, and tokens themselves.
  */
 const FOR_PEOPLE_ONLY: { methods: string[]; path: RegExp }[] = [
   { methods: ["POST"], path: /^\/admin\/versions\/[^/]+\/launch$/ },
@@ -44,6 +44,11 @@ const FOR_PEOPLE_ONLY: { methods: string[]; path: RegExp }[] = [
     path: /^\/admin\/studies\/[^/]+\/christof(\/.*)?$/,
   },
   { methods: ["GET", "POST", "PUT", "PATCH", "DELETE"], path: /^\/admin\/tokens(\/.*)?$/ },
+  // Commons grants reach participants, so only a person makes or revokes one (ADR 110).
+  {
+    methods: ["GET", "POST", "DELETE"],
+    path: /^\/admin\/studies\/[^/]+\/commons-grants(\/.*)?$/,
+  },
   { methods: ["GET", "PATCH"], path: /^\/admin\/operator(\/.*)?$/ },
   { methods: ["GET", "PUT", "DELETE"], path: /^\/admin\/teams\/[^/]+\/ai$/ },
   {

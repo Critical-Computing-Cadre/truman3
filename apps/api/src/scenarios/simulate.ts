@@ -5,10 +5,12 @@ import {
   type FeedResponse,
   featureOn,
   featuresFor,
+  madeOnRequest,
   PERSONAS_FILE,
   pickFrom,
   type StudySettings,
   type ThreadResponse,
+  worldsOnArrival,
 } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
 import type { Storage } from "@truman3/storage";
@@ -306,7 +308,8 @@ export async function simulate({
   const count = playing.length > 0 ? playing.length : settings.participants;
   // In shared worlds, they join in worlds of the study's size, and live through it together, so
   // their visits are taken in time order (ADR 68). Otherwise each has a world of their own.
-  const size = studySettings.worlds?.size ?? 1;
+  // A study whose worlds are made on request (ADR 110) has no size of its own, so they go 12 to a world.
+  const size = worldsOnArrival(studySettings)?.size ?? (madeOnRequest(studySettings) ? 12 : 1);
   const groups: number[][] = [];
   for (let n = 0; n < count; n += size) {
     groups.push(Array.from({ length: Math.min(size, count - n) }, (_, i) => n + i));

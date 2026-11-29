@@ -855,6 +855,15 @@ export function StudiesPage() {
                           Recruit
                         </Link>
                       )}
+                      {version.madeOnRequest && (
+                        <Link
+                          to="/studies/$studyId/commons"
+                          params={{ studyId: study.id }}
+                          className="btn"
+                        >
+                          Commons
+                        </Link>
+                      )}
                       <Tests version={version} canRun={canChange} />
                     </li>
                   );

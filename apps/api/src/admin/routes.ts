@@ -132,6 +132,8 @@ const studiesRoute = createRoute({
                     frozenAt: z.iso.datetime().nullable(),
                     participants: z.number(),
                     conditions: z.array(z.string()),
+                    /** Whether its worlds are made on request, through a commons grant (ADR 110). */
+                    madeOnRequest: z.boolean(),
                     /** How many scenario tests it has, and how the latest run went. */
                     tests: z.object({
                       scenarios: z.number(),
@@ -435,6 +437,8 @@ export function createAdminRoutes({
               conditions: (
                 version.settings as { conditions: { arms: { key: string }[] } }
               ).conditions.arms.map(({ key }) => key),
+              madeOnRequest:
+                (version.settings as { worlds?: { made?: string } }).worlds?.made === "on-request",
               tests: {
                 scenarios: scenarioCount(version.pages),
                 latest: runs.get(version.id) ?? null,

@@ -3,7 +3,13 @@ import { DEFAULT_TEMPLATE, TEMPLATES } from "../features/templates.ts";
 import { MAX_ATTACHMENTS } from "../feed.ts";
 import { BEATS_FILE, type DecisionDefinition } from "./beats.ts";
 import { hasPlaceholderConsent } from "./consent.ts";
-import { MAX_LABEL_LENGTH, PARTICIPANT_TAG, type StudyDefinition } from "./definition.ts";
+import {
+  MAX_LABEL_LENGTH,
+  madeOnRequest,
+  PARTICIPANT_TAG,
+  type StudyDefinition,
+  worldsOnArrival,
+} from "./definition.ts";
 import { LINK_PLACEHOLDERS } from "./links.ts";
 import { PERSONAS_FILE } from "./personas.ts";
 import { featuresFor } from "./platform.ts";
@@ -80,7 +86,7 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   }
 
   // Shared worlds (ADR 67).
-  if (settings.worlds?.waitMinutes === 0) {
+  if (worldsOnArrival(settings)?.waitMinutes === 0) {
     warning(
       "worlds.waitMinutes is 0, so each world starts as soon as its first person joins, and nobody else can join it.",
     );
@@ -1075,6 +1081,12 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     }
     if (action.action === "ban" && !usernames.has(action.who)) {
       beatProblem("error", `${label} bans "${action.who}", who isn't in the list of actors.`);
+    }
+    if (beat.world && !madeOnRequest(settings)) {
+      beatProblem(
+        "warning",
+        `The beat "${beat.id}" is limited to worlds with certain values, but only worlds made on request have values, so it never runs. Add worlds: { made: on-request } to study.yaml, or take "world" off the beat.`,
+      );
     }
     for (const condition of beat.conditions) {
       if (!armKeys.has(condition)) {

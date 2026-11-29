@@ -54,7 +54,11 @@ const enterRoute = createRoute({
     body: {
       content: {
         "application/json": {
-          schema: z.object({ externalId: z.string().trim().min(1).max(200) }),
+          schema: z.object({
+            externalId: z.string().trim().min(1).max(200),
+            /** A join link's code, where the study's worlds are made on request (ADR 110). */
+            link: z.string().max(100).optional(),
+          }),
         },
       },
     },
@@ -255,6 +259,7 @@ export function createParticipantRoutes(dependencies: ParticipantRouteDependenci
     const result = await enterStudy(db, {
       slug: c.req.valid("param").slug,
       externalId: c.req.valid("json").externalId,
+      link: c.req.valid("json").link,
       device: summarizeDevice(c.req.header("user-agent")),
       getIpAddress: () => getClientIp(c),
       now: clock(),

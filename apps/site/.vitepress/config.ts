@@ -26,6 +26,7 @@ const guide = [
       { text: "Making things happen", link: "/guide/beats" },
       { text: "A cast that writes for itself", link: "/guide/live-writing" },
       { text: "Several real people together", link: "/guide/shared-worlds" },
+      { text: "Worlds made for your study", link: "/guide/commons" },
       { text: "AI in Truman", link: "/guide/ai" },
     ],
   },
