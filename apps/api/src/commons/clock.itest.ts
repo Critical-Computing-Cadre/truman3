@@ -61,3 +61,45 @@ describe("the setting", () => {
     expect(about.doors.clock).toBe(true);
   });
 });
+
+/** What a simulated world is asked for with, opening `opensIn` hours from the test's present. */
+const simulatedWorld = (slug: string, opensIn = 24 * 365, more: Record<string, unknown> = {}) =>
+  t.newWorld(slug, { simulated: true, ...more }, opensIn);
+
+describe("a simulated world", () => {
+  it("starts at its opening time, open, and stays there whatever the real time does", async () => {
+    const { lab, call } = await setUp();
+    const asked = simulatedWorld(lab.slug);
+    const world = await body<World>(await call("POST", "/worlds", asked));
+    expect(world).toMatchObject({
+      simulated: true,
+      state: "open",
+      now: asked.opensAt,
+      opensAt: asked.opensAt,
+    });
+    t.wait(1);
+    const again = await body<World>(await call("GET", `/worlds/${world.id}`));
+    expect(again.now).toBe(asked.opensAt);
+    expect(again.state).toBe("open");
+  });
+
+  it("is refused on a Truman that isn't a simulation copy", async () => {
+    const { lab, call } = await setUp(plain);
+    const message = await refused(
+      await call("POST", "/worlds", plain.newWorld(lab.slug, { simulated: true })),
+      422,
+      "invalid",
+    );
+    expect(message).toMatch(/simulat/i);
+  });
+
+  it("isn't what a world is unless asked: a copy still makes real worlds, on the real time", async () => {
+    const { lab, call } = await setUp();
+    const world = await body<World>(await call("POST", "/worlds", t.newWorld(lab.slug)));
+    expect(world.simulated).toBe(false);
+    expect(world.now).toBe(t.now().toISOString());
+    t.wait(1);
+    const again = await body<World>(await call("GET", `/worlds/${world.id}`));
+    expect(again.now).toBe(t.now().toISOString());
+  });
+});

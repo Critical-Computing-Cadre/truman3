@@ -29,7 +29,7 @@ import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
 import { readRecord } from "./record.ts";
 import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
-import { changeWorld, describeWorld, findMadeWorld, makeWorld } from "./worlds.ts";
+import { changeWorld, describeWorld, findMadeWorld, makeWorld, timeIn } from "./worlds.ts";
 
 /**
  * What Truman offers something outside it that holds a commons grant, under /commons/v0. The
@@ -294,7 +294,7 @@ export function createCommonsRoutes(
   );
 
   app.openapi(makeWorldRoute, async (c) => {
-    const made = await makeWorld(db, c.get("grant"), c.req.valid("json"));
+    const made = await makeWorld(db, c.get("grant"), c.req.valid("json"), { simulation });
     if ("problem" in made) {
       return made.wrongStudy
         ? refuse(c, 403, "wrong-study", made.problem)
@@ -321,7 +321,7 @@ export function createCommonsRoutes(
       if (!world) {
         return refuse(c, 404, "not-found", NO_SUCH_WORLD);
       }
-      const changed = await changeWorld(db, world, action, clock());
+      const changed = await changeWorld(db, world, action, timeIn(world, clock()));
       if (changed === "closed") {
         return refuse(c, 409, "world-closed", "This world has closed, and can't be opened again.");
       }
@@ -335,7 +335,7 @@ export function createCommonsRoutes(
     if (!world) {
       return refuse(c, 404, "not-found", NO_SUCH_WORLD);
     }
-    const made = await makeSeat(db, grant, world, c.req.valid("json"), clock());
+    const made = await makeSeat(db, grant, world, c.req.valid("json"), timeIn(world, clock()));
     if ("problem" in made) {
       return made.closed
         ? refuse(c, 409, "world-closed", made.problem)
@@ -352,7 +352,9 @@ export function createCommonsRoutes(
     if (seat === "removed") {
       return refuse(c, 404, "not-found", NO_SUCH_SEAT);
     }
-    return c.json(await describeSeat(db, await changeSeat(db, seat, action, clock())), 200);
+    const world = await findMadeWorld(db, c.get("grant"), seat.worldId);
+    const now = world ? timeIn(world, clock()) : clock();
+    return c.json(await describeSeat(db, await changeSeat(db, seat, action, now)), 200);
   };
   app.openapi(
     changeSeatRoute("pause", "Stop a seat acting, until it's resumed"),
@@ -402,7 +404,7 @@ export function createCommonsRoutes(
       if ("refusal" in found) {
         return found.refusal;
       }
-      const now = clock();
+      const now = timeIn(found.world, clock());
       const asked = c.req.valid("json") as z.infer<typeof ActRequest> | z.infer<typeof LookRequest>;
       // An action that already happened is answered as it was the first time, whatever has been
       // paused or closed since. The caller is asking what happened, not to do it again.
@@ -464,7 +466,11 @@ export function createCommonsRoutes(
     }
     const { after, limit } = c.req.valid("query");
     return c.json(
-      await readRecord(db, world.id, { after: Number(after ?? 0), limit, now: clock() }),
+      await readRecord(db, world.id, {
+        after: Number(after ?? 0),
+        limit,
+        now: timeIn(world, clock()),
+      }),
       200,
     );
   });

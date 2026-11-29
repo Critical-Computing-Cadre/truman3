@@ -283,8 +283,18 @@ export const worlds = pgTable(
     madeByGrantId: uuid("made_by_grant_id").references(() => commonsGrants.id, {
       onDelete: "set null",
     }),
+    /**
+     * A world whose members are all played from outside, on a clock its caller moves. Only a
+     * simulation copy makes one, and no person is ever in it. See ADR 116.
+     */
+    simulated: boolean().notNull().default(false),
+    /** A simulated world's present. It only goes forward, when its caller moves it. */
+    clockAt: time("clock_at"),
   },
-  (table) => [check("worlds_mode", inList(table.mode, ["solo", "shared"]))],
+  (table) => [
+    check("worlds_mode", inList(table.mode, ["solo", "shared"])),
+    check("worlds_clock", sql`${table.simulated} = (${table.clockAt} is not null)`),
+  ],
 );
 
 /**

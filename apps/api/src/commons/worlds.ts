@@ -56,6 +56,13 @@ export async function findMadeWorld(
   return row && isMade(row.world) ? row.world : null;
 }
 
+/**
+ * What time it is in a world. A simulated world has a time of its own, which its caller moves.
+ * Any other is on the real time. ADR 116.
+ */
+export const timeIn = (world: Pick<WorldRow, "simulated" | "clockAt">, real: Date): Date =>
+  world.simulated && world.clockAt ? world.clockAt : real;
+
 /** How many people are in a world now. Seats don't count. */
 export async function peopleIn(db: Database | Transaction, worldId: string): Promise<number> {
   const [row] = await db
@@ -67,12 +74,13 @@ export async function peopleIn(db: Database | Transaction, worldId: string): Pro
   return row?.total ?? 0;
 }
 
-/** A made world as the contract describes one. */
+/** A made world as the contract describes one, at the real time given or at its own. */
 export async function describeWorld(
   db: Database | Transaction,
   world: MadeWorldRow,
-  now: Date,
+  real: Date,
 ): Promise<World> {
+  const now = timeIn(world, real);
   const [found] = await db
     .select({
       slug: schema.studies.slug,
@@ -96,7 +104,7 @@ export async function describeWorld(
     opensAt: world.opensAt.toISOString(),
     arrivalsCloseAt: world.arrivalsCloseAt.toISOString(),
     closesAt: world.closesAt.toISOString(),
-    simulated: false,
+    simulated: world.simulated,
     state: worldState(world, people, now),
     people,
     seats: await seatsIn(db, world.id),
@@ -109,9 +117,13 @@ export async function makeWorld(
   db: Database,
   grant: Grant,
   asked: NewWorld,
+  { simulation = false }: { simulation?: boolean } = {},
 ): Promise<{ world: MadeWorldRow } | { problem: string; wrongStudy?: true }> {
-  if (asked.simulated) {
-    return { problem: "This Truman doesn't run simulated worlds yet." };
+  if (asked.simulated && !simulation) {
+    return {
+      problem:
+        "This Truman doesn't run simulated worlds. A simulation copy does: one started with SIMULATION=true, which no participant is sent to.",
+    };
   }
   const [, slug, number] = /^(.+)@(\d+)$/.exec(asked.studyVersion) ?? [];
   if (!slug || !number) {
@@ -174,6 +186,8 @@ export async function makeWorld(
       closesAt,
       values: asked.values,
       madeByGrantId: grant.id,
+      // A simulated world starts at its opening time, and stays there until its clock is moved.
+      ...(asked.simulated ? { simulated: true, clockAt: opensAt } : {}),
     })
     .returning();
   if (!world || !isMade(world)) {
