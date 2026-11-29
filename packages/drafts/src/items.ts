@@ -173,6 +173,17 @@ export const itemDataSchemas = {
     message: z.string().min(1).optional(),
     ...targeting,
   }),
+  /** A scripted line in a stream's chat, on a live stream site (ADR 113). */
+  chat: z.strictObject({
+    ref: z.string().min(1),
+    /** The stream it's in: a post that's a stream. */
+    streamId: z.uuid(),
+    actorId: z.uuid(),
+    /** How far into the stream it's said, in seconds. */
+    seconds: z.number().nonnegative(),
+    text: z.string().min(1).max(500),
+    ...targeting,
+  }),
   story: z.strictObject({
     ref: z.string().min(1),
     actorId: z.uuid(),
@@ -237,6 +248,7 @@ export type FlagAnswerData = z.infer<typeof itemDataSchemas.flagAnswer>;
 export type BanData = z.infer<typeof itemDataSchemas.ban>;
 export type ContextNoteData = z.infer<typeof itemDataSchemas.contextNote>;
 export type StoryData = z.infer<typeof itemDataSchemas.story>;
+export type ChatData = z.infer<typeof itemDataSchemas.chat>;
 export type AutoRuleData = z.infer<typeof itemDataSchemas.autoRule>;
 export type AppealAnswerData = z.infer<typeof itemDataSchemas.appealAnswer>;
 export type ReportAnswerData = z.infer<typeof itemDataSchemas.reportAnswer>;

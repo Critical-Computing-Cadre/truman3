@@ -210,7 +210,7 @@ async function itemsOfVersion(
       },
     })),
     ...content
-      .filter(({ kind }) => kind !== "story")
+      .filter(({ kind }) => kind !== "story" && kind !== "chat")
       .map((item, index) => {
         const shared = {
           ref: item.sourceRef ?? item.id,
@@ -313,6 +313,25 @@ async function itemsOfVersion(
         ...optional("class", labeling.class),
       },
     })),
+    // A stream's scripted chat (ADR 113), carried as it is. It has no editor here yet.
+    ...content
+      .filter(({ kind, parentId }) => kind === "chat" && parentId)
+      .map((line, position) => ({
+        id: asId(line.id),
+        draftId: draftId,
+        kind: "chat",
+        position,
+        provenance: fromFile,
+        data: {
+          ref: line.sourceRef ?? newRef("chat", line.id),
+          streamId: asId(line.parentId as string),
+          actorId: asId(line.authorActorId),
+          seconds: (line.offsetMs ?? 0) / 1000,
+          text: line.body,
+          conditions: line.conditions,
+          ...optional("class", line.class),
+        },
+      })),
     ...content
       .filter(({ kind }) => kind === "story")
       .map((story, position) => ({

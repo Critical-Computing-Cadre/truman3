@@ -136,7 +136,14 @@ ${options.extra ?? ""}
       method: "POST",
       headers: { cookie },
     });
-    return { slug, versionId: result.studyVersionId };
+    /** Calls the admin API as the study's researcher. */
+    const admin = (method: string, url: string, body?: object) =>
+      app.request(url, {
+        method,
+        headers: { cookie, ...(body ? { "content-type": "application/json" } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    return { slug, versionId: result.studyVersionId, admin };
   }
 
   /** Someone who has entered a study, and what they can ask for. */
