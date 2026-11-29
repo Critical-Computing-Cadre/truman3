@@ -90,4 +90,19 @@ describe("a chat line", () => {
     expect(column("comments_created")).toBe("0");
     expect(column("posts_created")).toBe("0");
   });
+
+  it("comes from chat.csv as a row under its stream, timed in the stream's own seconds", async () => {
+    const { versionId } = await t.study({
+      chat: "id,stream,actor,seconds,text\nhi,launch,ben,12.5,hello chat\n,launch,ann,1:05,welcome in\n",
+    });
+    const rows = await t.contentOf(versionId);
+    const launch = rows.find(({ sourceRef }) => sourceRef === "launch");
+    const lines = rows
+      .filter(({ kind }) => kind === "chat")
+      .sort((a, b) => (a.offsetMs ?? 0) - (b.offsetMs ?? 0));
+    expect(lines).toMatchObject([
+      { body: "hello chat", parentId: launch?.id, offsetMs: 12500, sourceRef: "hi", worldId: null },
+      { body: "welcome in", parentId: launch?.id, offsetMs: 65000 },
+    ]);
+  });
 });

@@ -70,6 +70,10 @@ export async function createStreamsTest() {
       arms?: string;
       extra?: string;
       posts?: string;
+      /** A chat.csv, for the streams' scripted chat. */
+      chat?: string;
+      /** A beats.yaml. */
+      beats?: string;
       /** How long a video says it is, by file name, in seconds. */
       seconds?: Record<string, number>;
     } = {},
@@ -103,6 +107,8 @@ ${options.extra ?? ""}
       "actors.csv":
         "username,name,bio,followers\nann,Ann,Rockets and coffee,1200\nben,Ben,,40\ncal,Cal,,\n",
       "posts.csv": options.posts ?? POSTS,
+      ...(options.chat ? { "chat.csv": options.chat } : {}),
+      ...(options.beats ? { "beats.yaml": options.beats } : {}),
     };
     for (const [name, text] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });

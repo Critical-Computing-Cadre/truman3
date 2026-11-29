@@ -513,6 +513,24 @@ export const commentDefinitionSchema = z.object({
   ...targetingFields,
 });
 
+/** The most scripted lines one stream's chat can have: an hour at more than one a second. */
+export const MAX_CHAT_LINES = 5000;
+/** The longest a participant's own line in chat can be, as on these sites. */
+export const MAX_CHAT_LENGTH = 200;
+
+/** A scripted line in a stream's chat, on a live stream site (ADR 113). */
+export const chatLineDefinitionSchema = z.object({
+  /** Its ID, for a beat to point at. A line without one is named by its row. */
+  ref: z.string().min(1),
+  /** The stream it's in, by that post's ID. */
+  stream: z.string().min(1),
+  actor: z.string().min(1),
+  /** How far into the stream it's said, in seconds. */
+  seconds: z.number().nonnegative(),
+  text: z.string().min(1).max(500),
+  ...targetingFields,
+});
+
 export const reactionDefinitionSchema = z.object({
   /** What the participant did to trigger this: their nth post or comment. */
   on: z.enum(["post", "comment", "story"]),
@@ -705,6 +723,8 @@ export const studyDefinitionSchema = z.object({
   appealAnswers: z.array(appealAnswerDefinitionSchema).default([]),
   contextNotes: z.array(contextNoteDefinitionSchema).default([]),
   stories: z.array(storyDefinitionSchema).default([]),
+  /** Scripted chat for streams, from chat.csv (ADR 113). */
+  chat: z.array(chatLineDefinitionSchema).default([]),
   /** What Christof makes happen, read from beats.yaml, which is kept among the pages as written. */
   beats: z.array(z.custom<BeatDefinition>((value) => typeof value === "object")).default([]),
   /** Scenario tests, from scenarios.yaml, which is kept among the pages as written. */
@@ -733,6 +753,7 @@ export type ActorDefinition = z.infer<typeof actorDefinitionSchema>;
 export type SpaceDefinition = z.infer<typeof spaceDefinitionSchema>;
 export type PostDefinition = z.infer<typeof postDefinitionSchema>;
 export type CommentDefinition = z.infer<typeof commentDefinitionSchema>;
+export type ChatLineDefinition = z.infer<typeof chatLineDefinitionSchema>;
 export type ReactionDefinition = z.infer<typeof reactionDefinitionSchema>;
 export type RemovalDefinition = z.infer<typeof removalDefinitionSchema>;
 export type LabelDefinition = z.infer<typeof labelDefinitionSchema>;

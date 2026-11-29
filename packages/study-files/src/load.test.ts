@@ -544,3 +544,46 @@ describe("streams", () => {
     );
   });
 });
+
+describe("chat.csv", () => {
+  const files = (chat: string) => ({
+    "study.yaml": YAML,
+    "actors.csv": "username,name\nann,Ann\nben,Ben\n",
+    "posts.csv":
+      "id,title,body,actor,time,video,streamVisit\ns1,Launch day,,ann,0:00,launch.mp4,1\n",
+    "chat.csv": chat,
+  });
+
+  it("reads who says what, how far into which stream, and for whom", () => {
+    const { definition } = loadStudyFolder(
+      folder(
+        files(
+          "id,stream,actor,seconds,text,condition\nhi,s1,ben,12.5,hello chat,a\n,s1,ann,1:05,welcome in,\n",
+        ),
+      ),
+    );
+    expect(definition?.chat).toMatchObject([
+      {
+        ref: "hi",
+        stream: "s1",
+        actor: "ben",
+        seconds: 12.5,
+        text: "hello chat",
+        conditions: ["a"],
+      },
+      { stream: "s1", actor: "ann", seconds: 65, text: "welcome in", conditions: [] },
+    ]);
+    // A line without an ID still has a name of its own, from where it is in the sheet.
+    expect(definition?.chat[1]?.ref).toBe("(row 3)");
+  });
+
+  it("is empty for a study without one", () => {
+    expect(loadStudyFolder(folder(base)).definition?.chat).toEqual([]);
+  });
+
+  it("says so when the seconds aren't a time", () => {
+    expect(
+      messagesFor(files("stream,actor,seconds,text\ns1,ben,soon,hello\n")).join("\n"),
+    ).toContain('chat.csv:2 "soon" in seconds isn\'t a time into the stream, like 90 or 1:30.');
+  });
+});

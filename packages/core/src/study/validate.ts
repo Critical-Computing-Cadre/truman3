@@ -4,6 +4,7 @@ import { MAX_ATTACHMENTS } from "../feed.ts";
 import { BEATS_FILE, type DecisionDefinition } from "./beats.ts";
 import { hasPlaceholderConsent } from "./consent.ts";
 import {
+  MAX_CHAT_LINES,
   MAX_LABEL_LENGTH,
   madeOnRequest,
   PARTICIPANT_TAG,
@@ -792,6 +793,44 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
           actor.source,
         );
       }
+    }
+  }
+
+  // A stream's scripted chat (ADR 113).
+  if (study.chat.length > 0 && siteLayout !== "live") {
+    error(
+      "chat.csv is a stream's chat, which only a Live stream site has. Take it out, or choose that kind of site.",
+    );
+  }
+  const chatRefs = new Set<string>();
+  const linesIn = new Map<string, number>();
+  for (const line of study.chat) {
+    const label = `Chat line "${line.ref}"`;
+    if (chatRefs.has(line.ref)) {
+      error(`The chat line ID "${line.ref}" is used more than once.`, line.source);
+    }
+    chatRefs.add(line.ref);
+    checkActor(line.actor, label, line.source);
+    checkConditions(line.conditions, label, line.source);
+    const stream = posts.get(line.stream);
+    if (!stream?.stream) {
+      error(`${label} is on "${line.stream}", which isn't a stream in posts.csv.`, line.source);
+      continue;
+    }
+    linesIn.set(line.stream, (linesIn.get(line.stream) ?? 0) + 1);
+    const length = stream.videoDetails?.seconds;
+    if (length !== undefined && line.seconds > length) {
+      error(
+        `${label} is ${line.seconds} seconds into "${line.stream}", which is only ${Math.round(length)} seconds long, so it would never show.`,
+        line.source,
+      );
+    }
+  }
+  for (const [stream, total] of linesIn) {
+    if (total > MAX_CHAT_LINES) {
+      error(
+        `The stream "${stream}" has ${total} chat lines. A stream can have up to ${MAX_CHAT_LINES}.`,
+      );
     }
   }
 
