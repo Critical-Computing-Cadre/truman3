@@ -28,6 +28,12 @@ export const teamLimitsSchema = z.object({
    * Once it's reached, no more can be uploaded until the limit is raised. ADR 100.
    */
   videosGb: z.number().nonnegative().max(100_000).optional(),
+  /**
+   * Whether its researchers may make commons grants, which let something outside Truman make
+   * worlds and put accounts in front of participants. On a hosted Truman it's off until an
+   * operator turns it on for the lab. ADR 110.
+   */
+  commons: z.boolean().optional(),
 });
 export type TeamLimits = z.infer<typeof teamLimitsSchema>;
 
@@ -37,6 +43,7 @@ export const HOSTED_STARTING_LIMITS: Required<TeamLimits> = {
   starterBudgetUsd: 5,
   uploadsGb: 5,
   videosGb: 20,
+  commons: false,
 };
 
 /** What a lab tells a hosted Truman when it applies. */
