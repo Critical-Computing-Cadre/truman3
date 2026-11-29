@@ -17,11 +17,14 @@ export {
   type LiveCommunity,
   type LiveWriting,
   liveCommunitySchema,
+  MAX_SLOW_SECONDS,
+  MAX_TIMEOUT_SECONDS,
   type Measure,
   PARTICIPANT_ACTIONS,
   type Persona,
   personaSchema,
   scaleEnds,
+  TIMEOUT_PARTICIPANT,
 } from "./beats.ts";
 export { hasPlaceholderConsent, STARTING_CONSENT } from "./consent.ts";
 export {

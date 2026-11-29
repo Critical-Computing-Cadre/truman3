@@ -1281,6 +1281,101 @@ describe("beats in a stream's chat", () => {
     );
   });
 
+  describe("moderation in chat", () => {
+    const at = { stream: "s1", seconds: 40 };
+    const line = {
+      ref: "rude",
+      stream: "s1",
+      actor: "ann",
+      seconds: 5,
+      text: "rude",
+      conditions: [],
+    };
+    const moderated = (action: object, extra: object = {}) =>
+      study({
+        settings: settings({ platform: { style: "mixed", template: "liveStream" } }),
+        posts: [stream],
+        chat: [line],
+        beats: [beatSchema.parse({ id: "b1", when: at, do: action })],
+        ...extra,
+      });
+    const about = (found: ReturnType<typeof study>) =>
+      messages(found).filter((message) => message.includes("b1"));
+
+    it("reads a timeout, a pin, and slow mode", () => {
+      const parse = (action: object) => beatSchema.parse({ id: "b1", when: at, do: action }).do;
+      expect(parse({ action: "timeout", actor: "ann", who: "participant", for: 60 })).toEqual({
+        action: "timeout",
+        actor: "ann",
+        who: "participant",
+        for: 60,
+      });
+      expect(parse({ action: "pin", actor: "ann", on: { post: "rude" }, for: 90 })).toMatchObject({
+        action: "pin",
+        for: 90,
+      });
+      expect(parse({ action: "slow", actor: "ann", on: "trigger", every: 10 })).toMatchObject({
+        action: "slow",
+        every: 10,
+      });
+    });
+
+    it("refuses lengths that make no sense", () => {
+      const ok = (action: object) =>
+        beatSchema.safeParse({ id: "b1", when: at, do: action }).success;
+      expect(ok({ action: "timeout", actor: "ann", who: "ann", for: 0 })).toBe(false);
+      expect(ok({ action: "timeout", actor: "ann", who: "ann" })).toBe(false);
+      expect(ok({ action: "slow", actor: "ann", on: "trigger", every: 601 })).toBe(false);
+      expect(ok({ action: "slow", actor: "ann", on: "trigger", every: 0 })).toBe(true);
+    });
+
+    it("is fine on a live stream site, aimed at the right kind of thing", () => {
+      for (const action of [
+        { action: "timeout", actor: "ann", who: "participant", for: 60 },
+        { action: "timeout", actor: "ann", who: "ann", for: 60 },
+        { action: "pin", actor: "ann", on: { post: "rude" } },
+        { action: "slow", actor: "ann", on: "trigger", every: 10 },
+        { action: "slow", actor: "ann", on: { post: "s1" }, every: 10 },
+      ]) {
+        expect(about(moderated(action))).toEqual([]);
+      }
+    });
+
+    it("says when someone timed out isn't in the cast", () => {
+      expect(about(moderated({ action: "timeout", actor: "ann", who: "nobody", for: 60 }))).toEqual(
+        [
+          'The beat "b1" times out "nobody", who isn\'t in the list of actors. Use who: participant for the participant.',
+        ],
+      );
+    });
+
+    it("says when a pin isn't of a chat line, or slow mode isn't on a stream", () => {
+      expect(about(moderated({ action: "pin", actor: "ann", on: { post: "s1" } }))).toEqual([
+        'The beat "b1" pins "s1", which isn\'t a line in chat.csv. A pin is of a line in a stream\'s chat.',
+      ]);
+      expect(
+        about(moderated({ action: "slow", actor: "ann", on: { post: "nope" }, every: 5 })),
+      ).toEqual([
+        'The beat "b1" sets slow mode on "nope", which isn\'t a stream in posts.csv or a line in chat.csv.',
+      ]);
+    });
+
+    it("only belongs on a live stream site", () => {
+      const elsewhere = study({
+        beats: [
+          beatSchema.parse({
+            id: "b1",
+            when: { time: "0:01" },
+            do: { action: "timeout", actor: "ann", who: "participant", for: 60 },
+          }),
+        ],
+      });
+      expect(about(elsewhere)).toEqual([
+        'The beat "b1" times someone out of chat, which only a Live stream site has.',
+      ]);
+    });
+  });
+
   it("only makes sense on a live stream site", () => {
     const elsewhere = study({
       beats: [beatSchema.parse({ id: "b1", when: { participant: "chat" }, do: say })],

@@ -692,6 +692,11 @@ export const content = pgTable(
     /** Its files, in order. Each has a type and a stored key or hosted URL. */
     attachments: jsonb().$type<Attachment[]>().notNull().default([]),
     offsetMs: bigint("offset_ms", { mode: "number" }),
+    /**
+     * For a scripted line in a stream's chat that a moderator removes on a timer (ADR 114): how
+     * far into the stream that is.
+     */
+    removedOffsetMs: bigint("removed_offset_ms", { mode: "number" }),
     visibleAt: time("visible_at"),
     /** Its order in the study definition, for the scripted ranker. */
     position: integer(),
@@ -1431,6 +1436,11 @@ export const notifications = pgTable(
     replyContentId: uuid("reply_content_id").references(() => content.id, { onDelete: "cascade" }),
     /** For a removal, the reason the moderator gave, if any. For a warning, what it says. */
     reason: text(),
+    /**
+     * For moderation in a stream's chat (ADR 114): how long a timeout lasts, how long a pin stays
+     * if it has an end, or the gap slow mode asks for.
+     */
+    amountMs: bigint("amount_ms", { mode: "number" }),
     /** For a warning, when they pressed its button. */
     acknowledgedAt: time("acknowledged_at"),
     dueAt: time("due_at").notNull(),
@@ -1459,6 +1469,10 @@ export const notifications = pgTable(
         "repost",
         "follow",
         "tag",
+        // Moderation in a stream's chat (ADR 114).
+        "timeout",
+        "pin",
+        "slow",
       ]),
     ),
     check(

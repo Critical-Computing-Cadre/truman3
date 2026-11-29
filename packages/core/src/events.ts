@@ -221,6 +221,15 @@ export const eventPayloadSchemas = {
    * which is once for each person. `secondsIn` is how far into the stream it was.
    */
   "stream.hearted": z.strictObject({ secondsIn: z.number().nonnegative() }),
+  /**
+   * A line they tried to send in chat that the server refused, because a moderator had timed them
+   * out or slow mode's gap hadn't passed (ADR 114). The words aren't kept.
+   */
+  "stream.chat_refused": z.strictObject({
+    secondsIn: z.number().nonnegative(),
+    why: z.enum(["timeout", "slow"]),
+    secondsLeft: z.number().nonnegative(),
+  }),
   "stream.joined": z.strictObject({
     secondsIn: z.number().nonnegative(),
     visit: z.number().int().positive(),
