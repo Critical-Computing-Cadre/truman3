@@ -81,14 +81,15 @@ On the Live stream kind, a post with a video is a stream when it has a `streamVi
 
 A stream's scripted chat goes in `chat.csv` ([ADR 113](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/adr/0113-chat-beside-a-stream.md)):
 
-| Column               | What it is                                                        |
-| -------------------- | ----------------------------------------------------------------- |
-| `stream`             | The stream it's in, by that post's `id`                           |
-| `actor`              | Who says it, by username                                          |
-| `seconds`            | How far into the stream, as a number or `m:ss`                    |
-| `text`               | What they say, up to 500 characters                               |
-| `id`                 | Optional. A name for the line, for something to point at it later |
-| `condition`, `class` | Optional, as on any sheet                                         |
+| Column               | What it is                                                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `stream`             | The stream it's in, by that post's `id`                                                                        |
+| `actor`              | Who says it, by username                                                                                       |
+| `seconds`            | How far into the stream, as a number or `m:ss`                                                                 |
+| `text`               | What they say, up to 500 characters                                                                            |
+| `id`                 | Optional. A name for the line, for something to point at it later                                              |
+| `removed_at`         | Optional. When a moderator takes the line down, as a number of seconds or `m:ss`. It can't be before `seconds` |
+| `condition`, `class` | Optional, as on any sheet                                                                                      |
 
 A stream can have up to 5,000 lines.
 

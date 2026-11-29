@@ -110,6 +110,18 @@ test("a participant finds a live channel, watches it as live, follows it, and ca
   await expect(chat.getByText("hello from the test")).toBeVisible();
   await expect(chat.getByText("welcome in!")).toBeVisible({ timeout: 10_000 });
 
+  // Moderation in chat (ADR 114). Slow mode is on, so the box counts down after their line.
+  await expect(chat.getByRole("status")).toContainText("Slow mode: you can chat again in");
+  await expect(chat.getByLabel("Send a message")).toBeDisabled();
+  // A line a moderator removed holds its place without its words, and their reminder is pinned.
+  await expect(chat.getByText("message removed by a moderator")).toBeVisible({ timeout: 20_000 });
+  await expect(chat.getByText("FREE FOLLOWERS")).toHaveCount(0);
+  await expect(chat.getByLabel("Pinned message")).toContainText("keep chat friendly", {
+    timeout: 20_000,
+  });
+  // When the gap has passed they can chat again.
+  await expect(chat.getByLabel("Send a message")).toBeEnabled({ timeout: 15_000 });
+
   // A heart floats up over the video.
   await chat.getByRole("button", { name: "Send a heart" }).click();
   await expect(participant.getByTestId("heart").first()).toBeVisible();

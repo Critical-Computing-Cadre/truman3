@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ChatModeration, moderateLines } from "@truman3/core";
 import {
   Avatar,
   type ChatLineView,
+  type ChatWait,
   countWords,
   dueLines,
   mergeLines,
@@ -34,7 +36,15 @@ interface Chat {
   scripted: ChatLineView[];
   arrived: ChatLineView[];
   scriptedThrough: number;
+  /** What a moderator has done that's in force (ADR 114). */
+  moderation: ChatModeration & {
+    pinned: ChatLineView | null;
+    slowSeconds: number;
+    wait: { seconds: number; why: "timeout" | "slow"; reason?: string } | null;
+  };
 }
+
+const NO_MODERATION: ChatModeration = { removed: [], timeouts: [] };
 
 /** Counts down to a stream that hasn't started, then asks again. */
 function StartsIn({ startedAt, onStart }: { startedAt: string; onStart: () => void }) {
@@ -81,11 +91,26 @@ export function ChannelPage({ username }: { username: string }) {
   const [lines, setLines] = useState<ChatLineView[]>([]);
   const waiting = useRef<ChatLineView[]>([]);
   const got = useRef<{ scriptedThrough?: number }>({});
+  // What a moderator has done (ADR 114): applied to the lines here, and shown around the box.
+  const moderation = useRef<ChatModeration>(NO_MODERATION);
+  const [pinned, setPinned] = useState<ChatLineView | null>(null);
+  const [slowSeconds, setSlowSeconds] = useState(0);
+  const [wait, setWait] = useState<ChatWait | null>(null);
   const chatOf = useRef<string | null>(null);
   if (chatOf.current !== (streamId ?? null)) {
     chatOf.current = streamId ?? null;
     waiting.current = [];
     got.current = {};
+    moderation.current = NO_MODERATION;
+    if (pinned) {
+      setPinned(null);
+    }
+    if (slowSeconds) {
+      setSlowSeconds(0);
+    }
+    if (wait) {
+      setWait(null);
+    }
     if (lines.length > 0) {
       setLines([]);
     }
@@ -101,8 +126,23 @@ export function ChannelPage({ username }: { username: string }) {
       }
       const first = got.current.scriptedThrough === undefined;
       got.current = { scriptedThrough: chat.scriptedThrough };
+      const { pinned: pin, slowSeconds: slow, wait: held, ...inForce } = chat.moderation;
+      moderation.current = inForce;
+      setPinned((had) => (had?.id === pin?.id ? had : pin));
+      setSlowSeconds(slow);
+      // Kept as it is unless the server's count differs by more than the ask's own delay, so the
+      // countdown doesn't jump about.
+      setWait((had) => {
+        if (!held) {
+          return had && had.untilMs > Date.now() && had.why === "slow" ? had : null;
+        }
+        const untilMs = Date.now() + held.seconds * 1000;
+        return had && had.why === held.why && Math.abs(had.untilMs - untilMs) < 2000
+          ? had
+          : { untilMs, why: held.why, reason: held.reason };
+      });
       const { due, waiting: later } = dueLines(
-        mergeLines(waiting.current, chat.scripted),
+        moderateLines(mergeLines(waiting.current, chat.scripted), inForce, secondsInNow()),
         secondsInNow(),
       );
       waiting.current = later;
@@ -111,9 +151,14 @@ export function ChannelPage({ username }: { username: string }) {
       const incoming = first
         ? [...due, ...chat.arrived].sort((a, b) => a.at - b.at)
         : [...due, ...chat.arrived];
-      if (incoming.length > 0) {
-        setLines((have) => mergeLines(have, incoming));
-      }
+      // What a moderator has removed or cleared since is taken out of what's already showing.
+      setLines((have) => {
+        const merged = mergeLines(have, incoming);
+        const now = moderateLines(merged, inForce, secondsInNow());
+        return now.length === merged.length && now.every((line, at) => line === merged[at])
+          ? merged
+          : now;
+      });
     },
     [secondsInNow],
   );
@@ -160,11 +205,18 @@ export function ChannelPage({ username }: { username: string }) {
       return;
     }
     const timer = setInterval(() => {
-      const { due, waiting: later } = dueLines(waiting.current, secondsInNow());
-      if (due.length > 0) {
-        waiting.current = later;
-        setLines((have) => mergeLines(have, due));
-      }
+      const at = secondsInNow();
+      const { due, waiting: later } = dueLines(waiting.current, at);
+      waiting.current = later;
+      // A line on a timer to be removed goes when the stream gets there.
+      setLines((have) => {
+        const merged = mergeLines(have, moderateLines(due, moderation.current, at));
+        return merged.some(
+          ({ removed, removedAt }) => !removed && removedAt !== undefined && removedAt <= at,
+        )
+          ? moderateLines(merged, moderation.current, at)
+          : merged;
+      });
     }, CHAT_TICK_MS);
     // An answer a model has to write is written in the background, when the page asks who they
     // are. While a stream is open that's asked often, so an answer isn't long in coming.
@@ -182,7 +234,24 @@ export function ChannelPage({ username }: { username: string }) {
   const me = useQuery(meQuery);
   const say = useMutation({
     mutationFn: (text: string) => post<ChatLineView>(`${path}/chat`, { text }),
-    onSuccess: (line) => setLines((have) => mergeLines(have, [line])),
+    onSuccess: (line) => {
+      setLines((have) => mergeLines(have, [line]));
+      // Slow mode counts from the line just said.
+      if (slowSeconds > 0) {
+        setWait({ untilMs: Date.now() + slowSeconds * 1000, why: "slow" });
+      }
+    },
+    // Refused by a timeout or slow mode (ADR 114): the box says how long, and keeps their words.
+    onError: (error) => {
+      const refusal = error instanceof ApiError && error.status === 429 ? error.body : null;
+      if (refusal && typeof refusal.secondsLeft === "number") {
+        setWait({
+          untilMs: Date.now() + refusal.secondsLeft * 1000,
+          why: refusal.why === "timeout" ? "timeout" : "slow",
+          reason: typeof refusal.reason === "string" ? refusal.reason : undefined,
+        });
+      }
+    },
   });
   const [hearts, setHearts] = useState<{ id: number; left: number }[]>([]);
   const heart = useCallback(() => {
@@ -357,7 +426,10 @@ export function ChannelPage({ username }: { username: string }) {
             viewer={
               me.data ? { username: me.data.username, pictureUrl: me.data.pictureUrl } : undefined
             }
-            onSend={(text) => say.mutate(text)}
+            pinned={pinned}
+            slowSeconds={slowSeconds}
+            wait={wait}
+            onSend={(text) => say.mutateAsync(text)}
             onHeart={heart}
             reportReasons={REPORT_REASONS}
             {...(reporting

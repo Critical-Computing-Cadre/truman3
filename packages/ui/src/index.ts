@@ -26,6 +26,7 @@ export {
 export { QuestionCard } from "./features/questions.tsx";
 export {
   type ChatLineView,
+  type ChatWait,
   dueLines,
   mergeLines,
   StreamChat,

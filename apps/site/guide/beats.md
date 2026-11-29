@@ -135,6 +135,42 @@ beats:
 - A moment that had already passed when the participant arrived counts as already said, so they don't see its line.
 - A beat for a moment in a stream happens while that stream's channel is open on their screen. An answer to their own line always reaches them, even if they looked away for a while.
 
+### Moderating a stream's chat
+
+A moderator in your cast can do four things in chat. Each is a beat, so it can wait for a moment in the stream or for something the participant does, and differ by condition.
+
+```yaml
+beats:
+  - id: be-kind
+    when: { stream: s1, seconds: 45 }
+    do: { action: comment, actor: onair_mod, on: trigger, text: "Reminder: keep chat friendly." }
+
+  # Pin that reminder above the chat
+  - id: pin-reminder
+    when: { beat: be-kind }
+    do: { action: pin, actor: onair_mod, on: { beat: be-kind } }
+
+  # Slow mode: one message every 10 seconds, from 20 seconds in
+  - id: slow-down
+    when: { stream: s1, seconds: 20 }
+    do: { action: slow, actor: onair_mod, on: trigger, every: 10 }
+
+  # Time the participant out for a minute after their third line
+  - id: time-out
+    when: { participant: chat, nth: 2 }
+    do: { action: timeout, actor: onair_mod, who: participant, for: 60, reason: "Take a breather." }
+```
+
+- **`remove`** takes a line down. It stays in its place as "message removed by a moderator". Point it at a line with `on: trigger`, or by the line's `id` in `chat.csv` with `on: { post: that-id }`. It needs removal turned on, as removing a post does. To remove a scripted line at a set moment you can also fill in `removed_at` in `chat.csv`, with no beat.
+- **`timeout`** stops someone chatting for `for` seconds. `who` is a username in your cast, or `participant`.
+  - The participant's lines are refused until it's over. Their chat box says so, with your `reason`, and counts down. Each line they try to send is recorded.
+  - Someone in your cast has their earlier lines cleared to "message removed", and their scripted lines due during the timeout don't show.
+- **`pin`** puts a line above the chat. Add `for: 120` to take it down after two minutes. A newer pin replaces it.
+- **`slow`** lets the participant send one line every `every` seconds. `every: 0` turns it off. Point it at the stream, with `on: trigger` or `on: { post: s1 }`.
+- Times here are whole seconds.
+- Whatever was set before the participant arrived is in force when they do.
+- None of this shows on the participant's Notifications page. It happens in chat.
+
 ## Limits on a beat
 
 Four optional settings narrow down when a beat happens:

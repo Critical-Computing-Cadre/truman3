@@ -65,6 +65,11 @@ describe("the guide's examples work as written", () => {
     expect(problemsWith("starters/live-stream", "beats.yaml", chat)).toEqual([]);
   });
 
+  it("Making things happen: moderation in a stream's chat, in the Live stream sample", () => {
+    const moderation = example("beats.md", "id: slow-down");
+    expect(problemsWith("starters/live-stream", "beats.yaml", moderation)).toEqual([]);
+  });
+
   it("Making things happen: the scene, in the bystander example it's cut down from", () => {
     const scene = example("beats.md", "id: sam-defends");
     // The example's own tests and personas are about beats the cut-down scene leaves out.

@@ -585,7 +585,7 @@ describe("chat.csv", () => {
         ),
       ),
     );
-    expect(issues.filter(({ severity }) => severity === "error")).toEqual([]);
+    expect(issues.filter(({ file }) => file === "chat.csv")).toEqual([]);
     expect(definition?.chat[0]).toMatchObject({ ref: "rude", seconds: 10, removedAt: 15 });
     expect(definition?.chat[1]).not.toHaveProperty("removedAt");
   });
