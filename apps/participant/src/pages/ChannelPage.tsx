@@ -3,6 +3,7 @@ import { Avatar, countWords, StreamPlayer, type StreamWatching } from "@truman3/
 import { useCallback, useEffect, useState } from "react";
 import { get, post } from "../api.ts";
 import { flushTracking, track } from "../tracking.ts";
+import { ProfilePage } from "./ProfilePage.tsx";
 import { type Channel, clock } from "./StreamsPage.tsx";
 
 // A channel on a live stream site (ADR 112): its stream if it's live, and who it is. While the
@@ -100,8 +101,9 @@ export function ChannelPage({ username }: { username: string }) {
     onSettled: refresh,
   });
 
+  // Not a channel: the participant's own page, or someone in the cast who doesn't stream.
   if (channel.isError) {
-    return <p className="p-6 text-stone-600">This channel isn't here.</p>;
+    return <ProfilePage />;
   }
   if (!channel.data) {
     return null;
