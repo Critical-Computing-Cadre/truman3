@@ -33,7 +33,7 @@ const ABOUT = {
 describe("a commons grant", () => {
   it("is made by a researcher, shows its token once, and about answers to it", async () => {
     const lab = await t.lab();
-    const made = await lab.admin("POST", `/admin/studies/${lab.slug}/commons-grants`, {
+    const made = await lab.admin("POST", `/admin/studies/${lab.studyId}/commons-grants`, {
       name: "The Long Commons",
     });
     expect(made.status).toBe(200);
@@ -41,7 +41,7 @@ describe("a commons grant", () => {
     expect(grant.token.startsWith("truman_cg_")).toBe(true);
     expect(grant.expiresAt).toBeNull();
 
-    const list = await lab.admin("GET", `/admin/studies/${lab.slug}/commons-grants`);
+    const list = await lab.admin("GET", `/admin/studies/${lab.studyId}/commons-grants`);
     const { grants } = (await list.json()) as { grants: Record<string, unknown>[] };
     expect(grants).toHaveLength(1);
     expect(grants[0]).toMatchObject({ id: grant.id, name: "The Long Commons" });
@@ -65,7 +65,7 @@ describe("a commons grant", () => {
     const revoked = await lab.grant("to revoke");
     const gone = await lab.admin(
       "DELETE",
-      `/admin/studies/${lab.slug}/commons-grants/${revoked.id}`,
+      `/admin/studies/${lab.studyId}/commons-grants/${revoked.id}`,
     );
     expect(gone.status).toBe(200);
     await refused(revoked.token);
@@ -85,7 +85,7 @@ describe("a commons grant", () => {
     };
     const asAgent = (method: string, url: string, body?: object) =>
       t.json(method, url, { authorization: `Bearer ${token.token}` }, body);
-    const base = `/admin/studies/${lab.slug}/commons-grants`;
+    const base = `/admin/studies/${lab.studyId}/commons-grants`;
     for (const response of [
       await asAgent("GET", base),
       await asAgent("POST", base, { name: "mine" }),
@@ -99,16 +99,18 @@ describe("a commons grant", () => {
   it("can't be made by a researcher on another team", async () => {
     const lab = await t.lab();
     const other = await t.lab();
-    const response = await other.admin("POST", `/admin/studies/${lab.slug}/commons-grants`, {
+    const response = await other.admin("POST", `/admin/studies/${lab.studyId}/commons-grants`, {
       name: "theirs",
     });
     expect(response.status).toBe(404);
-    expect((await lab.admin("GET", `/admin/studies/${lab.slug}/commons-grants`)).status).toBe(200);
+    expect((await lab.admin("GET", `/admin/studies/${lab.studyId}/commons-grants`)).status).toBe(
+      200,
+    );
   });
 
   it("needs the operator's switch on a hosted Truman", async () => {
     const lab = await hosted.lab();
-    const before = await lab.admin("POST", `/admin/studies/${lab.slug}/commons-grants`, {
+    const before = await lab.admin("POST", `/admin/studies/${lab.studyId}/commons-grants`, {
       name: "early",
     });
     expect(before.status).toBe(403);
@@ -118,7 +120,7 @@ describe("a commons grant", () => {
       .update(schema.teams)
       .set({ limits: { commons: true } })
       .where(eq(schema.teams.id, lab.teamId));
-    const after = await lab.admin("POST", `/admin/studies/${lab.slug}/commons-grants`, {
+    const after = await lab.admin("POST", `/admin/studies/${lab.studyId}/commons-grants`, {
       name: "allowed",
     });
     expect(after.status).toBe(200);
@@ -136,5 +138,31 @@ describe("a commons grant", () => {
     const over = await call("GET", "/about");
     expect(over.status).toBe(429);
     expect(await over.json()).toMatchObject({ error: "rule" });
+  });
+});
+
+describe("a study's made worlds, for its researchers", () => {
+  it("lists them newest first, with how each is now", async () => {
+    const lab = await t.lab();
+    const call = t.commons((await lab.grant()).token);
+    const first = (await (
+      await call("POST", "/worlds", t.newWorld(lab.slug, { values: { script: "a" } }, 2))
+    ).json()) as { id: string };
+    const second = (await (
+      await call("POST", "/worlds", t.newWorld(lab.slug, { arm: "few" }))
+    ).json()) as { id: string };
+
+    const response = await lab.admin("GET", `/admin/studies/${lab.studyId}/worlds`);
+    expect(response.status).toBe(200);
+    const { worlds } = (await response.json()) as { worlds: Record<string, unknown>[] };
+    expect(worlds.map(({ id }) => id)).toEqual([second.id, first.id]);
+    expect(worlds[0]).toMatchObject({ state: "open", arm: "few", people: 0, size: 4 });
+    expect(worlds[1]).toMatchObject({ state: "planned", values: { script: "a" } });
+  });
+
+  it("isn't shown to another team", async () => {
+    const lab = await t.lab();
+    const other = await t.lab();
+    expect((await other.admin("GET", `/admin/studies/${lab.studyId}/worlds`)).status).toBe(404);
   });
 });

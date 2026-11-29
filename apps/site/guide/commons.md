@@ -1,0 +1,74 @@
+---
+
+title: Worlds made for your study
+description: How other software can make shared worlds for a study ahead of time, with a commons grant, and what you still control.
+---
+
+# Worlds made for your study
+
+In a [shared world](/guide/shared-worlds), a group of real participants share one site. Usually Truman makes each world when its first person arrives, and draws its condition then.
+
+A study can have its worlds made for it instead. Software outside Truman decides ahead of time how many worlds there are, which condition each is in, when each opens and closes, and how many people it takes. That's for studies run to a plan across many worlds, such as a commons study with a schedule of its own.
+
+This is new, and it comes in parts. Making worlds is here now. Putting accounts in a world from outside, and reading what happened in one, come next.
+
+::: warning Read the safety section first
+Everything in [Several real people together](/guide/shared-worlds#safety-before-you-run-one) applies. Real people meet each other in these worlds.
+:::
+
+## Turn it on
+
+1. In the builder, press **Settings** and find the **Conditions** card.
+2. Under **Shared worlds**, tick **Put participants together, so they see each other**.
+3. Tick **Worlds are made for this study (a commons)**.
+4. Press **Save changes**, and save a version as usual.
+
+A study works one way or the other. It can't fill some worlds as people arrive and have others made for it.
+
+## Make a grant
+
+A commons grant is a key for one study. Whatever holds it can make worlds for that study.
+
+1. On the **Studies** page, find a saved version of the study and press **Commons**.
+2. Type what the grant is for, and how many days it should last if you want it to end by itself.
+3. Press **Make a grant**, and copy it. It's shown once.
+
+Give it only to software you run or trust. You can press **Revoke** at any time, and it stops working at once.
+
+On a hosted Truman, the operator has to allow commons grants for your lab first. The page tells you if they haven't.
+
+An agent working for you with a personal access token can't make or see a grant. Only a person can, here.
+
+## What a made world is like
+
+- **It opens at a set time,** and its study time starts then for everyone. There's no waiting room. Someone who arrives an hour after it opens comes into a world that's an hour old.
+- **People can arrive until a set time,** or until it's full.
+- **It closes at a set time,** or sooner if the software closes it. It can't stay open longer than the study's length in days.
+- **Everyone in it is in its condition.**
+- **It can carry a few named values,** such as `script: a`. A beat can be limited to worlds with a value, by adding `world: { script: a }` to it. See [Making things happen](/guide/beats).
+
+## How people arrive
+
+The software asks Truman for a join link that covers a group of worlds. You give that link to your recruiting platform in place of the study's usual one, with the participant's ID added as always.
+
+Each new person gets a place in one of the link's worlds that's open. A link either keeps its worlds even, or fills them in order.
+
+Without a link, nobody new can enter a study like this. Someone who's already in can always come back, with or without it.
+
+## What you still control
+
+- **Launching and stopping.** A join link only works while the study is open. Press **Stop** and nobody new arrives in any world.
+- **Moderation and removal,** as in any shared world.
+- **Withdrawal,** as always.
+
+The **Commons** page lists every world made for the study, with its state, its condition, its values, and how many people are in it.
+
+## Pausing and closing
+
+The software can pause a world. While it's paused, people in it see "We'll be right back" and can't post. Its time keeps running, so use a pause for a problem, not to stretch a study.
+
+When a world closes, the site ends for the people in it, and they go on to whatever your study has after the site, such as a survey.
+
+## Your data
+
+`participants.csv` has a `world_values` column with each person's world's values. `world_id` and `condition` are there as usual. People who arrived through a join link have the assignment method `made-world`.

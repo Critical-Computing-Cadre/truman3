@@ -1,9 +1,11 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { roleOnStudy } from "@truman3/accounts";
+import { World } from "@truman3/core";
 import { schema } from "@truman3/db";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Context } from "hono";
 import { newGrantToken } from "../commons/grant.ts";
+import { describeWorld, isMade } from "../commons/worlds.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { hashSessionToken, realClock } from "../participants/session.ts";
 import { teamOfStudy } from "./hosting.ts";
@@ -37,11 +39,11 @@ const grantSchema = z.object({
   lastUsedAt: z.iso.datetime().nullable(),
 });
 
-const params = z.object({ slug: z.string() });
+const params = z.object({ studyId: z.uuid() });
 
 const listRoute = createRoute({
   method: "get",
-  path: "/admin/studies/{slug}/commons-grants",
+  path: "/admin/studies/{studyId}/commons-grants",
   summary: "A study's commons grants that still work",
   request: { params },
   responses: {
@@ -55,7 +57,7 @@ const listRoute = createRoute({
 
 const createGrantRoute = createRoute({
   method: "post",
-  path: "/admin/studies/{slug}/commons-grants",
+  path: "/admin/studies/{studyId}/commons-grants",
   summary: "Make a commons grant for a study. Its value is shown only in this response",
   request: {
     params,
@@ -82,7 +84,7 @@ const createGrantRoute = createRoute({
 
 const revokeRoute = createRoute({
   method: "delete",
-  path: "/admin/studies/{slug}/commons-grants/{grantId}",
+  path: "/admin/studies/{studyId}/commons-grants/{grantId}",
   summary: "Revoke a commons grant. It stops working at once",
   request: { params: params.extend({ grantId: z.uuid() }) },
   responses: {
@@ -93,6 +95,27 @@ const revokeRoute = createRoute({
     ...errors,
   },
 });
+
+const worldsRoute = createRoute({
+  method: "get",
+  path: "/admin/studies/{studyId}/worlds",
+  summary: "The worlds made on request for a study, and how each is now",
+  request: { params },
+  responses: {
+    200: {
+      description: "Newest first",
+      content: {
+        "application/json": {
+          schema: z.object({ worlds: z.array(World.extend({ madeAt: z.iso.datetime() })) }),
+        },
+      },
+    },
+    ...errors,
+  },
+});
+
+/** When a row with a version 7 UUID was made, which is in its first 48 bits. */
+const madeAt = (id: string) => new Date(Number.parseInt(id.replace(/-/g, "").slice(0, 12), 16));
 
 const describe = (row: typeof schema.commonsGrants.$inferSelect) => ({
   id: row.id,
@@ -109,28 +132,24 @@ export function createCommonsAdminRoutes({
 }: ParticipantRouteDependencies) {
   const app = new OpenAPIHono();
   const signIn = { error: "Please sign in." };
-  const notAvailable = { error: "There's no study by that name." };
+  const notAvailable = { error: "That study isn't available." };
   const viewOnly = { error: "You can look at this study, but not change it." };
 
   /** The study a researcher is asking about, and their role on it, or what to tell them. */
-  async function studyFor(c: Context, slug: string) {
+  async function studyFor(c: Context, studyId: string) {
     const researcher = await researcherFromRequest(c, db);
     if (!researcher) {
       return { problem: c.json(signIn, 401) };
     }
-    const [study] = await db
-      .select({ id: schema.studies.id })
-      .from(schema.studies)
-      .where(eq(schema.studies.slug, slug));
-    const role = study ? await roleOnStudy(db, researcher.id, study.id) : null;
-    if (!study || !role) {
+    const role = await roleOnStudy(db, researcher.id, studyId);
+    if (!role) {
       return { problem: c.json(notAvailable, 404) };
     }
-    return { studyId: study.id, role, researcher };
+    return { studyId, role, researcher };
   }
 
   app.openapi(listRoute, async (c) => {
-    const found = await studyFor(c, c.req.valid("param").slug);
+    const found = await studyFor(c, c.req.valid("param").studyId);
     if ("problem" in found) {
       return found.problem;
     }
@@ -152,7 +171,7 @@ export function createCommonsAdminRoutes({
   });
 
   app.openapi(createGrantRoute, async (c) => {
-    const found = await studyFor(c, c.req.valid("param").slug);
+    const found = await studyFor(c, c.req.valid("param").studyId);
     if ("problem" in found) {
       return found.problem;
     }
@@ -188,8 +207,8 @@ export function createCommonsAdminRoutes({
   });
 
   app.openapi(revokeRoute, async (c) => {
-    const { slug, grantId } = c.req.valid("param");
-    const found = await studyFor(c, slug);
+    const { studyId, grantId } = c.req.valid("param");
+    const found = await studyFor(c, studyId);
     if ("problem" in found) {
       return found.problem;
     }
@@ -210,6 +229,30 @@ export function createCommonsAdminRoutes({
     return revoked
       ? c.json({ ok: true as const }, 200)
       : c.json({ error: "That isn't one of this study's grants." }, 404);
+  });
+
+  app.openapi(worldsRoute, async (c) => {
+    const found = await studyFor(c, c.req.valid("param").studyId);
+    if ("problem" in found) {
+      return found.problem;
+    }
+    const rows = await db
+      .select({ world: schema.worlds })
+      .from(schema.worlds)
+      .innerJoin(schema.studyVersions, eq(schema.studyVersions.id, schema.worlds.studyVersionId))
+      .where(and(eq(schema.studyVersions.studyId, found.studyId), isNotNull(schema.worlds.size)))
+      .orderBy(desc(schema.worlds.id));
+    const now = clock();
+    const worlds = [];
+    for (const { world } of rows) {
+      if (isMade(world)) {
+        worlds.push({
+          ...(await describeWorld(db, world, now)),
+          madeAt: madeAt(world.id).toISOString(),
+        });
+      }
+    }
+    return c.json({ worlds }, 200);
   });
 
   return app;

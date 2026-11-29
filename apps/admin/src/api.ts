@@ -126,6 +126,8 @@ export interface TeamLimits {
   starterBudgetUsd?: number;
   uploadsGb?: number;
   videosGb?: number;
+  /** Whether the lab may make commons grants. */
+  commons?: boolean;
 }
 
 /** A lab's own Claude key, by its last characters, and what it's spent (ADR 71). */
@@ -183,6 +185,8 @@ export interface StudySummary {
     frozenAt: string | null;
     participants: number;
     conditions: string[];
+    /** Whether its worlds are made on request, through a commons grant. */
+    madeOnRequest: boolean;
     tests: { scenarios: number; latest: ScenarioRun | null };
   }[];
   /** Whether launching a version whose scenario tests haven't passed warns first. */

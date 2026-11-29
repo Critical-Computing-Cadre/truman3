@@ -14,6 +14,7 @@ import "./index.css";
 import { AgentPage } from "./pages/AgentPage.tsx";
 import { BeatsPage } from "./pages/BeatsPage.tsx";
 import { CastPage } from "./pages/CastPage.tsx";
+import { CommonsPage } from "./pages/CommonsPage.tsx";
 import { CommunityPage } from "./pages/CommunityPage.tsx";
 import { DraftPage } from "./pages/DraftPage.tsx";
 import { LabPage } from "./pages/LabPage.tsx";
@@ -204,6 +205,12 @@ const recruitRoute = createRoute({
   component: RecruitPage,
 });
 
+const commonsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/studies/$studyId/commons",
+  component: CommonsPage,
+});
+
 const prolificRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/studies/$studyId/prolific",
@@ -261,6 +268,7 @@ const router = createRouter({
     monitorRoute,
     prolificRoute,
     recruitRoute,
+    commonsRoute,
     tokensRoute,
     operatorRoute,
     libraryRoute,

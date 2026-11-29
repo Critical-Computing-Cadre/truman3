@@ -82,11 +82,15 @@ flow: [{ step: feed }, { step: exit }]
     if (result.status === "failed") {
       throw new Error(result.issues.map((issue) => issue.message).join("\n"));
     }
+    const [saved] = await database.db
+      .select({ id: schema.studies.id })
+      .from(schema.studies)
+      .where(eq(schema.studies.slug, slug));
     const admin = (method: string, url: string, body?: object) =>
       json(method, url, { cookie }, body);
     /** Makes a grant for the study and returns its token. */
     const grant = async (name = "test", days?: number) => {
-      const response = await admin("POST", `/admin/studies/${slug}/commons-grants`, {
+      const response = await admin("POST", `/admin/studies/${saved?.id}/commons-grants`, {
         name,
         ...(days ? { days } : {}),
       });
@@ -94,15 +98,12 @@ flow: [{ step: feed }, { step: exit }]
       return made;
     };
     const launch = () => admin("POST", `/admin/versions/${result.studyVersionId}/launch`);
-    const [saved] = await database.db
-      .select({ id: schema.studies.id })
-      .from(schema.studies)
-      .where(eq(schema.studies.slug, slug));
     const stop = () => admin("POST", `/admin/studies/${saved?.id}/stop`);
     return {
       id,
       teamId,
       slug,
+      studyId: saved?.id as string,
       versionId: result.studyVersionId,
       cookie,
       admin,
