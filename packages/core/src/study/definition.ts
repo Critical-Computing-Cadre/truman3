@@ -4,7 +4,7 @@ import { ACCENT_PATTERN } from "../color.ts";
 import { FEATURE_KEYS } from "../features/catalog.ts";
 import { MAX_DECOR_ADDED, MAX_DECOR_LABEL } from "../features/decor.ts";
 import { LAYOUT_KEYS, TEMPLATE_KEYS } from "../features/templates.ts";
-import { videoDetailsSchema } from "../feed.ts";
+import { streamSchema, videoDetailsSchema } from "../feed.ts";
 import { COMMENT_SORTS, FEED_SORTS } from "../orders.ts";
 import { flairSchema, pollSchema } from "../polls-flair.ts";
 import { linkSchema, PIN_PLACES, POST_TAGS } from "../post-extras.ts";
@@ -446,6 +446,8 @@ export const postDefinitionSchema = z.object({
   videoDetails: videoDetailsSchema.optional(),
   /** Whether this video always or never has a pre-roll ad, whatever the study's `every` (ADR 97). */
   preroll: z.enum(["always", "never"]).optional(),
+  /** Makes it a stream on a live stream site: which visit it's on, and where it starts (ADR 112). */
+  stream: streamSchema.optional(),
   /** The key of the one space it belongs to, if any. */
   space: z.string().min(1).optional(),
   /** Where it links to, on a platform with link posts. */

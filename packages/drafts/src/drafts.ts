@@ -249,6 +249,7 @@ async function itemsOfVersion(
                   ...(item.baseQuotes ? { quotes: item.baseQuotes } : {}),
                   ...optional("ad", item.adLabel),
                   ...optional("preroll", item.preroll),
+                  ...optional("stream", item.stream),
                   ...(item.likedByActorId ? { likedById: asId(item.likedByActorId) } : {}),
                   ...optional("place", item.place),
                   ...(item.taggedActorIds.length > 0

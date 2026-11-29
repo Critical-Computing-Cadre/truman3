@@ -1,4 +1,4 @@
-import type { Attachment, Flair, Poll } from "@truman3/core";
+import type { Attachment, Flair, Poll, Stream } from "@truman3/core";
 import { type SQL, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -632,6 +632,8 @@ export const content = pgTable(
     adLabel: text("ad_label"),
     /** Whether this video always or never has a pre-roll ad, whatever the study says (ADR 97). */
     preroll: text().$type<"always" | "never">(),
+    /** Makes a post a stream on a live stream site: its visit, where it starts, its viewers (ADR 112). */
+    stream: jsonb().$type<Stream>(),
     baseViews: integer("base_views").notNull().default(0),
     baseReposts: integer("base_reposts").notNull().default(0),
     baseQuotes: integer("base_quotes").notNull().default(0),

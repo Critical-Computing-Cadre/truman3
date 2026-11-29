@@ -10,6 +10,9 @@
 /** Up to 10 minutes, and 200 MB (Dominic's answer, 2026-11-18). */
 export const MAX_VIDEO_SECONDS = 10 * 60;
 export const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+/** A stream on a live stream site can be an hour, and 1 GB (Dominic's answer, 2026-11-28). */
+export const MAX_STREAM_SECONDS = 60 * 60;
+export const MAX_STREAM_BYTES = 1024 * 1024 * 1024;
 
 export interface VideoInfo {
   seconds: number;
@@ -176,12 +179,19 @@ export async function readVideoInfo(
 }
 
 /** Checks a video against Truman's limits, after `readVideoInfo` has said it's playable. */
-export function videoLimitProblem(info: VideoInfo, bytes: number): string | null {
-  if (bytes > MAX_VIDEO_BYTES) {
-    return `It's ${Math.ceil(bytes / 1024 / 1024)} MB. Videos can be up to ${MAX_VIDEO_BYTES / 1024 / 1024} MB.`;
+export function videoLimitProblem(
+  info: VideoInfo,
+  bytes: number,
+  { stream = false }: { stream?: boolean } = {},
+): string | null {
+  const maxBytes = stream ? MAX_STREAM_BYTES : MAX_VIDEO_BYTES;
+  const maxSeconds = stream ? MAX_STREAM_SECONDS : MAX_VIDEO_SECONDS;
+  const what = stream ? "A stream" : "Videos";
+  if (bytes > maxBytes) {
+    return `It's ${Math.ceil(bytes / 1024 / 1024)} MB. ${what} can be up to ${maxBytes / 1024 / 1024} MB.`;
   }
-  if (info.seconds > MAX_VIDEO_SECONDS) {
-    return `It's ${Math.ceil(info.seconds / 60)} minutes long. Videos can be up to ${MAX_VIDEO_SECONDS / 60} minutes.`;
+  if (info.seconds > maxSeconds) {
+    return `It's ${Math.ceil(info.seconds / 60)} minutes long. ${what} can be up to ${maxSeconds / 60} minutes.`;
   }
   return null;
 }

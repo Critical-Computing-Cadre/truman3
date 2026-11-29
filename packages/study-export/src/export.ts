@@ -1008,6 +1008,7 @@ export async function exportStudy(
         "lasts_ms",
         "liked_by",
         "place",
+        "stream",
         "tagged",
         "highlight",
         "close_friends",
@@ -1058,6 +1059,7 @@ export async function exportStudy(
         lasts_ms: item.lastsMs ?? "",
         liked_by: item.likedByActorId ? actorLabel(item.likedByActorId) : "",
         place: safeText(item.place),
+        stream: item.stream ? JSON.stringify(item.stream) : "",
         tagged: [
           ...item.taggedActorIds.map(actorLabel),
           ...(item.tagsParticipant ? [PARTICIPANT_TAG] : []),
@@ -1445,6 +1447,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
     ["lasts_ms", "For a story, how long it lasts. Empty is a day"],
     ["liked_by", 'Someone in the cast a post says liked it, as in "Liked by ... and others"'],
     ["place", "Where a post says it was, written by the study or by a participant"],
+    [
+      "stream",
+      "For a stream on a live stream site, as JSON: which visit it was on, how many minutes in it was when the participant arrived, the viewer counts it showed, and its category",
+    ],
     [
       "tagged",
       "People tagged in a post, separated by |. {participant} is whoever took part, tagged by the study",

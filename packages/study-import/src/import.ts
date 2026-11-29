@@ -194,7 +194,13 @@ export async function describeVideos(
 ): Promise<{ study: StudyDefinition; issues: StudyIssue[] }> {
   const issues: StudyIssue[] = [];
   /** What a stored video says about itself, or why it can't be used. */
-  const describe = async (name: string, from: string, source?: { file: string; row: number }) => {
+  const describe = async (
+    name: string,
+    from: string,
+    source?: { file: string; row: number },
+    /** A stream can be longer and larger than other videos (ADR 112). */
+    stream = false,
+  ) => {
     const key = mediaKeys.get(path.join(MEDIA_FOLDERS.posts, name)) ?? name;
     if (/^https?:/.test(key) || !(await storage.exists(key))) {
       return { key, details: undefined };
@@ -204,7 +210,7 @@ export async function describeVideos(
       (offset, length) => storage.getRange(key, offset, length),
       size,
     );
-    const problem = read.ok ? videoLimitProblem(read.info, size) : read.reason;
+    const problem = read.ok ? videoLimitProblem(read.info, size, { stream }) : read.reason;
     if (problem || !read.ok) {
       issues.push({
         severity: "error",
@@ -224,7 +230,7 @@ export async function describeVideos(
       if (!post.video || !key || /^https?:/.test(key)) {
         return post;
       }
-      const { details } = await describe(post.video, "", post.source);
+      const { details } = await describe(post.video, "", post.source, post.stream !== undefined);
       return details ? { ...post, videoDetails: details } : post;
     }),
   );
@@ -550,6 +556,7 @@ export async function freezeStudy(
           baseQuotes: post.quotes ?? 0,
           adLabel: post.ad,
           preroll: post.preroll ?? null,
+          stream: post.stream ?? null,
           likedByActorId: post.likedBy ? actorId(post.likedBy) : null,
           place: post.place ?? null,
           taggedActorIds: (post.tagged ?? [])

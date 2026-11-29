@@ -92,6 +92,12 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     error("A live stream site is one participant to a world for now. Take out worlds.");
   }
 
+  if (siteLayout === "live" && !study.posts.some((post) => post.stream?.visit === 1)) {
+    warning(
+      "No stream is on at a participant's first visit, so every channel will be offline when they arrive. Give one streamVisit 1.",
+    );
+  }
+
   // Shared worlds (ADR 67).
   if (worldsOnArrival(settings)?.waitMinutes === 0) {
     warning(
@@ -538,6 +544,27 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   const posts = new Map<string, StudyDefinition["posts"][number]>();
   for (const post of study.posts) {
     const label = `Post "${post.ref}"`;
+    if (post.stream) {
+      if (siteLayout !== "live") {
+        error(
+          `${label} is a stream, which only a Live stream site plays. Take out its stream columns, or choose that kind of site.`,
+          post.source,
+        );
+      }
+      if (!post.video) {
+        error(`${label} is a stream, so it needs a video.`, post.source);
+      }
+      if (!post.title) {
+        error(`${label} is a stream, so it needs a title.`, post.source);
+      }
+      const seconds = post.videoDetails?.seconds;
+      if (seconds !== undefined && post.stream.minutesIn * 60 >= seconds) {
+        error(
+          `${label} starts ${post.stream.minutesIn} minutes in, but its video is ${Math.round(seconds / 60)} minutes long, so it would be over before anyone arrived.`,
+          post.source,
+        );
+      }
+    }
     if (posts.has(post.ref)) {
       error(`The post ID "${post.ref}" is used more than once.`, post.source);
     }

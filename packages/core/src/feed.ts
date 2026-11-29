@@ -181,6 +181,23 @@ export const videoDetailsSchema = z.object({
   hasSound: z.boolean().optional(),
 });
 
+/**
+ * What makes a post a stream, on a live stream site (ADR 112): which of the participant's visits
+ * it's on, and how far in it is when they arrive. From there it runs on the real clock.
+ */
+export const streamSchema = z.strictObject({
+  /** Which visit it's on, from 1. */
+  visit: z.number().int().min(1),
+  /** How far in it is when they arrive, in minutes. Negative means it starts that long after. */
+  minutesIn: z.number().min(-60).max(60).default(0),
+  /** How many it says are watching as it starts, and as it ends. Leave the second out to hold steady. */
+  viewersFrom: z.number().int().nonnegative().default(0),
+  viewersTo: z.number().int().nonnegative().optional(),
+  /** What it's filed under, such as "Just chatting". */
+  category: z.string().min(1).max(60).optional(),
+});
+export type Stream = z.infer<typeof streamSchema>;
+
 /** A file on a post: a photo, or a video with a picture to show before it plays (ADR 24, 94). */
 export const attachmentSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("image"), key: z.string() }),

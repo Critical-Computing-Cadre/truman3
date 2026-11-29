@@ -90,6 +90,11 @@ export const POSTS: CsvSpec = {
     "views",
     "likedBy",
     "place",
+    "streamVisit",
+    "streamMinutesIn",
+    "streamViewersFrom",
+    "streamViewersTo",
+    "streamCategory",
     "tagged",
     "likes",
     "ups",
@@ -317,6 +322,50 @@ export function readStudyTables(
     return Number(value);
   };
 
+  /** A post's stream columns, as its `stream`. Giving any of them without a visit is a mistake. */
+  const streamFrom = (cells: Record<string, string | undefined>, row: number) => {
+    const visit = wholeNumber(cells.streamVisit, "streamVisit", "posts.csv", row);
+    const others = [
+      cells.streamMinutesIn,
+      cells.streamViewersFrom,
+      cells.streamViewersTo,
+      cells.streamCategory,
+    ];
+    if (visit === undefined) {
+      if (!cells.streamVisit && others.some(Boolean)) {
+        rowError(
+          "posts.csv",
+          row,
+          "This has stream columns filled in but no streamVisit. A stream says which visit it's on, from 1.",
+        );
+      }
+      return {};
+    }
+    let minutesIn: number | undefined;
+    if (cells.streamMinutesIn) {
+      if (/^-?\d+(\.\d+)?$/.test(cells.streamMinutesIn)) {
+        minutesIn = Number(cells.streamMinutesIn);
+      } else {
+        rowError(
+          "posts.csv",
+          row,
+          `"${cells.streamMinutesIn}" in streamMinutesIn isn't a number of minutes, like 12 or -4.5.`,
+        );
+      }
+    }
+    const viewersTo = wholeNumber(cells.streamViewersTo, "streamViewersTo", "posts.csv", row);
+    return {
+      stream: {
+        visit,
+        minutesIn: minutesIn ?? 0,
+        viewersFrom:
+          wholeNumber(cells.streamViewersFrom, "streamViewersFrom", "posts.csv", row) ?? 0,
+        ...(viewersTo === undefined ? {} : { viewersTo }),
+        ...(cells.streamCategory ? { category: cells.streamCategory } : {}),
+      },
+    };
+  };
+
   // Someone's karma can go below zero, as it can on a real forum.
   /** "yes" means everyone starts out following them, and anything else names conditions. */
   const startsFollowedFrom = (value: string | undefined) => {
@@ -532,6 +581,7 @@ export function readStudyTables(
       ...optional("views", wholeNumber(cells.views, "views", "posts.csv", row)),
       ...optional("likedBy", cells.likedBy || undefined),
       ...optional("place", cells.place || undefined),
+      ...streamFrom(cells, row),
       ...listOf("tagged", cells.tagged),
       ...optional("likes", wholeNumber(cells.likes, "likes", "posts.csv", row)),
       ...optional("ups", wholeNumber(cells.ups, "ups", "posts.csv", row)),

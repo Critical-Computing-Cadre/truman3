@@ -1068,3 +1068,50 @@ describe("a live stream site", () => {
     expect(hasErrors(validateStudy(definition))).toBe(true);
   });
 });
+
+describe("streams", () => {
+  const live = (posts: unknown[], overrides: Record<string, unknown> = {}) =>
+    study({
+      settings: settings({ platform: { style: "mixed", template: "liveStream" }, ...overrides }),
+      posts,
+    });
+  const stream = {
+    ref: "s1",
+    title: "Launch day",
+    body: "",
+    actor: "ann",
+    timeMs: 0,
+    video: "launch.mp4",
+    videoDetails: { seconds: 600 },
+    stream: { visit: 1, minutesIn: 2 },
+  };
+
+  it("is fine with a video, a title, and a visit", () => {
+    expect(messages(live([stream])).filter((message) => /stream/i.test(message))).toEqual([]);
+  });
+
+  it("needs a video and a title", () => {
+    const found = messages(live([{ ...stream, video: undefined, title: undefined }]));
+    expect(found).toContain('Post "s1" is a stream, so it needs a video.');
+    expect(found).toContain('Post "s1" is a stream, so it needs a title.');
+  });
+
+  it("can't start past its own end", () => {
+    expect(messages(live([{ ...stream, stream: { visit: 1, minutesIn: 11 } }]))).toContain(
+      'Post "s1" starts 11 minutes in, but its video is 10 minutes long, so it would be over before anyone arrived.',
+    );
+  });
+
+  it("only belongs on a live stream site", () => {
+    expect(messages(study({ posts: [stream] }))).toContain(
+      'Post "s1" is a stream, which only a Live stream site plays. Take out its stream columns, or choose that kind of site.',
+    );
+  });
+
+  it("warns when a live stream site has nothing on at the first visit", () => {
+    expect(messages(live([{ ...stream, stream: { visit: 2 } }]))).toContain(
+      "No stream is on at a participant's first visit, so every channel will be offline when they arrive. Give one streamVisit 1.",
+    );
+    expect(messages(live([stream])).join("\n")).not.toContain("first visit");
+  });
+});

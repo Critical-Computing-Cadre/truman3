@@ -51,8 +51,10 @@ export {
   questionAnswerSchema,
   type SpaceView,
   type StoryGroup,
+  type Stream,
   spaceViewSchema,
   storyGroupSchema,
+  streamSchema,
   thumbnailKeyOf,
   thumbnailOf,
   videoDetailsSchema,
@@ -112,6 +114,8 @@ export {
 } from "./teams.ts";
 export { withoutTrailing } from "./trailing.ts";
 export {
+  MAX_STREAM_BYTES,
+  MAX_STREAM_SECONDS,
   MAX_VIDEO_BYTES,
   MAX_VIDEO_SECONDS,
   PLAYABLE_CODECS,

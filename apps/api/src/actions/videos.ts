@@ -1,6 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Readable, Transform } from "node:stream";
-import { MAX_VIDEO_BYTES, readVideoInfo, type VideoInfo, videoLimitProblem } from "@truman3/core";
+import {
+  MAX_STREAM_BYTES,
+  MAX_VIDEO_BYTES,
+  readVideoInfo,
+  type VideoInfo,
+  videoLimitProblem,
+} from "@truman3/core";
 import type { Storage } from "@truman3/storage";
 
 export const MAX_CAPTIONS_BYTES = 1024 * 1024;
@@ -49,14 +55,17 @@ export async function storeStudyVideo(
   storage: Storage,
   body: ReadableStream<Uint8Array>,
   length: number,
+  /** A stream on a live stream site can be an hour and 1 GB (ADR 112). */
+  { stream = false }: { stream?: boolean } = {},
 ): Promise<StoredVideo> {
   if (!Number.isInteger(length) || length <= 0) {
     return { ok: false, reason: "It's empty." };
   }
-  if (length > MAX_VIDEO_BYTES) {
+  const maxBytes = stream ? MAX_STREAM_BYTES : MAX_VIDEO_BYTES;
+  if (length > maxBytes) {
     return {
       ok: false,
-      reason: `It's ${Math.ceil(length / 1024 / 1024)} MB. Videos can be up to ${MAX_VIDEO_BYTES / 1024 / 1024} MB.`,
+      reason: `It's ${Math.ceil(length / 1024 / 1024)} MB. ${stream ? "A stream" : "Videos"} can be up to ${maxBytes / 1024 / 1024} MB.`,
     };
   }
 
@@ -92,7 +101,7 @@ export async function storeStudyVideo(
       (offset, count) => storage.getRange(waiting, offset, count),
       length,
     );
-    const problem = read.ok ? videoLimitProblem(read.info, length) : read.reason;
+    const problem = read.ok ? videoLimitProblem(read.info, length, { stream }) : read.reason;
     if (!read.ok || problem) {
       return { ok: false, reason: problem ?? "It isn't an MP4 video." };
     }

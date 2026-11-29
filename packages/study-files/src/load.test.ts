@@ -499,3 +499,48 @@ describe("stories.csv", () => {
     expect(definition?.stories[1]?.closeFriends).toBeUndefined();
   });
 });
+
+describe("streams", () => {
+  const files = (
+    row: string,
+    header = "id,title,body,actor,time,video,streamVisit,streamMinutesIn,streamViewersFrom,streamViewersTo,streamCategory",
+  ) => ({
+    "study.yaml": YAML,
+    "actors.csv": "username,name\nann,Ann\n",
+    "posts.csv": `${header}\n${row}\n`,
+  });
+
+  it("reads which visit a stream is on, where it starts, and its viewers", () => {
+    const { definition } = loadStudyFolder(
+      folder(files("1,Launch day,,ann,0:00,launch.mp4,2,12.5,900,1400,Just chatting")),
+    );
+    expect(definition?.posts[0]?.stream).toEqual({
+      visit: 2,
+      minutesIn: 12.5,
+      viewersFrom: 900,
+      viewersTo: 1400,
+      category: "Just chatting",
+    });
+  });
+
+  it("fills in what's left out, and leaves an ordinary post alone", () => {
+    const { definition } = loadStudyFolder(
+      folder({
+        ...files("1,Launch day,,ann,0:00,launch.mp4,1,,,,"),
+        "posts.csv":
+          "id,title,body,actor,time,video,streamVisit\n1,Launch day,,ann,0:00,launch.mp4,1\n2,,hello,ann,0:00,,\n",
+      }),
+    );
+    expect(definition?.posts[0]?.stream).toEqual({ visit: 1, minutesIn: 0, viewersFrom: 0 });
+    expect(definition?.posts[1]).not.toHaveProperty("stream");
+  });
+
+  it("says so when a number isn't one, or a stream's other columns have no visit", () => {
+    expect(messagesFor(files("1,T,,ann,0:00,launch.mp4,first,,,,")).join("\n")).toContain(
+      "streamVisit",
+    );
+    expect(messagesFor(files("1,T,,ann,0:00,launch.mp4,,5,,,")).join("\n")).toContain(
+      "streamVisit",
+    );
+  });
+});
