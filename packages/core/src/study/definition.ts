@@ -269,15 +269,21 @@ export const studySettingsSchema = z.strictObject({
    * people, and starts when it's full or when `waitMinutes` have passed since its first person
    * joined, with whoever's there. Everyone in a world is in its condition. Without this, everyone
    * has a world of their own. See ADR 67.
+   *
+   * Or `made: on-request`: its shared worlds are made ahead of time by something holding a commons
+   * grant, each with its own size and times, and people arrive through a join link. See ADR 110.
    */
   worlds: z
-    .strictObject({
-      size: z.number().int().min(2).max(500),
-      waitMinutes: z
-        .number()
-        .min(0)
-        .max(24 * 60),
-    })
+    .union([
+      z.strictObject({
+        size: z.number().int().min(2).max(500),
+        waitMinutes: z
+          .number()
+          .min(0)
+          .max(24 * 60),
+      }),
+      z.strictObject({ made: z.literal("on-request") }),
+    ])
     .optional(),
   entry: z.strictObject({
     /** The URL parameter holding the participant's recruitment ID, e.g. PROLIFIC_PID. */
@@ -706,6 +712,14 @@ export const studyDefinitionSchema = z.object({
 });
 
 export type StudySettings = z.infer<typeof studySettingsSchema>;
+
+/** Whether a study's shared worlds are made ahead of time through a commons grant (ADR 110). */
+export const madeOnRequest = (settings: Pick<StudySettings, "worlds">): boolean =>
+  settings.worlds !== undefined && "made" in settings.worlds;
+
+/** A study's size and wait for worlds that fill as people arrive (ADR 67), if that's how it works. */
+export const worldsOnArrival = (settings: Pick<StudySettings, "worlds">) =>
+  settings.worlds !== undefined && "size" in settings.worlds ? settings.worlds : undefined;
 export type StudyDefinition = z.infer<typeof studyDefinitionSchema>;
 export type ActorDefinition = z.infer<typeof actorDefinitionSchema>;
 export type SpaceDefinition = z.infer<typeof spaceDefinitionSchema>;

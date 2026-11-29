@@ -1128,6 +1128,8 @@ function SharedWorldsField({
   value: DraftSections["conditions"]["worlds"];
   set: (value: DraftSections["conditions"]["worlds"]) => void;
 }) {
+  const onArrival = value && "size" in value ? value : undefined;
+  const made = value !== undefined && "made" in value;
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">Shared worlds</legend>
@@ -1153,6 +1155,24 @@ function SharedWorldsField({
         .
       </Hint>
       {value && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={made}
+            onChange={(event) =>
+              set(event.target.checked ? { made: "on-request" } : { size: 6, waitMinutes: 10 })
+            }
+          />
+          Worlds are made for this study (a commons)
+        </label>
+      )}
+      {made && (
+        <Hint>
+          Something holding a commons grant makes each world, with its own size and times, and
+          people arrive through a join link it gives you.
+        </Hint>
+      )}
+      {onArrival && (
         <div className="flex flex-wrap gap-4">
           <label className={labelClass}>
             People in a world
@@ -1161,8 +1181,8 @@ function SharedWorldsField({
               min="2"
               max="500"
               step="1"
-              value={value.size}
-              onChange={(event) => set({ ...value, size: Number(event.target.value) })}
+              value={onArrival.size}
+              onChange={(event) => set({ ...onArrival, size: Number(event.target.value) })}
               className={`${input} w-24`}
             />
           </label>
@@ -1173,8 +1193,8 @@ function SharedWorldsField({
               min="0"
               max="1440"
               step="1"
-              value={value.waitMinutes}
-              onChange={(event) => set({ ...value, waitMinutes: Number(event.target.value) })}
+              value={onArrival.waitMinutes}
+              onChange={(event) => set({ ...onArrival, waitMinutes: Number(event.target.value) })}
               className={`${input} w-24`}
             />
           </label>

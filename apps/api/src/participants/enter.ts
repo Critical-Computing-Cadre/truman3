@@ -6,6 +6,7 @@ import {
   pickUniformArm,
   type StudySettings,
   studySettingsSchema,
+  worldsOnArrival,
 } from "@truman3/core";
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
@@ -217,7 +218,7 @@ async function joinSharedWorld(
   tx: Transaction,
   version: VersionRow,
   settings: StudySettings,
-  shared: NonNullable<StudySettings["worlds"]>,
+  shared: NonNullable<ReturnType<typeof worldsOnArrival>>,
   participantId: string,
   now: Date,
 ) {
@@ -293,8 +294,9 @@ async function enroll(
   participantId: string,
   now: Date,
 ) {
-  const joined = settings.worlds
-    ? await joinSharedWorld(tx, version, settings, settings.worlds, participantId, now)
+  const onArrival = worldsOnArrival(settings);
+  const joined = onArrival
+    ? await joinSharedWorld(tx, version, settings, onArrival, participantId, now)
     : {
         condition: await assignCondition(tx, version, settings, participantId),
         world: await createWorld(tx, version, participantId, now),

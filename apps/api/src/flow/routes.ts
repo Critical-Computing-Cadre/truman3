@@ -9,6 +9,7 @@ import {
   platformFor,
   prerollsFor,
   VIDEO_SOUNDS,
+  worldsOnArrival,
 } from "@truman3/core";
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { feedSettingsFor } from "@truman3/feed";
@@ -422,7 +423,7 @@ export function createFlowRoutes({
                   .from(schema.worldMemberships)
                   .where(eq(schema.worldMemberships.worldId, context.worldId))
               )[0]?.total ?? 0,
-            size: context.settings.worlds?.size ?? 0,
+            size: worldsOnArrival(context.settings)?.size ?? 0,
             startsBy: context.worldStartedAt.toISOString(),
           }
         : null;
