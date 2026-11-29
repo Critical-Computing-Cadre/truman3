@@ -101,6 +101,7 @@ export {
 } from "./post-extras.ts";
 export { hasHashtag, type TextPiece, textPieces } from "./post-text.ts";
 export { createRandom, pickFrom, shuffled } from "./random.ts";
+export { type StreamStatus, streamAt, viewersAt } from "./streams.ts";
 export { type CurrentFlowStep, canLeaveFeed, currentFlowStep } from "./study/flow.ts";
 export * from "./study/index.ts";
 export {

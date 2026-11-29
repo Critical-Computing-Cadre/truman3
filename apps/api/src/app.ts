@@ -43,6 +43,7 @@ import {
 } from "./participants/routes.ts";
 import { realClock } from "./participants/session.ts";
 import { worldGate } from "./participants/world-gate.ts";
+import { createStreamRoutes } from "./streams/routes.ts";
 
 const readinessResponseSchema = z.object({
   status: z.enum(["ok", "unavailable"]),
@@ -128,6 +129,7 @@ export function createApp({
   app.route("/", createActionRoutes(participantDependencies));
   app.route("/", createQuestionRoutes(participantDependencies));
   app.route("/", createFlowRoutes(participantDependencies));
+  app.route("/", createStreamRoutes(participantDependencies));
   // Before any admin route, so an agent can't reach what's for people only.
   app.use("/admin/*", agentLimits);
   app.route("/", createAdminRoutes(participantDependencies));
