@@ -58,6 +58,15 @@ describe("the setting", () => {
     expect(moved.status).toBe(404);
   });
 
+  it("doesn't count a grant's calls on a simulation copy, where a run makes far more", async () => {
+    const { call } = await setUp();
+    const statuses = new Set<number>();
+    for (let n = 0; n < 700; n++) {
+      statuses.add((await call("GET", "/about")).status);
+    }
+    expect([...statuses]).toEqual([200]);
+  });
+
   it("opens it on a simulation copy", async () => {
     const { call } = await setUp();
     const about = await body<{ doors: { clock: boolean } }>(await call("GET", "/about"));

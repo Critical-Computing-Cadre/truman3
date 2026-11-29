@@ -292,7 +292,8 @@ export function createCommonsRoutes(
     if (!grant) {
       return refuse(c, 401, "no-grant", "This needs a commons grant that works.");
     }
-    if (!allow(grant.id)) {
+    // A simulated line makes far more calls than this in a minute, so a copy doesn't count them.
+    if (!simulation && !allow(grant.id)) {
       return refuse(
         c,
         429,

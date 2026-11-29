@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { databaseNameOf, mayDrop, simulationDatabaseUrl } from "./simulation.ts";
+
+describe("the simulation copy's database", () => {
+  it("is the same server and login as DATABASE_URL, with _simulation on the name", () => {
+    expect(simulationDatabaseUrl("postgres://u:p@h:5432/truman")).toBe(
+      "postgres://u:p@h:5432/truman_simulation",
+    );
+    expect(simulationDatabaseUrl("postgres://u:p@h:5432/truman?sslmode=require")).toBe(
+      "postgres://u:p@h:5432/truman_simulation?sslmode=require",
+    );
+  });
+
+  it("isn't made from an address that's already one, or that names no database", () => {
+    expect(() => simulationDatabaseUrl("postgres://u:p@h:5432/truman_simulation")).toThrow(
+      "already",
+    );
+    expect(() => simulationDatabaseUrl("postgres://u:p@h:5432/")).toThrow("database");
+  });
+
+  it("is only dropped if its name ends in _simulation, and is plain enough to quote", () => {
+    expect(databaseNameOf("postgres://u:p@h:5432/truman_simulation")).toBe("truman_simulation");
+    expect(mayDrop("truman_simulation")).toBe(true);
+    expect(mayDrop("truman")).toBe(false);
+    expect(mayDrop("truman_simulation_old")).toBe(false);
+    expect(mayDrop('x"; drop database truman; --_simulation')).toBe(false);
+    expect(mayDrop("_simulation")).toBe(false);
+  });
+});
