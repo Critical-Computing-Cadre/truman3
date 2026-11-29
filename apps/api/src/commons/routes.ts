@@ -30,7 +30,15 @@ import { makeJoinLink } from "./join-links.ts";
 import { readRecord } from "./record.ts";
 import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
 import { atWorldTime } from "./world-clock.ts";
-import { changeWorld, describeWorld, findMadeWorld, makeWorld, timeIn } from "./worlds.ts";
+import {
+  changeWorld,
+  describeWorld,
+  findMadeWorld,
+  inTurn,
+  makeWorld,
+  moveClock,
+  timeIn,
+} from "./worlds.ts";
 
 /**
  * What Truman offers something outside it that holds a commons grant, under /commons/v0. The
@@ -105,6 +113,26 @@ const changeWorldRoute = (action: "pause" | "resume" | "close", summary: string)
     request: { params: worldParams },
     responses: worldReply,
   });
+
+const moveClockRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/worlds/{worldId}/clock",
+  summary: "Move a simulated world's clock forward. What came due on the way happens, in order",
+  security: [{ grant: [] }],
+  request: {
+    params: worldParams,
+    body: {
+      required: true,
+      content: {
+        "application/json": {
+          // A moment with its offset, such as 2027-03-01T09:00:00Z.
+          schema: z.object({ to: z.iso.datetime({ offset: true }) }),
+        },
+      },
+    },
+  },
+  responses: worldReply,
+});
 
 const makeJoinLinkRoute = createRoute({
   method: "post",
@@ -234,6 +262,7 @@ export function createCommonsRoutes(
     clock = realClock,
     hosted = false,
     simulation = false,
+    writer = null,
     participantAppUrl = "http://localhost:5180",
     participantDomains,
     participantDomainDefault,
@@ -330,6 +359,34 @@ export function createCommonsRoutes(
     });
   }
 
+  // Only a simulation copy has a clock to move (ADR 116). Anywhere else there's no such route.
+  if (simulation) {
+    app.openapi(moveClockRoute, async (c) => {
+      const moved = await moveClock(
+        db,
+        c.get("grant"),
+        c.req.valid("param").worldId,
+        new Date(c.req.valid("json").to),
+        { writer },
+      );
+      if (moved === "not-found") {
+        return refuse(c, 404, "not-found", NO_SUCH_WORLD);
+      }
+      if (moved === "not-simulated") {
+        return refuse(
+          c,
+          409,
+          "not-simulated",
+          "This world isn't simulated, so it's on the real time, which can't be moved.",
+        );
+      }
+      if (moved === "backwards") {
+        return refuse(c, 409, "clock-backwards", "A world's clock only goes forward.");
+      }
+      return c.json(await describeWorld(db, moved, clock()), 200);
+    });
+  }
+
   app.openapi(makeSeatRoute, async (c) => {
     const grant = c.get("grant");
     const world = await findMadeWorld(db, grant, c.req.valid("param").worldId);
@@ -405,52 +462,63 @@ export function createCommonsRoutes(
       if ("refusal" in found) {
         return found.refusal;
       }
-      const now = timeIn(found.world, clock());
       const asked = c.req.valid("json") as z.infer<typeof ActRequest> | z.infer<typeof LookRequest>;
-      // An action that already happened is answered as it was the first time, whatever has been
-      // paused or closed since. The caller is asking what happened, not to do it again.
-      if (kind === "act" && "clientId" in asked) {
-        const first = await alreadyDone(db, found.context, found.seat, asked.clientId);
-        if (first) {
-          return c.json(first, 200);
+      const answer = async (world: typeof found.world) => {
+        const now = timeIn(world, clock());
+        // An action that already happened is answered as it was the first time, whatever has been
+        // paused or closed since. The caller is asking what happened, not to do it again.
+        if (kind === "act" && "clientId" in asked) {
+          const first = await alreadyDone(db, found.context, found.seat, asked.clientId);
+          if (first) {
+            return c.json(first, 200);
+          }
         }
-      }
-      const stopped = await whyNot(db, found.world, found.seat, now);
-      if (stopped) {
-        return refuse(c, stopped.status, stopped.error, stopped.message);
-      }
-      const entry = found.catalog.find(
-        (candidate) => candidate.name === asked.action && candidate.kind === kind,
-      );
-      if (!entry) {
-        return refuse(
-          c,
-          422,
-          "unknown-action",
-          `This seat has no ${kind === "act" ? "action" : "look"} called "${asked.action}". Its catalog lists what it has.`,
+        const stopped = await whyNot(db, world, found.seat, now);
+        if (stopped) {
+          return refuse(c, stopped.status, stopped.error, stopped.message);
+        }
+        const entry = found.catalog.find(
+          (candidate) => candidate.name === asked.action && candidate.kind === kind,
+        );
+        if (!entry) {
+          return refuse(
+            c,
+            422,
+            "unknown-action",
+            `This seat has no ${kind === "act" ? "action" : "look"} called "${asked.action}". Its catalog lists what it has.`,
+          );
+        }
+        const input = entry.input.safeParse(asked.input);
+        if (!input.success) {
+          return refuse(
+            c,
+            422,
+            "invalid",
+            input.error.issues
+              .map((issue) => [issue.path.join("."), issue.message].filter(Boolean).join(": "))
+              .join("; "),
+          );
+        }
+        const go = () =>
+          kind === "act" && "clientId" in asked
+            ? act({ db, site }, found.context, found.seat, entry, input.data, asked.clientId, now)
+            : look({ db, site }, found.context, found.seat, entry, input.data);
+        // In a simulated world, the routes a seat acts through see the world's time as the clock.
+        const done = await (world.simulated ? atWorldTime(now, go) : go());
+
+        if ("error" in done) {
+          return refuse(c, done.status, done.error, done.message);
+        }
+        return c.json(done, 200);
+      };
+      // In a simulated world one thing happens at a time, so a seat never acts across a move of
+      // the clock. It takes its turn first, and then the world's time as it is by then.
+      if (kind === "act" && found.world.simulated) {
+        return inTurn(found.world.id, async () =>
+          answer((await findMadeWorld(db, c.get("grant"), found.world.id)) ?? found.world),
         );
       }
-      const input = entry.input.safeParse(asked.input);
-      if (!input.success) {
-        return refuse(
-          c,
-          422,
-          "invalid",
-          input.error.issues
-            .map((issue) => [issue.path.join("."), issue.message].filter(Boolean).join(": "))
-            .join("; "),
-        );
-      }
-      const go = () =>
-        kind === "act" && "clientId" in asked
-          ? act({ db, site }, found.context, found.seat, entry, input.data, asked.clientId, now)
-          : look({ db, site }, found.context, found.seat, entry, input.data);
-      // In a simulated world, the routes a seat acts through see the world's time as the clock.
-      const done = await (found.world.simulated ? atWorldTime(now, go) : go());
-      if ("error" in done) {
-        return refuse(c, done.status, done.error, done.message);
-      }
-      return c.json(done, 200);
+      return answer(found.world);
     });
   }
 

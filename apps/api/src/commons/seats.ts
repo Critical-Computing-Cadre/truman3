@@ -95,10 +95,10 @@ export async function makeSeat(
   asked: NewSeat,
   now: Date,
 ): Promise<{ seat: SeatRow } | { problem: string; closed?: true }> {
-  if (asked.kind === "stand-in") {
+  if (asked.kind === "stand-in" && !world.simulated) {
     return {
       problem:
-        "A stand-in plays a participant in a simulated world, and this Truman doesn't run those yet.",
+        "A stand-in plays a participant, so it can only be in a simulated world. This world has real people, or is waiting for them.",
     };
   }
   if (!USERNAME.test(asked.username) || /^\.+$/.test(asked.username)) {

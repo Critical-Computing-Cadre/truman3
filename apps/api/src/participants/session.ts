@@ -195,6 +195,58 @@ export async function loadSeatContext(
   };
 }
 
+/** Who is acting when nobody is: an ID no actor has. */
+export const NO_ONE = "00000000-0000-0000-0000-000000000000";
+
+/** Whether this is a world's own context, with no participant and no seat acting. */
+export const isNobody = (context: ParticipantContext) => context.actorId === NO_ONE;
+
+/**
+ * A made world's context with nobody acting in it, for what the world does by itself: the cast's
+ * beats coming due when a simulated world's clock is moved (ADR 116). It's in the world's
+ * condition, and it's no participant and no seat. Null if the world isn't one made on request.
+ */
+export async function loadNobodyContext(
+  db: Database,
+  worldId: string,
+): Promise<ParticipantContext | null> {
+  const [row] = await db
+    .select({
+      worldId: schema.worlds.id,
+      studyVersionId: schema.worlds.studyVersionId,
+      worldStartedAt: schema.worlds.startedAt,
+      worldMode: schema.worlds.mode,
+      seed: schema.worlds.seed,
+      worldValues: schema.worlds.values,
+      worldPausedAt: schema.worlds.pausedAt,
+      worldClosesAt: schema.worlds.closesAt,
+      worldClosedAt: schema.worlds.closedAt,
+      conditionId: schema.conditions.id,
+      conditionKey: schema.conditions.key,
+      settings: schema.studyVersions.settings,
+    })
+    .from(schema.worlds)
+    .innerJoin(schema.conditions, eq(schema.conditions.id, schema.worlds.conditionId))
+    .innerJoin(schema.studyVersions, eq(schema.studyVersions.id, schema.worlds.studyVersionId))
+    .where(eq(schema.worlds.id, worldId));
+  if (!row) {
+    return null;
+  }
+  const settings = studySettingsSchema.parse(row.settings);
+  return {
+    ...row,
+    participantId: null,
+    externalId: "",
+    actorId: NO_ONE,
+    worldMode: row.worldMode as ParticipantContext["worldMode"],
+    flowPosition: Math.max(
+      0,
+      settings.flow.findIndex(({ step }) => step === "feed"),
+    ),
+    settings,
+  };
+}
+
 /** The signed-in participant for a request, or null. */
 export async function participantFromRequest(
   c: Context,

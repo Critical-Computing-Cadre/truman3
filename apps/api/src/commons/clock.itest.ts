@@ -33,6 +33,7 @@ const refused = async (response: Response, status: number, error: string) => {
 
 type World = {
   id: string;
+  studyVersion: string;
   simulated: boolean;
   state: string;
   now: string;
@@ -295,5 +296,273 @@ describe("real people and simulated worlds", () => {
     expect(await peopleIn(simulated.id)).toBe(0);
     await member(real.id);
     expect(await peopleIn(real.id)).toBe(1);
+  });
+});
+
+const BEATS = `
+beats:
+  - { id: two, when: { time: "2:00" }, do: { action: post, actor: ann, text: Two hours in } }
+  - { id: six, when: { time: "6:00" }, do: { action: post, actor: ann, text: Six hours in } }
+  - { id: after-six, when: { beat: six }, delay: "0:10", do: { action: comment, actor: ann, on: { beat: six }, text: And ten minutes on } }
+  - { id: each, when: { time: "1:00" }, per: participant, do: { action: post, actor: ann, text: For each of you } }
+`;
+
+describe("moving a world's clock", () => {
+  const after = (world: { opensAt: string }, hours: number) =>
+    new Date(Date.parse(world.opensAt) + hours * HOUR).toISOString();
+  const cast = async (call: Call, worldId: string) =>
+    (await record(call, worldId)).filter(({ actor }) => actor.kind === "cast");
+  const beatRuns = (worldId: string) =>
+    t.db.select().from(schema.beatRuns).where(eq(schema.beatRuns.worldId, worldId));
+
+  async function withBeats(beats = BEATS) {
+    const { lab, call } = await setUp(t, { beats });
+    await lab.launch();
+    const make = async (opensIn?: number, more?: Record<string, unknown>) =>
+      body<World & { closesAt: string; arrivalsCloseAt: string }>(
+        await call("POST", "/worlds", simulatedWorld(lab.slug, opensIn, more)),
+      );
+    const move = (world: { id: string }, to: string) =>
+      call("POST", `/worlds/${world.id}/clock`, { to });
+    return { lab, call, make, move };
+  }
+
+  it("refuses a world that isn't simulated, and leaves its time alone", async () => {
+    const { lab, call, move } = await withBeats();
+    const real = await body<World>(await call("POST", "/worlds", t.newWorld(lab.slug)));
+    await refused(await move(real, after(real, 1)), 409, "not-simulated");
+    expect((await body<World>(await call("GET", `/worlds/${real.id}`))).now).toBe(
+      t.now().toISOString(),
+    );
+  });
+
+  it("makes what came due happen, oldest first, each at the time it was due", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    const moved = await body<World>(await move(world, after(world, 7)));
+    expect(moved.now).toBe(after(world, 7));
+    expect(moved.state).toBe("open");
+    const events = await cast(call, world.id);
+    expect(events.map(({ at }) => at)).toEqual([
+      after(world, 2),
+      after(world, 6),
+      after(world, 6 + 10 / 60),
+    ]);
+    expect(events.map(({ payload }) => payload.kind)).toEqual(["post", "post", "comment"]);
+    // A beat for each participant is for nobody here, so it isn't written down at all.
+    expect((await beatRuns(world.id)).map(({ beat }) => beat).sort()).toEqual([
+      "after-six",
+      "six",
+      "two",
+    ]);
+    const rows = await t.db
+      .select({ visibleAt: schema.content.visibleAt })
+      .from(schema.content)
+      .where(eq(schema.content.worldId, world.id));
+    expect(rows.map(({ visibleAt }) => visibleAt?.toISOString()).sort()).toEqual([
+      after(world, 2),
+      after(world, 6),
+      after(world, 6 + 10 / 60),
+    ]);
+
+    // The same move again changes nothing.
+    const again = await body<World>(await move(world, after(world, 7)));
+    expect(again.now).toBe(after(world, 7));
+    expect(await cast(call, world.id)).toHaveLength(3);
+  });
+
+  it("only happens up to where the clock is", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    await body(await move(world, after(world, 3)));
+    expect((await cast(call, world.id)).map(({ at }) => at)).toEqual([after(world, 2)]);
+    await body(await move(world, after(world, 6.1)));
+    expect((await cast(call, world.id)).map(({ at }) => at)).toEqual([
+      after(world, 2),
+      after(world, 6),
+    ]);
+  });
+
+  it("can't go backwards", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    await body(await move(world, after(world, 5)));
+    await refused(await move(world, after(world, 4)), 409, "clock-backwards");
+    expect((await body<World>(await call("GET", `/worlds/${world.id}`))).now).toBe(after(world, 5));
+  });
+
+  it("refuses a time that isn't one", async () => {
+    const { make, move } = await withBeats();
+    const world = await make();
+    await refused(await move(world, "tomorrow"), 422, "invalid");
+    await refused(await move({ id: "nothing-here" }, after(world, 1)), 404, "not-found");
+  });
+
+  it("closes arrivals, and the world, by its own clock", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    const seat = await seatIn(call, world.id);
+    expect((await body<World>(await move(world, after(world, 13)))).state).toBe("running");
+    expect((await seat.post("still here")).status).toBe(200);
+    expect((await body<World>(await move(world, world.closesAt))).state).toBe("closed");
+    await refused(await seat.post("too late"), 409, "world-closed");
+  });
+
+  it("stamps what a seat does after a move with where the clock is", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    const seat = await seatIn(call, world.id);
+    await body(await move(world, after(world, 3)));
+    const done = await body<{ eventId: string; result: { id: string } }>(
+      await seat.post("three hours in"),
+    );
+    const mine = (await record(call, world.id)).find(
+      ({ actor }) => actor.pseudonym === seat.pseudonym,
+    );
+    expect(mine?.at).toBe(after(world, 3));
+    const [row] = await t.db
+      .select()
+      .from(schema.content)
+      .where(eq(schema.content.id, done.result.id));
+    expect(row?.visibleAt?.toISOString()).toBe(after(world, 3));
+  });
+
+  it("has the cast act in a world with nobody in it, and in one with only a stand-in", async () => {
+    const { call, make, move } = await withBeats();
+    const empty = await make();
+    await body(await move(empty, after(empty, 2.5)));
+    expect(await cast(call, empty.id)).toHaveLength(1);
+
+    const played = await make();
+    const standIn = await seatIn(call, played.id, "stand-in", "played");
+    expect((await standIn.post("hello")).status).toBe(200);
+    await body(await move(played, after(played, 2.5)));
+    expect(await cast(call, played.id)).toHaveLength(1);
+    expect((await beatRuns(played.id)).map(({ beat }) => beat)).toEqual(["two"]);
+  });
+
+  it("gets through many beats in one move, in order", async () => {
+    const quarters = Array.from({ length: 20 }, (_, index) => index + 1);
+    const time = (quarter: number) =>
+      `${Math.floor(quarter / 4)}:${String((quarter % 4) * 15).padStart(2, "0")}`;
+    const { call, make, move } = await withBeats(
+      `beats:\n${quarters
+        .map(
+          (quarter) =>
+            `  - { id: q${quarter}, when: { time: "${time(quarter)}" }, do: { action: post, actor: ann, text: Quarter ${quarter} } }`,
+        )
+        .join("\n")}\n`,
+    );
+    const world = await make();
+    await body(await move(world, after(world, 30)));
+    expect((await cast(call, world.id)).map(({ at }) => at)).toEqual(
+      quarters.map((quarter) => after(world, quarter / 4)),
+    );
+  });
+
+  it("does nothing twice when two moves of one world arrive together", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    const both = await Promise.all([move(world, after(world, 6.5)), move(world, after(world, 7))]);
+    // The later time always holds. The earlier one is refused if it arrived second.
+    expect(both[1]?.status).toBe(200);
+    expect([200, 409]).toContain(both[0]?.status);
+    expect((await body<World>(await call("GET", `/worlds/${world.id}`))).now).toBe(after(world, 7));
+    expect((await cast(call, world.id)).map(({ at }) => at)).toEqual([
+      after(world, 2),
+      after(world, 6),
+      after(world, 6 + 10 / 60),
+    ]);
+  });
+
+  it("takes a seat's actions and a move sent together one at a time", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    const seat = await seatIn(call, world.id);
+    const sent = await Promise.all([
+      seat.post("first"),
+      move(world, after(world, 7)),
+      seat.post("second"),
+      seat.post("third"),
+    ]);
+    expect(sent.map(({ status }) => status)).toEqual([200, 200, 200, 200]);
+    const events = await record(call, world.id);
+    // Whatever was sent before the move is at the opening time, and whatever came after is at the
+    // moved time. Nothing is in between, and the record is in order of time.
+    const mine = events.filter(({ actor }) => actor.pseudonym === seat.pseudonym);
+    expect(mine).toHaveLength(3);
+    for (const { at } of mine) {
+      expect([world.opensAt, after(world, 7)]).toContain(at);
+    }
+    const times = events.map(({ at }) => Date.parse(at));
+    expect(times).toEqual([...times].sort((x, y) => x - y));
+    expect(events.filter(({ actor }) => actor.kind === "cast")).toHaveLength(3);
+  });
+
+  it("leaves every other world where it was", async () => {
+    const { call, make, move } = await withBeats();
+    const [a, b] = [await make(), await make(24 * 400)];
+    const real = await body<World>(
+      await call("POST", "/worlds", t.newWorld(a.studyVersion.split("@")[0] as string)),
+    );
+    await body(await move(a, after(a, 30)));
+    const other = await body<World>(await call("GET", `/worlds/${b.id}`));
+    expect(other.now).toBe(b.opensAt);
+    expect(await cast(call, b.id)).toHaveLength(0);
+    expect((await body<World>(await call("GET", `/worlds/${real.id}`))).now).toBe(
+      t.now().toISOString(),
+    );
+  });
+
+  it("pauses and closes by the world's time", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    await body(await move(world, after(world, 4)));
+    expect((await body<World>(await call("POST", `/worlds/${world.id}/pause`))).state).toBe(
+      "paused",
+    );
+    expect((await body<World>(await call("POST", `/worlds/${world.id}/resume`))).state).toBe(
+      "open",
+    );
+    expect((await body<World>(await call("POST", `/worlds/${world.id}/close`))).state).toBe(
+      "closed",
+    );
+    const [row] = await t.db.select().from(schema.worlds).where(eq(schema.worlds.id, world.id));
+    expect(row?.closedAt?.toISOString()).toBe(after(world, 4));
+    // The cast does nothing in a world that has closed, however far its clock is moved.
+    await body(await move(world, after(world, 8)));
+    expect((await cast(call, world.id)).map(({ at }) => at)).toEqual([after(world, 2)]);
+  });
+});
+
+describe("a stand-in", () => {
+  it("is a seat in a simulated world, marked as one in the record, and isn't a person", async () => {
+    const { lab, call } = await setUp();
+    await lab.launch();
+    const world = await body<World>(await call("POST", "/worlds", simulatedWorld(lab.slug)));
+    const standIn = await seatIn(call, world.id, "stand-in", "played");
+    expect((await standIn.post("hello, as a participant would")).status).toBe(200);
+    const [event] = (await record(call, world.id)).filter(
+      ({ actor }) => actor.pseudonym === standIn.pseudonym,
+    );
+    expect(event?.actor.kind).toBe("stand-in");
+    expect(await body<World>(await call("GET", `/worlds/${world.id}`))).toMatchObject({
+      people: 0,
+      seats: 1,
+      state: "open",
+    });
+  });
+
+  it("is refused in a world that isn't simulated, in a copy too", async () => {
+    const { lab, call } = await setUp();
+    await lab.launch();
+    const world = await body<World>(await call("POST", "/worlds", t.newWorld(lab.slug)));
+    const message = await refused(
+      await call("POST", `/worlds/${world.id}/seats`, { username: "played", kind: "stand-in" }),
+      422,
+      "invalid",
+    );
+    expect(message).toMatch(/simulated/);
+    expect((await body<World>(await call("GET", `/worlds/${world.id}`))).seats).toBe(0);
   });
 });
