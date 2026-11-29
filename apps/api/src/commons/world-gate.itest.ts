@@ -75,6 +75,25 @@ describe("inside a made world", () => {
   });
 });
 
+describe("a profile in a made world", () => {
+  const changeProfile = (cookie: string) =>
+    t.json("POST", "/me/profile", { cookie }, { name: "Someone Else" });
+
+  it("can't be changed while the world is paused, or once it's closed", async () => {
+    const { call, worldId, someone } = await setUp();
+    await call("POST", `/worlds/${worldId}/pause`);
+    const paused = await changeProfile(someone.cookie);
+    expect(paused.status).toBe(409);
+    expect(await paused.json()).toEqual({
+      error: "This site is paused for a moment. Please come back soon.",
+    });
+    await call("POST", `/worlds/${worldId}/resume`);
+    expect((await changeProfile(someone.cookie)).status).not.toBe(409);
+    await call("POST", `/worlds/${worldId}/close`);
+    expect((await changeProfile(someone.cookie)).status).toBe(409);
+  });
+});
+
 describe("a study without made worlds", () => {
   it("never meets the gate", async () => {
     const lab = await t.lab({ worlds: "{ size: 2, waitMinutes: 0 }" });

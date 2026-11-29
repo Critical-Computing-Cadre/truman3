@@ -14,20 +14,20 @@ A researcher's agent already works in Truman through a personal access token (AD
   - It's for one study. A researcher on the study's team makes it on the study's **Commons** page in the admin app, and can revoke it there.
   - It starts with `truman_cg_`, is shown once, and only its hash is kept (`commons_grants`). It lasts until it's revoked, unless the researcher gives it a number of days.
   - It's a different kind of thing from a personal access token. Neither works as the other, and a personal access token can't make, list, or revoke a grant.
-  - On a hosted Truman (ADR 70), a lab can't make one until an operator turns it on for that lab (`limits.commons`). A Truman that isn't hosted has no such switch.
+  - On a hosted Truman (ADR 70), a lab can't make one until an operator turns it on for that lab (`limits.commons`), and turning it off stops the grants the lab has. A Truman that isn't hosted has no such switch.
 - **Routes under `/commons/v0`,** each needing `Authorization: Bearer <grant>`:
   - `GET /about`: which contract this follows, and which doors are open.
   - `POST /worlds`, `GET /worlds/{id}`, and `POST /worlds/{id}/pause`, `/resume`, `/close`.
   - `POST /join-links`.
   - A refusal is `{ error, message }` with a code from a fixed list. No grant is 401 `no-grant`. A world that isn't in the grant's study is 403 `wrong-study`, whether or not it exists, so a caller can't find out what other studies have. Input that doesn't fit is 422 `invalid`.
-  - Each grant may make 600 calls a minute.
+  - Each grant may make 600 calls a minute. Each copy of the API counts for itself, as the other rate limits do.
   - The shapes are copied from the Long Commons platform contract into `packages/core/src/commons.ts`. That contract will have a test suite any platform can run against itself. When it exists, it gets run against Truman.
 - **A study says its worlds are made for it:** `worlds: { made: on-request }` in `study.yaml`, in place of `size` and `waitMinutes`. A study has one or the other. What validation asks of shared worlds, it asks of these.
 - **A made world is a shared world** with more on its row: its size, when it opens, when arrivals close, when it closes, whether it's paused, and a few named values.
   - Its state is worked out from those and the clock: planned, open, running, paused, or closed.
   - **Its study time starts when it opens,** for everyone. There's no waiting room. Someone arriving late in the arrival window comes into a world under way, and has less time in it.
   - **It can't run longer than the study's `length.days`.** It can close sooner.
-  - **Pausing stops everyone in it from changing anything,** and they see a short note. Its time keeps running, so scripted posts still come due. It's for stopping a problem.
+  - **Pausing stops every participant in it from changing anything,** and they see a short note. Its time keeps running, so scripted posts still come due. It's for stopping a problem.
   - **Closing ends the site** for the people in it, the way the study's days running out does. They go on to what the flow has next.
   - **Simulated worlds are refused.** Those need a clock the caller moves, which is a later door.
 - **People arrive through a join link,** which covers a group of worlds and fills them evenly or in order.
@@ -37,7 +37,7 @@ A researcher's agent already works in Truman through a personal access token (AD
 - **Launching stays the researcher's.** A join link only works while the study is launched, so Stop in the admin app stops arrivals to every world. Hosted limits on new participants apply as always.
 - **Named values** are a small map of strings on the world, at most 20. A beat can be limited to worlds where they match (`world: { script: a }`), beside `conditions`. They're in `participants.csv` as `world_values`.
 - **A made world outlasts a withdrawal.** The last person out of a shared world deletes it (ADR 68). A made world stays, with what was theirs removed, for whoever arrives next (migration 0076).
-- **A study without `made: on-request` is untouched.** Its worlds have none of the new columns set, and nothing here runs for it.
+- **A study without `made: on-request` behaves as before.** Its worlds have none of the new columns set, so the check for a paused or closed world, which runs before anything that changes a site, never stops anyone in it.
 
 ## Alternatives considered
 

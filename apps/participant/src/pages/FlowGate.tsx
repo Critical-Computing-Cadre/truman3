@@ -235,6 +235,11 @@ export function FlowGate() {
     return null;
   }
 
+  // A paused world (ADR 110) takes no changes at any step, so every step waits.
+  if (flow.data.paused && flow.data.step !== "exit" && flow.data.step !== "done") {
+    return <Paused onCheck={refresh} />;
+  }
+
   switch (flow.data.step) {
     case "consent":
       return <ConsentStep flow={flow.data} onDone={refresh} onDeclined={setDeclined} />;
@@ -244,9 +249,6 @@ export function FlowGate() {
       return <AccountStep flow={flow.data} onDone={refresh} />;
     case "feed":
       // In a shared world, everyone starts together once it's full or the wait is over.
-      if (flow.data.paused) {
-        return <Paused onCheck={refresh} />;
-      }
       return flow.data.waiting ? (
         <WaitingRoom waiting={flow.data.waiting} onStarted={refresh} />
       ) : (

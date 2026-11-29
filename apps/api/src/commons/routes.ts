@@ -105,6 +105,7 @@ const WRONG_STUDY = "That isn't a world of this grant's study.";
 export function createCommonsRoutes({
   db,
   clock = realClock,
+  hosted = false,
   participantAppUrl = "http://localhost:5180",
   participantDomains,
   participantDomainDefault,
@@ -127,7 +128,7 @@ export function createCommonsRoutes({
 
   // Every route needs a grant, checked before anything else is looked at.
   const needsGrant: MiddlewareHandler<CommonsEnv> = async (c, next) => {
-    const grant = await grantFromRequest(c, db, clock());
+    const grant = await grantFromRequest(c, db, clock(), hosted);
     if (!grant) {
       return refuse(c, 401, "no-grant", "This needs a commons grant that works.");
     }

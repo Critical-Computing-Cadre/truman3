@@ -3,6 +3,7 @@ import type { Refusal, RefusalCode } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
 import { and, eq, gt, isNull, or } from "drizzle-orm";
 import type { Context } from "hono";
+import { teamOfStudy } from "../admin/hosting.ts";
 import { bearerToken } from "../admin/session.ts";
 import { hashSessionToken } from "../participants/session.ts";
 
@@ -32,7 +33,13 @@ export const refuse = (
 ) => c.json({ error, message } satisfies Refusal, status);
 
 /** The grant a request carries, or null if it has none that works now. Notes that it was used. */
-export async function grantFromRequest(c: Context, db: Database, now: Date): Promise<Grant | null> {
+export async function grantFromRequest(
+  c: Context,
+  db: Database,
+  now: Date,
+  /** On a hosted Truman, a grant only works while the operator allows them for its lab. */
+  hosted = false,
+): Promise<Grant | null> {
   const bearer = bearerToken(c);
   if (!bearer?.startsWith(GRANT_PREFIX)) {
     return null;
@@ -53,6 +60,9 @@ export async function grantFromRequest(c: Context, db: Database, now: Date): Pro
       ),
     );
   if (!row) {
+    return null;
+  }
+  if (hosted && (await teamOfStudy(db, row.studyId))?.limits.commons !== true) {
     return null;
   }
   await db

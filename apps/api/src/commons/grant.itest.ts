@@ -124,6 +124,14 @@ describe("a commons grant", () => {
       name: "allowed",
     });
     expect(after.status).toBe(200);
+
+    // Turned off again, the grants the lab already made stop working too.
+    const { token } = (await after.json()) as { token: string };
+    expect((await hosted.commons(token)("GET", "/about")).status).toBe(200);
+    await hosted.db.update(schema.teams).set({ limits: {} }).where(eq(schema.teams.id, lab.teamId));
+    const off = await hosted.commons(token)("GET", "/about");
+    expect(off.status).toBe(401);
+    expect(await off.json()).toMatchObject({ error: "no-grant" });
   });
 
   it("is rate limited", async () => {

@@ -33,8 +33,12 @@ export function flowElapsedMs(context: WorldTimes, now: Date): number {
     : elapsedMs;
 }
 
-/** What isn't the site itself: entering, the flow's own steps, what the browser reports, and other apps. */
-const NOT_THE_SITE = /^\/(api\/)?(me\/|events$|studies\/|admin\/|commons\/|pilot-session$)/;
+/**
+ * What isn't the site itself: entering, the flow's own steps, a phone's push settings, what the
+ * browser reports, and other apps. A profile is part of the site, so it isn't here.
+ */
+const NOT_THE_SITE =
+  /^\/(api\/)?(me\/flow\/|me\/push$|events$|studies\/|admin\/|commons\/|pilot-session$)/;
 
 /**
  * Refuses anything that changes the site from someone whose world is paused or closed. Reading
