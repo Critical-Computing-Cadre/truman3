@@ -95,6 +95,39 @@ export function refusedBySite(status: number, result: Record<string, unknown>): 
     : { status: 409, error: "rule", message: said ?? "The site didn't allow that." };
 }
 
+/**
+ * What an action's event says it did: the ID of what it made, if it made something. Worked out
+ * from the event, so the first answer and every repeat's are the same.
+ */
+const resultOf = (event: { type: string; targetContentId: string | null }) =>
+  event.type === "content.created" && event.targetContentId
+    ? { id: event.targetContentId }
+    : { ok: true as const };
+
+/** The event an action with this client ID already made, if it did. */
+async function eventFor(db: Database, context: ParticipantContext, id: string) {
+  const [event] = await db
+    .select({
+      id: schema.events.id,
+      type: schema.events.type,
+      targetContentId: schema.events.targetContentId,
+    })
+    .from(schema.events)
+    .where(and(eq(schema.events.worldId, context.worldId), eq(schema.events.clientEventId, id)));
+  return event ?? null;
+}
+
+/** What this seat's action with this client ID answered the first time, or null if it's new. */
+export async function alreadyDone(
+  db: Database,
+  context: ParticipantContext,
+  seat: SeatRow,
+  clientId: string,
+): Promise<{ eventId: string; result: unknown } | null> {
+  const event = await eventFor(db, context, clientEventId(seat.id, clientId));
+  return event ? { eventId: String(event.id), result: resultOf(event) } : null;
+}
+
 /** Does one action as a seat. Sent again with the same client ID, it isn't done again. */
 export async function act(
   { db, site }: { db: Database; site: Site },
@@ -114,10 +147,7 @@ export async function act(
   if (status < 200 || status >= 300) {
     return refusedBySite(status, result);
   }
-  const [event] = await db
-    .select({ id: schema.events.id })
-    .from(schema.events)
-    .where(and(eq(schema.events.worldId, context.worldId), eq(schema.events.clientEventId, id)));
+  const event = await eventFor(db, context, id);
   if (!event) {
     // The site answered without recording it: a rule asked "are you sure?", which a seat can't answer.
     const confirm = result.confirm as { message?: string } | undefined;
@@ -127,7 +157,7 @@ export async function act(
       message: confirm?.message ?? "A rule on this site stopped that.",
     };
   }
-  return { eventId: String(event.id), result };
+  return { eventId: String(event.id), result: resultOf(event) };
 }
 
 /** Every object in what the site answered that names someone by username. */

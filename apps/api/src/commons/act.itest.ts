@@ -128,6 +128,28 @@ describe("acting and looking", () => {
     expect(made).toHaveLength(2);
   });
 
+  it("still returns a repeat's first result after the seat is paused or the world has closed", async () => {
+    const { call, worldId, seat, act } = await setUp();
+    const post = await (await act("post", { text: "said once" }, "client-0020")).json();
+    const liked = await (
+      await act("like", { on: (post as { result: { id: string } }).result.id }, "client-0021")
+    ).json();
+
+    await call("POST", `/seats/${seat.id}/pause`);
+    expect(await (await act("post", { text: "said once" }, "client-0020")).json()).toEqual(post);
+    expect(
+      await (
+        await act("like", { on: (post as { result: { id: string } }).result.id }, "client-0021")
+      ).json(),
+    ).toEqual(liked);
+    await refused(await act("post", { text: "new" }, "client-0022"), 409, "seat-paused");
+
+    await call("POST", `/seats/${seat.id}/resume`);
+    await call("POST", `/worlds/${worldId}/close`);
+    expect(await (await act("post", { text: "said once" }, "client-0020")).json()).toEqual(post);
+    await refused(await act("post", { text: "new" }, "client-0023"), 409, "world-closed");
+  });
+
   it("can comment, like, and message, each as its own action", async () => {
     const { act } = await setUp();
     const post = (await (await act("post", { text: "first" })).json()) as {

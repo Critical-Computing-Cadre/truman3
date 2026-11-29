@@ -5,7 +5,7 @@ import { z } from "zod";
 // will be checked against that contract's own test suite when it exists. See ADR 110.
 
 /** The version of the contract these shapes follow. */
-export const COMMONS_CONTRACT = "0.1";
+export const COMMONS_CONTRACT = "0.2";
 
 /** The most named values a world can carry. */
 export const MAX_WORLD_VALUES = 20;
@@ -188,6 +188,8 @@ export const RefusalCode = z.enum([
   "not-simulated",
   "clock-backwards",
   "rule",
+  /** Asked too often. Nothing was done, and the same call can be made again later. */
+  "too-many-calls",
 ]);
 export type RefusalCode = z.infer<typeof RefusalCode>;
 

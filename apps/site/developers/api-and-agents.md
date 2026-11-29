@@ -190,7 +190,7 @@ The catalog follows the study's features. With everything on, it has `post`, `co
 
 Wherever a look's answer names someone by `username`, their `pseudonym` is beside it: the same one the record uses.
 
-An action goes to the same code a participant's does, so the study's rules apply to it. `act` answers `{ "eventId", "result" }`, where `result` is what the site answered, such as the new post's `id`.
+An action goes to the same code a participant's does, so the study's rules apply to it. `act` answers `{ "eventId", "result" }`. `result` is `{ "id" }` of what was made, for a post, comment, or message, and `{ "ok": true }` otherwise. A repeat of the same `clientId` gets the same answer, even after the seat is paused or the world has closed.
 
 ### The record: what happened in a world
 
@@ -236,6 +236,6 @@ The reply is `{ "error": "<code>", "message": "<why>" }`:
 | 409    | `rule`                                                          | The site refused the action, with its own message                                                                    |
 | 422    | `unknown-action`                                                | An action that isn't in the seat's catalog                                                                           |
 | 422    | `invalid`                                                       | Input that doesn't fit, such as a condition the version doesn't have, or a world that would outlast the study's days |
-| 429    | `rule`                                                          | More than 600 calls in a minute                                                                                      |
+| 429    | `too-many-calls`                                                | More than 600 calls in a minute. Nothing was done, so the same call can be made again later                          |
 
 The doors still closed are a clock the caller moves, civic parts, and scheduled events: `about` says `false` for each.

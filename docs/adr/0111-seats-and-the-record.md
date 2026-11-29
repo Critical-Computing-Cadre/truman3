@@ -22,7 +22,7 @@ Truman already has accounts it runs itself: the scripted cast, and the cast Chri
   - The acting context's `participantId` is `null` for a seat. Each place that read it either works without one, or is for participants only: the study's flow, exit links, what a browser reports, uploads, and decision points.
 - **What applies to a seat:** the study's features, automatic rules, moderation, removal by a researcher, and a paused or closed world. A rule that asks "are you sure?" is a refusal, since a seat can't answer it.
 - **What doesn't:** what the study does to each participant. Scripted reactions to their posts, a moderator's scripted answers to their flags, reports, and appeals, beats that run once for each participant, and `ask` questions. A seat's own action can still set off, or notice, a beat that's for the whole world.
-- **The same action twice happens once.** The caller's `clientId` and the seat make the event's ID, which a world already keeps unique. A repeat returns the first event.
+- **The same action twice happens once.** The caller's `clientId` and the seat make the event's ID, which a world already keeps unique. A repeat returns what the first did, even if the seat has been paused or the world closed since: the caller is asking what happened, not to do it again. The answer is the event's number and, where the action made something, its ID.
 - **Looking leaves no trace.** A look is the participant's own read route, called for the seat. It writes no event, marks nothing read, and isn't recorded as something the seat was shown. Like any member's visit, it can be the moment a beat for the whole world that has come due gets carried out.
 - **What a seat sees names people twice.** Wherever a look's answer has a username, the member's pseudonym is put beside it: the same one the record uses. A seat sees the usernames and profiles participants chose, as any member does, so a study with seats has to say in its consent that AI agents will read what participants post and the username they chose.
 - **Refusals** are checked in a fixed order: grant, seat, the world's state, the seat being paused, the action, its input. Then the site's own answer: something missing or malformed is `invalid`, and anything else the site refuses is `rule`, with the site's message. If the site fails, that's a 500, not a refusal, so a caller tries again.
@@ -51,7 +51,7 @@ Truman already has accounts it runs itself: the scripted cast, and the cast Chri
 
 ## Where this differs from the Long Commons phase 0 shapes
 
-The contract's version 0.2 has since taken Truman's side on stand-ins, withdrawal, and scripted posts. Its own test suite hasn't been run against Truman yet, so `about` still says 0.1. The rest, for the contract:
+The contract's version 0.2 has since taken Truman's side on stand-ins, withdrawal, and scripted posts, and Truman follows it on the rest, so `about` says 0.2. The Long Commons runs the contract's tests against a running Truman from its own repository, since Truman is public and that one isn't yet. What's still different:
 
 - Stand-ins are refused in worlds that aren't simulated.
 - A withdrawn person's earlier events are gone from the record, not returned emptied.

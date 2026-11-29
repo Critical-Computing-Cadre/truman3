@@ -23,7 +23,7 @@ import { studyAddress } from "../admin/addresses.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { loadSeatContext, realClock } from "../participants/session.ts";
 import { createRateLimiter } from "../rate-limit.ts";
-import { act, look, type Site, whyNot } from "./act.ts";
+import { act, alreadyDone, look, type Site, whyNot } from "./act.ts";
 import { catalogFor } from "./catalog.ts";
 import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
@@ -262,7 +262,12 @@ export function createCommonsRoutes(
       return refuse(c, 401, "no-grant", "This needs a commons grant that works.");
     }
     if (!allow(grant.id)) {
-      return refuse(c, 429, "rule", "Too many calls in a minute. Wait a little and try again.");
+      return refuse(
+        c,
+        429,
+        "too-many-calls",
+        "Too many calls in a minute. Wait a little and try again.",
+      );
     }
     c.set("grant", grant);
     await next();
@@ -397,11 +402,19 @@ export function createCommonsRoutes(
         return found.refusal;
       }
       const now = clock();
+      const asked = c.req.valid("json") as z.infer<typeof ActRequest> | z.infer<typeof LookRequest>;
+      // An action that already happened is answered as it was the first time, whatever has been
+      // paused or closed since. The caller is asking what happened, not to do it again.
+      if (kind === "act" && "clientId" in asked) {
+        const first = await alreadyDone(db, found.context, found.seat, asked.clientId);
+        if (first) {
+          return c.json(first, 200);
+        }
+      }
       const stopped = await whyNot(db, found.world, found.seat, now);
       if (stopped) {
         return refuse(c, stopped.status, stopped.error, stopped.message);
       }
-      const asked = c.req.valid("json") as z.infer<typeof ActRequest> | z.infer<typeof LookRequest>;
       const entry = found.catalog.find(
         (candidate) => candidate.name === asked.action && candidate.kind === kind,
       );

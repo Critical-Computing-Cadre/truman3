@@ -18,7 +18,7 @@ afterAll(async () => {
 });
 
 const ABOUT = {
-  contract: "0.1",
+  contract: "0.2",
   platform: "truman3",
   doors: {
     worlds: true,
@@ -145,7 +145,7 @@ describe("a commons grant", () => {
     expect([...statuses]).toEqual([200]);
     const over = await call("GET", "/about");
     expect(over.status).toBe(429);
-    expect(await over.json()).toMatchObject({ error: "rule" });
+    expect(await over.json()).toMatchObject({ error: "too-many-calls" });
   });
 });
 
