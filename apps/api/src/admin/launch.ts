@@ -157,8 +157,11 @@ export function createLaunchRoutes({
     }
     const result = await launchVersion(db, studyId, versionId, researcher.email);
     if (result.status === "launched") {
-      // A live community starts being written now, in the background (ADR 102).
-      void startCommunity(db, writer, versionId);
+      // A live community starts being written now, in the background (ADR 102). If that fails the
+      // launch still stands, and it's written when someone next arrives.
+      startCommunity(db, writer, versionId).catch((error) =>
+        console.error("A live community couldn't be started:", error),
+      );
     }
     return result.status === "launched"
       ? c.json({ version: result.version }, 200)
