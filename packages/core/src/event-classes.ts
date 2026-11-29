@@ -68,6 +68,7 @@ export const EVENT_CLASSES: Record<EventType, CommonClass | null> = {
   "moderation.appealed": "moderate",
   "world.joined": "join",
   "member.withdrawn": "withdraw",
+  "stream.hearted": "react",
   "stream.joined": "look",
   "space.joined": "join",
   "space.left": "leave",
@@ -79,12 +80,17 @@ export const EVENT_CLASSES: Record<EventType, CommonClass | null> = {
 
 /**
  * An event's class. Making something is one event type in Truman, so what was made decides: a
- * comment is a reply, a message is a message, and anything else is writing.
+ * comment is a reply, a message or a chat line is a message, and anything else is writing.
  */
 export function classOf(type: EventType, payload: unknown): CommonClass | null {
   if (type === "content.created") {
     const kind = (payload as { kind?: string } | null)?.kind;
-    return kind === "comment" ? "reply" : kind === "message" ? "message" : "write";
+    // A line in a stream's chat is said to everyone there, as a message in a chat room is.
+    return kind === "comment"
+      ? "reply"
+      : kind === "message" || kind === "chat"
+        ? "message"
+        : "write";
   }
   return EVENT_CLASSES[type];
 }

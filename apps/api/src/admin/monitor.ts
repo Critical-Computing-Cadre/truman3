@@ -258,7 +258,7 @@ const liveRoute = createRoute({
               z.object({
                 id: z.uuid(),
                 worldId: z.uuid(),
-                kind: z.enum(["post", "comment", "story", "message"]),
+                kind: z.enum(["post", "comment", "story", "message", "chat"]),
                 author: z.string(),
                 body: z.string(),
                 at: z.iso.datetime(),
@@ -872,7 +872,7 @@ export function createMonitorRoutes({ db, storage, labKeys }: ParticipantRouteDe
         content: written.map((item) => ({
           id: item.id,
           worldId: item.worldId as string,
-          kind: item.kind as "post" | "comment" | "story" | "message",
+          kind: item.kind as "post" | "comment" | "story" | "message" | "chat",
           author: item.author,
           body: [item.title, item.body].filter(Boolean).join("\n"),
           at: (item.at as Date).toISOString(),

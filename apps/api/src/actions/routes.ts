@@ -969,8 +969,9 @@ export async function findVisibleContent(
     );
   // A message is only ever read on the Messages page. Nothing else can be done to one, or to what
   // someone wrote before they withdrew from a shared world.
-  // Nor to a stream, which is only on its channel, playing as live (ADR 112).
-  if (!item || item.kind === "message" || item.withdrawnAt || item.stream) {
+  // Nor to a stream, which is only on its channel, playing as live (ADR 112), or a line in its
+  // chat, which has its own routes (ADR 113).
+  if (!item || item.kind === "message" || item.kind === "chat" || item.withdrawnAt || item.stream) {
     return null;
   }
 

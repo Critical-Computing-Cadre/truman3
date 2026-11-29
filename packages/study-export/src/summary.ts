@@ -106,7 +106,8 @@ export function summarizeEvents(
       case "content.created":
         if (payload.kind === "post") {
           summary.postsCreated += 1;
-        } else {
+        } else if (payload.kind !== "chat") {
+          // A line in a stream's chat isn't a comment. It has its own sheet (ADR 113).
           summary.commentsCreated += 1;
         }
         break;
