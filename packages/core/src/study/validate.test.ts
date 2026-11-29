@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LAYOUT_THEMES, TEMPLATES } from "../features/templates.ts";
 import { beatSchema } from "./beats.ts";
 import { madeOnRequest, type StudyDefinition, studyDefinitionSchema } from "./definition.ts";
 import { hasErrors, validateStudy } from "./validate.ts";
@@ -1045,5 +1046,25 @@ describe("a beat limited to worlds with a value", () => {
     expect(messages(study({ beats: [beat] }))).toContain(
       'The beat "for-a" is limited to worlds with certain values, but only worlds made on request have values, so it never runs. Add worlds: { made: on-request } to study.yaml, or take "world" off the beat.',
     );
+  });
+});
+
+describe("a live stream site", () => {
+  it("is a kind of site a study can choose", () => {
+    expect(TEMPLATES.liveStream.layout).toBe("live");
+    expect(LAYOUT_THEMES.live).toBe("dark");
+  });
+
+  it("is one participant to a world for now", () => {
+    const definition = study({
+      settings: settings({
+        platform: { style: "mixed", template: "liveStream" },
+        worlds: { size: 4, waitMinutes: 5 },
+      }),
+    });
+    expect(messages(definition)).toContain(
+      "A live stream site is one participant to a world for now. Take out worlds.",
+    );
+    expect(hasErrors(validateStudy(definition))).toBe(true);
   });
 });

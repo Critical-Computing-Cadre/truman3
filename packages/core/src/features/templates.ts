@@ -11,6 +11,8 @@ export const LAYOUT_KEYS = [
   "photo",
   "short-video",
   "video",
+  // A streaming site. "live" here is the kind of site, not live updates (ADR 68).
+  "live",
 ] as const;
 
 export type LayoutKey = (typeof LAYOUT_KEYS)[number];
@@ -31,6 +33,8 @@ export const LAYOUT_THEMES: Record<LayoutKey, "light" | "dark"> = {
   // Videos are watched in the dark on the apps this looks like, with nothing around them.
   "short-video": "dark",
   video: "light",
+  // Streams are watched in the dark too.
+  live: "dark",
 };
 
 export const LAYOUT_ACCENTS: Record<LayoutKey, string> = {
@@ -40,6 +44,7 @@ export const LAYOUT_ACCENTS: Record<LayoutKey, string> = {
   forum: "#c9470a",
   "short-video": "#6d28d9",
   video: "#047857",
+  live: "#0369a1",
 };
 
 export interface TemplateDefinition {
@@ -57,6 +62,7 @@ export interface TemplateDefinition {
 }
 
 const allFeatures = Object.fromEntries(FEATURE_KEYS.map((key) => [key, true])) as FeatureSet;
+const noFeatures = Object.fromEntries(FEATURE_KEYS.map((key) => [key, false])) as FeatureSet;
 
 /** Starting points. A study copies one, and can then change anything about it. */
 export const TEMPLATES = {
@@ -323,6 +329,27 @@ export const TEMPLATES = {
       autoRules: false,
     },
     feed: { ranker: "top", commentOrder: "top" },
+  },
+  liveStream: {
+    name: "Live stream",
+    description:
+      "Channels, some live and some offline. A live one opens on its stream, which plays as it happens.",
+    about:
+      "Looks like a streaming site, such as Twitch. Home lists channels, the live ones first, each with a picture of the stream, its title, its category, and how many are watching. A channel opens on its stream, which can't be paused or dragged back, with the channel's name and a Follow button. A channel that isn't live says so. There's no feed of posts. A stream is a video the research team uploads, and they decide which is on at each visit.",
+    layout: "live",
+    features: {
+      ...noFeatures,
+      following: true,
+      followCounts: true,
+      badges: true,
+      viewCounts: true,
+      decor: true,
+      flagging: true,
+      blocking: true,
+      reporting: true,
+      notifications: true,
+    },
+    feed: { ranker: "new", commentOrder: "new" },
   },
 } as const satisfies Record<string, TemplateDefinition>;
 

@@ -110,6 +110,15 @@ const FRAMES: Record<
     Profile: BannerProfileHeader,
     Body: VideoBody,
   },
+  // A streaming site: channels, and a channel's stream. It shares the video site's frame.
+  live: {
+    Header: VideoHeader,
+    Feed: VideoFeedFrame,
+    Space: ForumSpaceFrame,
+    Post: VideoPostFrame,
+    Profile: BannerProfileHeader,
+    Body: VideoBody,
+  },
 };
 
 export function PageHeader(props: PageHeaderProps) {

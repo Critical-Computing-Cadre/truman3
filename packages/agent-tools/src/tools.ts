@@ -86,7 +86,7 @@ export const AGENT_TOOLS: AgentTool[] = [
       template: z
         .string()
         .optional()
-        .describe("classic, forum, shortPosts, photo, shortVideo, or videoPlatform"),
+        .describe("classic, forum, shortPosts, photo, shortVideo, videoPlatform, or liveStream"),
     },
     run: (client, input) => client.call("POST", "/admin/studies", input),
   }),

@@ -31,6 +31,7 @@ const KINDS: Record<string, string> = {
   forum: "Forum",
   shortVideo: "Short video",
   videoPlatform: "Video platform",
+  liveStream: "Live stream",
 };
 const studies = ref<Study[] | null>(null);
 const failed = ref(false);

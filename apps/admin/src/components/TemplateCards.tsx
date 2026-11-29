@@ -108,6 +108,10 @@ function featureNames(template: TemplateKey) {
  */
 const QUESTIONS: { question: string; suggests: TemplateKey }[] = [
   { question: "Do people belong to communities, each with its own page?", suggests: "forum" },
+  {
+    question: "Is someone broadcasting live, with people watching as it happens?",
+    suggests: "liveStream",
+  },
   { question: "Is every post a short video, watched one at a time?", suggests: "shortVideo" },
   {
     question: "Are posts videos, each opened on its own page with more to watch beside it?",

@@ -85,6 +85,13 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     }
   }
 
+  const siteLayout =
+    settings.platform.layout ?? TEMPLATES[settings.platform.template ?? DEFAULT_TEMPLATE].layout;
+  // A stream's start is each participant's own, from their visit, until shared worlds get one (ADR 112).
+  if (siteLayout === "live" && settings.worlds) {
+    error("A live stream site is one participant to a world for now. Take out worlds.");
+  }
+
   // Shared worlds (ADR 67).
   if (worldsOnArrival(settings)?.waitMinutes === 0) {
     warning(

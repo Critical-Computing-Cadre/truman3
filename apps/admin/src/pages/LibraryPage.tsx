@@ -38,6 +38,7 @@ const KINDS: Record<string, string> = {
   forum: "Forum",
   shortVideo: "Short video",
   videoPlatform: "Video platform",
+  liveStream: "Live stream",
 };
 const toLinkName = (title: string) =>
   title
