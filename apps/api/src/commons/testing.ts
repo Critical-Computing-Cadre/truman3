@@ -10,6 +10,7 @@ import { importStudyFolder } from "@truman3/study-import";
 import { eq } from "drizzle-orm";
 import { createApp } from "../app.ts";
 import { seatEnv } from "../participants/session.ts";
+import { worldClock } from "./world-clock.ts";
 
 // What the commons tests share: a database, the API on a clock they move, and a lab with a study
 // whose worlds are made on request.
@@ -29,7 +30,8 @@ export async function createCommonsTest(options: { hosted?: boolean; simulation?
     mediaPublicUrl: "http://media.test",
     getClientIp: () => undefined,
     secureCookies: false,
-    clock: () => now,
+    // A simulation copy's clock answers for the world a request is for, as the server's does.
+    clock: options.simulation ? worldClock(() => now) : () => now,
     ...(options.hosted ? { hosted: true } : {}),
     ...(options.simulation ? { simulation: true } : {}),
   });

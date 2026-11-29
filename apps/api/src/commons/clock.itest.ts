@@ -1,3 +1,5 @@
+import { schema } from "@truman3/db";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CommonsTest, createCommonsTest } from "./testing.ts";
 
@@ -101,5 +103,99 @@ describe("a simulated world", () => {
     t.wait(1);
     const again = await body<World>(await call("GET", `/worlds/${world.id}`));
     expect(again.now).toBe(t.now().toISOString());
+  });
+});
+
+type RecordEvent = {
+  at: string;
+  action: string;
+  actor: { pseudonym: string; kind: string };
+  target?: { type: string; id: string };
+  payload: Record<string, unknown>;
+};
+type Call = ReturnType<CommonsTest["commons"]>;
+const record = async (call: Call, worldId: string) =>
+  (await body<{ events: RecordEvent[] }>(await call("GET", `/worlds/${worldId}/record?limit=500`)))
+    .events;
+
+let acts = 0;
+/** A seat in a world, and what it can be asked to do. */
+async function seatIn(call: Call, worldId: string, kind = "resident", username = "helper") {
+  const seat = await body<{ id: string; pseudonym: string }>(
+    await call("POST", `/worlds/${worldId}/seats`, { username, kind }),
+  );
+  const act = (action: string, input: object, clientId = `clock-test-${acts++}`) =>
+    call("POST", `/seats/${seat.id}/act`, { action, input, clientId });
+  return { ...seat, act, post: (text: string) => act("post", { text }) };
+}
+
+describe("what a seat does in a simulated world", () => {
+  it("is stamped with the world's time, in the record and on what it made", async () => {
+    const { lab, call } = await setUp();
+    await lab.launch();
+    const world = await body<World>(await call("POST", "/worlds", simulatedWorld(lab.slug)));
+    const seat = await seatIn(call, world.id);
+    const done = await body<{ result: { id: string } }>(await seat.post("hello from next year"));
+    const [event] = (await record(call, world.id)).filter(
+      ({ action }) => action === "content.created",
+    );
+    expect(event?.at).toBe(world.opensAt);
+    const [row] = await t.db
+      .select()
+      .from(schema.content)
+      .where(eq(schema.content.id, done.result.id));
+    expect(row?.visibleAt?.toISOString()).toBe(world.opensAt);
+    const [stored] = await t.db
+      .select({ occurredAt: schema.events.occurredAt })
+      .from(schema.events)
+      .where(eq(schema.events.targetContentId, done.result.id));
+    expect(stored?.occurredAt.toISOString()).toBe(world.opensAt);
+  });
+
+  it("is on its own world's time when two worlds act in the same moment", async () => {
+    const { lab, call } = await setUp();
+    await lab.launch();
+    const [near, far] = await Promise.all(
+      [24 * 30, 24 * 300].map(async (opensIn) => {
+        const world = await body<World>(
+          await call("POST", "/worlds", simulatedWorld(lab.slug, opensIn)),
+        );
+        return { world, seat: await seatIn(call, world.id) };
+      }),
+    );
+    if (!near || !far) {
+      throw new Error("Two worlds weren't made.");
+    }
+    const made = await Promise.all(
+      [near, far, near, far].map(({ seat }, index) => seat.post(`at once ${index}`)),
+    );
+    for (const { world } of [near, far]) {
+      const posts = (await record(call, world.id)).filter(
+        ({ action }) => action === "content.created",
+      );
+      expect(posts.map(({ at }) => at)).toEqual([world.opensAt, world.opensAt]);
+      const rows = await t.db
+        .select({ visibleAt: schema.content.visibleAt })
+        .from(schema.content)
+        .where(eq(schema.content.worldId, world.id));
+      expect(rows.map(({ visibleAt }) => visibleAt?.toISOString())).toEqual([
+        world.opensAt,
+        world.opensAt,
+      ]);
+    }
+    expect(made.map(({ status }) => status)).toEqual([200, 200, 200, 200]);
+  });
+
+  it("is on the real time in a world that isn't simulated", async () => {
+    const { lab, call } = await setUp();
+    await lab.launch();
+    const world = await body<World>(await call("POST", "/worlds", t.newWorld(lab.slug)));
+    const seat = await seatIn(call, world.id);
+    const done = await body<{ result: { id: string } }>(await seat.post("hello, today"));
+    const [row] = await t.db
+      .select()
+      .from(schema.content)
+      .where(eq(schema.content.id, done.result.id));
+    expect(row?.visibleAt?.toISOString()).toBe(t.now().toISOString());
   });
 });

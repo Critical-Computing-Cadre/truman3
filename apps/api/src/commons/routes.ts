@@ -29,6 +29,7 @@ import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
 import { readRecord } from "./record.ts";
 import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
+import { atWorldTime } from "./world-clock.ts";
 import { changeWorld, describeWorld, findMadeWorld, makeWorld, timeIn } from "./worlds.ts";
 
 /**
@@ -440,18 +441,12 @@ export function createCommonsRoutes(
             .join("; "),
         );
       }
-      const done =
+      const go = () =>
         kind === "act" && "clientId" in asked
-          ? await act(
-              { db, site },
-              found.context,
-              found.seat,
-              entry,
-              input.data,
-              asked.clientId,
-              now,
-            )
-          : await look({ db, site }, found.context, found.seat, entry, input.data);
+          ? act({ db, site }, found.context, found.seat, entry, input.data, asked.clientId, now)
+          : look({ db, site }, found.context, found.seat, entry, input.data);
+      // In a simulated world, the routes a seat acts through see the world's time as the clock.
+      const done = await (found.world.simulated ? atWorldTime(now, go) : go());
       if ("error" in done) {
         return refuse(c, done.status, done.error, done.message);
       }

@@ -8,6 +8,7 @@ import { startReminding } from "./admin/reminders.ts";
 import { createAi } from "./ai.ts";
 import { createApp } from "./app.ts";
 import { forwardedAddress } from "./client-address.ts";
+import { worldClock } from "./commons/world-clock.ts";
 import { offerExamples, setUpDemos, startClearingDemoVisits } from "./demos.ts";
 import { parseServerEnv } from "./env.ts";
 import { describeError } from "./errors.ts";
@@ -102,6 +103,8 @@ const app = createApp({
   participantDomainDefault: env.PARTICIPANT_DOMAIN_DEFAULT,
   hosted: env.HOSTED,
   simulation: env.SIMULATION,
+  // A simulated world has a time of its own, which this clock answers with (ADR 116).
+  ...(env.SIMULATION ? { clock: worldClock(() => new Date()) } : {}),
   secretKey: env.TRUMAN_SECRET_KEY,
   mailer,
   adminAppUrl: env.ADMIN_APP_URL,
