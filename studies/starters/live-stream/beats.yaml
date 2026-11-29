@@ -1,0 +1,16 @@
+# What happens in chat beside a stream (ADR 113). Times here are by the stream's own clock.
+beats:
+  - id: welcome-in
+    note: Someone in chat says hello back the first time they say something.
+    when: { participant: chat, nth: 0 }
+    do: { action: comment, actor: skywatcher_jo, on: trigger, text: "welcome in!" }
+  - id: be-kind
+    note: The moderator's reminder, forty-five seconds into the launch stream.
+    when: { stream: s1, seconds: 45 }
+    do:
+      {
+        action: comment,
+        actor: onair_mod,
+        on: trigger,
+        text: "Reminder: keep chat friendly, everyone.",
+      }

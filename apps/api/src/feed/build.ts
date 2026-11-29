@@ -1263,7 +1263,10 @@ export async function buildFeed(
         )
     )
       // A stream is only ever on its channel, playing as live (ADR 112), never in a list of posts.
-      .filter(({ kind, stream }) => kind !== "story" && kind !== "message" && !stream),
+      // Its chat is only ever beside it (ADR 113).
+      .filter(
+        ({ kind, stream }) => kind !== "story" && kind !== "message" && kind !== "chat" && !stream,
+      ),
   );
 
   const state = await loadViewerState(db, context);

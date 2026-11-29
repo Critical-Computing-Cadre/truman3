@@ -8,6 +8,7 @@ import {
   BEATS_FILE,
   type BeatDefinition,
   type BeatsFile,
+  type ChatLineDefinition,
   type CommentDefinition,
   type ContextNoteDefinition,
   type FlagAnswerDefinition,
@@ -123,6 +124,11 @@ export const SPACES: CsvSpec = {
 export const COMMENTS: CsvSpec = {
   required: ["id", "body", "actor", "postID", "time"],
   optional: ["replyToID", "likes", "ups", "downs", "condition", "class"],
+};
+/** A stream's scripted chat, on a live stream site (ADR 113). */
+export const CHAT: CsvSpec = {
+  required: ["stream", "actor", "seconds", "text"],
+  optional: ["id", "condition", "class"],
 };
 export const REACTIONS: CsvSpec = {
   required: ["on", "nth", "type", "actor", "after"],
@@ -649,6 +655,31 @@ export function readStudyTables(
     });
   }
 
+  // A time into a stream: a number of seconds, or minutes and seconds.
+  const chat: ChatLineDefinition[] = [];
+  for (const { row, cells } of readTable("chat.csv", CHAT, false)) {
+    const file = "chat.csv";
+    const written = (cells.seconds ?? "").trim();
+    const clock = /^(\d+):([0-5]\d(?:\.\d+)?)$/.exec(written);
+    let seconds: number;
+    if (clock) {
+      seconds = Number(clock[1]) * 60 + Number(clock[2]);
+    } else if (/^\d+(\.\d+)?$/.test(written)) {
+      seconds = Number(written);
+    } else {
+      rowError(file, row, `"${written}" in seconds isn't a time into the stream, like 90 or 1:30.`);
+      continue;
+    }
+    chat.push({
+      ref: cells.id || `(row ${row})`,
+      stream: cells.stream || `(row ${row})`,
+      actor: cells.actor || `(row ${row})`,
+      seconds,
+      text: cells.text ?? "",
+      ...targeting(cells, file, row),
+    });
+  }
+
   const removals: RemovalDefinition[] = [];
   for (const { row, cells } of readTable("removals.csv", REMOVALS, false)) {
     const file = "removals.csv";
@@ -969,6 +1000,7 @@ export function readStudyTables(
       appealAnswers,
       contextNotes,
       stories,
+      chat,
       beats,
       ...(christof ? { christof } : {}),
       scenarios,

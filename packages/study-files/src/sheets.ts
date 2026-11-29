@@ -14,6 +14,7 @@ export const UPLOAD_SHEETS = [
   "spaces.csv",
   "posts.csv",
   "comments.csv",
+  "chat.csv",
   "reactions.csv",
   "stories.csv",
   "context-notes.csv",
@@ -39,6 +40,8 @@ interface Sheet {
   about: string;
   /** The features that make this sheet worth having. Without these, every study has it. */
   for?: readonly FeatureKey[];
+  /** The kinds of site that have it. Without these, every kind does. */
+  layouts?: readonly LayoutKey[];
   columns: readonly Column[];
   /** Rows that show what goes where. Together, they make a small study that checks out. */
   examples: readonly Record<string, string>[];
@@ -169,6 +172,21 @@ const SHEETS: Record<UploadSheet, Sheet> = {
         views: "5400",
       },
     ],
+  },
+  "chat.csv": {
+    about:
+      "The chat beside a stream. stream says which stream a line is in, by that post's id, and seconds how far into it the line is said. Give a line an id if something should point at it.",
+    layouts: ["live"],
+    columns: [
+      { name: "id" },
+      { name: "stream" },
+      { name: "actor" },
+      { name: "seconds" },
+      { name: "text" },
+      condition,
+    ],
+    // The sample posts aren't streams, so there's no example line that would check out with them.
+    examples: [],
   },
   "comments.csv": {
     about: "The comments. postID says which post one is on.",
@@ -421,7 +439,11 @@ const columnsFor = (sheet: UploadSheet, platform: SheetPlatform) =>
 
 /** The sheets a study like this has. */
 export function sheetsFor(platform: SheetPlatform): UploadSheet[] {
-  return UPLOAD_SHEETS.filter((sheet) => on(SHEETS[sheet].for, platform));
+  return UPLOAD_SHEETS.filter(
+    (sheet) =>
+      on(SHEETS[sheet].for, platform) &&
+      (!SHEETS[sheet].layouts || SHEETS[sheet].layouts.includes(platform.layout)),
+  );
 }
 
 /** The columns a sheet has for a study like this. */

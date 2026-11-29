@@ -111,6 +111,30 @@ What they answer is in `answers.csv` in your download, with how long they took. 
 
 A beat can't yet wait for a participant to _see_ a post, only for something they do.
 
+### In a stream's chat
+
+On a Live stream site, two more things can set a beat off:
+
+```yaml
+beats:
+  # The first time they say something in any chat
+  - id: hello-back
+    when: { participant: chat, nth: 0 }
+    do: { action: comment, actor: skywatcher_jo, on: trigger, text: "welcome in!" }
+
+  # Forty-five seconds into the stream whose post is s1
+  - id: be-kind
+    when: { stream: s1, seconds: 45 }
+    do: { action: comment, actor: onair_mod, on: trigger, text: "Reminder: keep chat friendly." }
+```
+
+- `participant: chat` waits for a line from the participant. `nth` counts their lines, from 0. Add `stream: s1` to count only their lines in that stream's chat.
+- `stream` with `seconds` is a moment in that stream, by the stream's own clock, not the study's.
+- A `comment` there is a line in chat. `on: trigger` puts it in the chat of the stream that set it off.
+- A line with fixed words lands within a couple of seconds. One a model writes takes a little longer.
+- A moment that had already passed when the participant arrived counts as already said, so they don't see its line.
+- A beat for a moment in a stream happens while that stream's channel is open on their screen. An answer to their own line always reaches them, even if they looked away for a while.
+
 ## Limits on a beat
 
 Four optional settings narrow down when a beat happens:

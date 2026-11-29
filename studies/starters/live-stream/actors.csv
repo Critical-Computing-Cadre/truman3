@@ -1,5 +1,11 @@
-username,name,bio,picture,followers
-launchcorner,Launch Corner,"Rockets, pads, and countdowns. Live whenever something flies.",coastal.co.jpg,86400
-spaceweatherdesk,Space Weather Desk,"The sun and the sea, explained as it happens.",ravi.k.jpg,412000
-oceanmaps,Ocean Maps,Climate and the sea in maps and animations.,eats.with.ellie.jpg,23900
-redplanetreport,Red Planet Report,Everything Mars. Streams most evenings.,marco.dlc.jpg,1280000
+username,name,bio,picture,followers,moderator
+launchcorner,Launch Corner,"Rockets, pads, and countdowns. Live whenever something flies.",coastal.co.jpg,86400,
+spaceweatherdesk,Space Weather Desk,"The sun and the sea, explained as it happens.",ravi.k.jpg,412000,
+oceanmaps,Ocean Maps,Climate and the sea in maps and animations.,eats.with.ellie.jpg,23900,
+redplanetreport,Red Planet Report,Everything Mars. Streams most evenings.,marco.dlc.jpg,1280000,
+onair_mod,Mika,Keeps chat friendly.,,,yes
+skywatcher_jo,Jo,,,,
+padrat,padrat,,,,
+orbital_dee,Dee,,,,
+quietmoon,quietmoon,,,,
+t_minus_sam,Sam,,,,

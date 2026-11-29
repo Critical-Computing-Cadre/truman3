@@ -141,7 +141,7 @@ beats:
 beats:
   - { id: both, when: { time: "0:01", beat: x }, do: { action: post, actor: ann, text: B } }
 `).issues.map(({ message }) => message),
-    ).toEqual(['The beat "both" (when): Give exactly one of time, participant, or beat.']);
+    ).toEqual(['The beat "both" (when): Give exactly one of time, participant, beat, or stream.']);
   });
 
   it("refuses acting on what set it off when that's only a time, and a backward delay", () => {

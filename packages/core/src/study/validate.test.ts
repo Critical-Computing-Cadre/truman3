@@ -1146,3 +1146,147 @@ describe("how long away is a new visit", () => {
     expect(study({ settings: settings({ visitGapMinutes: 5 }) }).settings.visitGapMinutes).toBe(5);
   });
 });
+
+describe("a stream's scripted chat", () => {
+  const stream = {
+    ref: "s1",
+    title: "Launch day",
+    body: "",
+    actor: "ann",
+    timeMs: 0,
+    video: "launch.mp4",
+    videoDetails: { seconds: 600 },
+    stream: { visit: 1 },
+  };
+  const live = (chat: unknown[], posts: unknown[] = [stream]) =>
+    study({
+      settings: settings({ platform: { style: "mixed", template: "liveStream" } }),
+      posts,
+      chat,
+    } as never);
+  const line = { ref: "c1", stream: "s1", actor: "ann", seconds: 30, text: "hello" };
+
+  it("is fine on a stream, from someone in the cast, within the video", () => {
+    expect(messages(live([line])).filter((message) => /chat/i.test(message))).toEqual([]);
+  });
+
+  it("has to be on a post that's a stream, by someone in the cast", () => {
+    const found = messages(
+      live([
+        { ...line, stream: "nope" },
+        { ...line, ref: "c2", actor: "nobody" },
+      ]),
+    );
+    expect(found).toContain('Chat line "c1" is on "nope", which isn\'t a stream in posts.csv.');
+    expect(found.join("\n")).toContain('Chat line "c2"');
+    expect(found.join("\n")).toContain("nobody");
+  });
+
+  it("can't be after the stream is over, or share an ID", () => {
+    const found = messages(live([{ ...line, seconds: 601 }, line, line]));
+    expect(found).toContain(
+      'Chat line "c1" is 601 seconds into "s1", which is only 600 seconds long, so it would never show.',
+    );
+    expect(found).toContain('The chat line ID "c1" is used more than once.');
+  });
+
+  it("stops at 5,000 lines for one stream", () => {
+    const many = Array.from({ length: 5001 }, (_, n) => ({
+      ...line,
+      ref: `c${n}`,
+      seconds: n / 10,
+    }));
+    expect(messages(live(many))).toContain(
+      'The stream "s1" has 5001 chat lines. A stream can have up to 5000.',
+    );
+  });
+
+  it("only belongs on a live stream site", () => {
+    expect(
+      messages(study({ posts: [{ ...stream, stream: undefined }], chat: [line] } as never)),
+    ).toContain(
+      "chat.csv is a stream's chat, which only a Live stream site has. Take it out, or choose that kind of site.",
+    );
+  });
+});
+
+describe("beats in a stream's chat", () => {
+  const stream = {
+    ref: "s1",
+    title: "Launch day",
+    body: "",
+    actor: "ann",
+    timeMs: 0,
+    video: "launch.mp4",
+    videoDetails: { seconds: 600 },
+    stream: { visit: 1 },
+  };
+  const say = { action: "comment", actor: "ann", on: "trigger", text: "hi" };
+  const live = (when: object) =>
+    study({
+      settings: settings({ platform: { style: "mixed", template: "liveStream" } }),
+      posts: [stream],
+      beats: [beatSchema.parse({ id: "b1", when, do: say })],
+    });
+
+  it("reads a moment in a stream, and a participant's line in chat", () => {
+    expect(
+      beatSchema.parse({ id: "b1", when: { stream: "s1", seconds: 40 }, do: say }).when,
+    ).toEqual({
+      stream: "s1",
+      seconds: 40,
+    });
+    expect(
+      beatSchema.parse({ id: "b1", when: { participant: "chat", nth: 0, stream: "s1" }, do: say })
+        .when,
+    ).toEqual({ participant: "chat", nth: 0, stream: "s1" });
+  });
+
+  it("says what's missing or doesn't go together", () => {
+    const problem = (when: object) =>
+      beatSchema.safeParse({ id: "b1", when, do: say }).error?.issues.map(({ message }) => message);
+    expect(problem({ stream: "s1" })).toContain(
+      "A beat at a moment in a stream needs seconds: how far into the stream.",
+    );
+    expect(problem({ participant: "post", stream: "s1" })).toContain(
+      "stream only goes with participant: chat.",
+    );
+    expect(problem({ time: "0:01", stream: "s1", seconds: 4 })).toContain(
+      "Give exactly one of time, participant, beat, or stream.",
+    );
+    expect(problem({ participant: "chat", seconds: 5 })).toContain(
+      "seconds only goes with participant: watch, or with stream.",
+    );
+  });
+
+  it("is fine at a moment within a stream, or on a line in its chat", () => {
+    for (const when of [
+      { stream: "s1", seconds: 40 },
+      { participant: "chat" },
+      { participant: "chat", stream: "s1" },
+    ]) {
+      expect(messages(live(when)).filter((message) => message.includes("b1"))).toEqual([]);
+    }
+  });
+
+  it("has to name a stream that's there, at a moment before it ends", () => {
+    expect(messages(live({ stream: "nope", seconds: 5 }))).toContain(
+      'The beat "b1" is set for a moment in "nope", which isn\'t a stream in posts.csv.',
+    );
+    expect(messages(live({ participant: "chat", stream: "nope" }))).toContain(
+      'The beat "b1" waits for a line in the chat of "nope", which isn\'t a stream in posts.csv.',
+    );
+    expect(messages(live({ stream: "s1", seconds: 700 }))).toContain(
+      'The beat "b1" is set for 700 seconds into "s1", which is only 600 seconds long, so it won\'t happen.',
+    );
+  });
+
+  it("only makes sense on a live stream site", () => {
+    const elsewhere = study({
+      beats: [beatSchema.parse({ id: "b1", when: { participant: "chat" }, do: say })],
+    });
+    expect(messages(elsewhere)).toContain(
+      "The beat \"b1\" waits for a line in a stream's chat, which only a Live stream site has, so it won't happen.",
+    );
+  });
+});

@@ -79,6 +79,19 @@ On the Live stream kind, a post with a video is a stream when it has a `streamVi
 | `streamViewersFrom`, `streamViewersTo` | How many it says are watching as it starts and as it ends. Leave the second out to hold steady      |
 | `streamCategory`                       | What it's filed under, such as "Just chatting"                                                      |
 
+A stream's scripted chat goes in `chat.csv` ([ADR 113](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/adr/0113-chat-beside-a-stream.md)):
+
+| Column               | What it is                                                        |
+| -------------------- | ----------------------------------------------------------------- |
+| `stream`             | The stream it's in, by that post's `id`                           |
+| `actor`              | Who says it, by username                                          |
+| `seconds`            | How far into the stream, as a number or `m:ss`                    |
+| `text`               | What they say, up to 500 characters                               |
+| `id`                 | Optional. A name for the line, for something to point at it later |
+| `condition`, `class` | Optional, as on any sheet                                         |
+
+A stream can have up to 5,000 lines.
+
 `visitGapMinutes` in `study.yaml` is how long someone can be away before coming back is a new visit. It's 30 unless set.
 
 On the Video platform kind, pre-roll ads go in `study.yaml`, with their videos in `media/posts`. A `preroll` column in `posts.csv` can say `always` or `never` for one video:

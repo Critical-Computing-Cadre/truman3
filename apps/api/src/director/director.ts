@@ -4,10 +4,12 @@ import {
   type BeatDefinition,
   type BeatsFile,
   type BeatTarget,
+  CHAT_BACK_SECONDS,
   createRandom,
   type DecisionDefinition,
   featuresFor,
   formatStudyTime,
+  layoutFor,
 } from "@truman3/core";
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { parseBeats } from "@truman3/study-files";
@@ -35,7 +37,7 @@ import { chooseWords, mightWrite, saysSomething, type Writing } from "./wording.
 
 /** Something the participant did that can set a beat off. */
 export interface ParticipantAct {
-  action: "post" | "comment" | "like" | "follow" | "repost" | "message" | "watch";
+  action: "post" | "comment" | "like" | "follow" | "repost" | "message" | "watch" | "chat";
   /** What they made, for a post, comment, or message, or what they acted on, for a like or repost. */
   contentId?: string;
   /** Whose content it was, who they followed, or who they messaged. */
@@ -47,6 +49,11 @@ export interface ParticipantAct {
    * times it had reached its end (ADR 100). A beat happens when its mark is passed, so only once.
    */
   watched?: { beforeMs: number; nowMs: number; endedBefore: number; endedNow: number };
+  /**
+   * For chat (ADR 113): which stream's chat it was in, by the stream's id in the study, and
+   * their nth line in that one, from 0. `nth` counts their lines in any chat.
+   */
+  stream?: { ref: string; nth: number };
 }
 
 /** Whether this spell of watching took someone past what a watch beat waits for. */
@@ -68,7 +75,9 @@ export function passedWatchMark(
 type Trigger =
   | { kind: "time" }
   | ({ kind: "participant" } & ParticipantAct)
-  | { kind: "beat"; beat: string; runId: string; contentId?: string };
+  | { kind: "beat"; beat: string; runId: string; contentId?: string }
+  /** A moment in a stream (ADR 113). What it's "on" is the stream. */
+  | { kind: "stream"; contentId: string };
 
 type Db = Database | Transaction;
 
@@ -258,7 +267,10 @@ export async function onParticipantAct(
       inCondition(beat, context) &&
       "participant" in beat.when &&
       beat.when.participant === act.action &&
-      (beat.when.nth === undefined || beat.when.nth === act.nth),
+      // A beat that names a stream is about their lines in that stream's chat alone.
+      (beat.when.stream === undefined || beat.when.stream === act.stream?.ref) &&
+      (beat.when.nth === undefined ||
+        beat.when.nth === (beat.when.stream === undefined ? act.nth : act.stream?.nth)),
   );
   // A comment is on whatever it replies to, so whose that is decides `on`.
   let targetActorId = act.targetActorId;
@@ -320,6 +332,41 @@ export async function onParticipantAct(
       now,
     );
   }
+}
+
+/**
+ * Notes the beats set for a moment in a stream (ADR 113) that the stream has now reached, for
+ * someone who has it on. Called each time its page asks. Each is due at its own moment, by the
+ * stream's clock, so one from before they arrived is carried out as already said.
+ */
+export async function noticeStream(
+  db: Database,
+  context: ParticipantContext,
+  stream: { id: string; ref: string; startedAt: Date; secondsIn: number },
+) {
+  const due = cuesOf(await scriptFor(db, context.studyVersionId)).filter(
+    (beat) =>
+      inCondition(beat, context) &&
+      "stream" in beat.when &&
+      !("participant" in beat.when) &&
+      beat.when.stream === stream.ref &&
+      beat.when.seconds <= stream.secondsIn,
+  );
+  if (due.length === 0) {
+    return;
+  }
+  await db.transaction(async (tx) => {
+    for (const beat of due) {
+      const { seconds } = beat.when as { stream: string; seconds: number };
+      await schedule(
+        tx,
+        context,
+        beat,
+        { kind: "stream", contentId: stream.id },
+        new Date(stream.startedAt.getTime() + seconds * 1000),
+      );
+    }
+  });
 }
 
 /** The person in the cast doing an action, by username. */
@@ -400,7 +447,10 @@ async function prepare(
 ): Promise<Prepared> {
   const action = beat.do;
   const features = featuresFor(context.settings, context.conditionKey);
-  if (!features[NEEDS[action.action]]) {
+  // On a live stream site a comment is a line in a stream's chat (ADR 113), which every such site
+  // has, whatever it does about comments on posts.
+  const inChat = action.action === "comment" && layoutFor(context.settings) === "live";
+  if (!inChat && !features[NEEDS[action.action]]) {
     return { ready: false, reason: `${NEEDS[action.action]} is off in this condition` };
   }
   if (action.action === "ask") {
@@ -443,6 +493,8 @@ async function perform(
   words: string | null,
   dueAt: Date,
   runId: string,
+  /** When it's actually being done, if that's known to be later than when it was due. */
+  doneAt: Date = dueAt,
 ): Promise<{ contentId: string | null; targetContentId: string | null }> {
   const action = beat.do;
   if (action.action === "ask") {
@@ -540,6 +592,23 @@ async function perform(
     return { contentId: null, targetContentId: null };
   }
   const theirs = target.authorActorId === context.actorId;
+
+  // Aimed at a stream, or at a line in its chat, a comment is a line in that chat (ADR 113).
+  if (action.action === "comment" && (target.kind === "chat" || target.stream)) {
+    // Chat only ever adds at the bottom, so a line takes the moment it arrives, which whoever
+    // carries the beat out works out, not the moment it was due.
+    const [made] = await tx
+      .insert(schema.content)
+      .values({
+        ...base,
+        kind: "chat",
+        body: words ?? "",
+        parentId: target.kind === "chat" ? (target.parentId as string) : target.id,
+        visibleAt: doneAt,
+      })
+      .returning({ id: schema.content.id });
+    return { contentId: made?.id ?? null, targetContentId: target.id };
+  }
 
   if (action.action === "comment") {
     // Without threads, a reply to a comment goes on the post, as it would for anyone.
@@ -714,6 +783,9 @@ async function decideDue(
   writer: Writer | null,
   mayWrite: boolean,
 ) {
+  // `now` is the moment this began. Waiting on a model can take a while, so what's made afterwards
+  // is stamped with how much later it really is.
+  const began = Date.now();
   const script = await scriptFor(db, context.studyVersionId);
   const cues = cuesOf(script);
   if (cues.length === 0) {
@@ -857,7 +929,25 @@ async function decideDue(
       });
       continue;
     }
-    await fire(db, here, cues, beat, run, prepared, chosen.text, chosen.writing, run.dueAt);
+    // A line in chat takes the moment it arrives (ADR 113). The one exception is a beat set for a
+    // moment in the stream that passed more than half a minute ago: that was already said, before
+    // they came, so it keeps its time and isn't shown as new.
+    const arrives = new Date(now.getTime() + (Date.now() - began));
+    const alreadySaid =
+      trigger.kind === "stream" &&
+      arrives.getTime() - run.dueAt.getTime() > CHAT_BACK_SECONDS * 1000;
+    await fire(
+      db,
+      here,
+      cues,
+      beat,
+      run,
+      prepared,
+      chosen.text,
+      chosen.writing,
+      run.dueAt,
+      alreadySaid ? run.dueAt : arrives,
+    );
   }
 }
 
@@ -880,9 +970,11 @@ async function fire(
   text: string | null,
   writing: Writing | null,
   at: Date,
+  /** When it's being done, where that's known to be after `at`. A line in chat arrives then. */
+  doneAt?: Date,
 ) {
   await db.transaction(async (tx) => {
-    const done = await perform(tx, context, beat, prepared, text, at, run.id);
+    const done = await perform(tx, context, beat, prepared, text, at, run.id, doneAt ?? at);
     await tx
       .update(schema.beatRuns)
       .set({

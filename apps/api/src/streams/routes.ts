@@ -9,11 +9,20 @@ import {
   viewersAt,
 } from "@truman3/core";
 import { type Database, recordEvent, schema } from "@truman3/db";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { actionMetaSchema } from "../actions/request.ts";
+import { catchUp, noticeStream, onParticipantAct } from "../director/director.ts";
 import { feedAttachment, mediaUrl, pictureUrlOf } from "../feed/build.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { type PersonContext, personFromRequest, realClock } from "../participants/session.ts";
+import {
+  chatAskSchema,
+  chatLineSchema,
+  chatSchema,
+  chatSendSchema,
+  loadChat,
+  sendChat,
+} from "./chat.ts";
 import { currentVisit } from "./visits.ts";
 
 /**
@@ -105,6 +114,8 @@ type VideoAttachment = Extract<Attachment, { type: "video" }>;
 /** A stream as it's kept: a post by someone in the cast, with a video and its stream settings. */
 interface StreamRow {
   id: string;
+  /** Its id in the study's files, which beats name it by. */
+  sourceRef: string | null;
   authorActorId: string;
   title: string | null;
   stream: Stream;
@@ -119,7 +130,7 @@ export async function loadChannels(
   now: Date,
   /** The channel whose video to include, if it's live. */
   withVideoOf?: string,
-): Promise<{ visit: number; channels: (Channel & { streamId?: string })[] }> {
+): Promise<{ visit: number; channels: (Channel & { streamId?: string; streamRef?: string })[] }> {
   const visit = await currentVisit(db, context, now);
   const visits = await db
     .select()
@@ -132,6 +143,7 @@ export async function loadChannels(
   const rows = await db
     .select({
       id: schema.content.id,
+      sourceRef: schema.content.sourceRef,
       authorActorId: schema.content.authorActorId,
       title: schema.content.title,
       stream: schema.content.stream,
@@ -201,7 +213,7 @@ export async function loadChannels(
       .map(({ startedAt, seconds }) => startedAt.getTime() + seconds * 1000)
       .sort((a, b) => b - a)[0];
     const following = follows.has(actor.id);
-    const channel: Channel & { streamId?: string } = {
+    const channel: Channel & { streamId?: string; streamRef?: string } = {
       username: actor.username,
       name: profile.name ?? actor.username,
       pictureUrl: pictureUrlOf(profile, context.conditionKey, mediaPublicUrl),
@@ -216,6 +228,7 @@ export async function loadChannels(
     if (onNow) {
       const live = onNow.status === "live";
       channel.streamId = onNow.row.id;
+      channel.streamRef = onNow.row.sourceRef ?? onNow.row.id;
       channel.stream = {
         id: onNow.row.id,
         title: onNow.row.title ?? "",
@@ -253,8 +266,11 @@ export async function loadChannels(
 }
 
 /** The channel as it goes to the page, without what's only for the server. */
-export const forPage = ({ streamId: _streamId, ...channel }: Channel & { streamId?: string }) =>
-  channel;
+export const forPage = ({
+  streamId: _streamId,
+  streamRef: _streamRef,
+  ...channel
+}: Channel & { streamId?: string; streamRef?: string }) => channel;
 
 /** How long the page can go quiet before coming back counts as joining again. */
 const SPELL_GAP_MS = 15 * 1000;
@@ -266,10 +282,18 @@ const hereRoute = createRoute({
     "Say a channel's page is open. Answers with the channel, and keeps the record of being there",
   request: {
     params: z.object({ username: z.string() }),
-    body: { required: true, content: { "application/json": { schema: actionMetaSchema } } },
+    body: {
+      required: true,
+      content: { "application/json": { schema: actionMetaSchema.extend(chatAskSchema.shape) } },
+    },
   },
   responses: {
-    200: { description: "The channel", content: { "application/json": { schema: channelSchema } } },
+    200: {
+      description: "The channel, with its chat while it's live",
+      content: {
+        "application/json": { schema: channelSchema.extend({ chat: chatSchema.optional() }) },
+      },
+    },
     ...errors,
   },
 });
@@ -337,9 +361,60 @@ async function noteHere(
   });
 }
 
+const chatRoute = createRoute({
+  method: "post",
+  path: "/streams/{username}/chat",
+  summary: "Say something in a live stream's chat",
+  request: {
+    params: z.object({ username: z.string() }),
+    body: {
+      required: true,
+      content: { "application/json": { schema: actionMetaSchema.extend(chatSendSchema.shape) } },
+    },
+  },
+  responses: {
+    200: { description: "Their line", content: { "application/json": { schema: chatLineSchema } } },
+    400: {
+      description: "Empty, or too long",
+      content: { "application/json": { schema: errorSchema } },
+    },
+    409: {
+      description: "The stream isn't live",
+      content: { "application/json": { schema: errorSchema } },
+    },
+    ...errors,
+  },
+});
+
+const heartRoute = createRoute({
+  method: "post",
+  path: "/streams/{username}/heart",
+  summary:
+    "Send a heart on a live stream. It can be sent again and again, and counts once a second",
+  request: {
+    params: z.object({ username: z.string() }),
+    body: { required: true, content: { "application/json": { schema: actionMetaSchema } } },
+  },
+  responses: {
+    200: {
+      description: "Whether this one was counted",
+      content: { "application/json": { schema: z.object({ counted: z.boolean() }) } },
+    },
+    409: {
+      description: "The stream isn't live",
+      content: { "application/json": { schema: errorSchema } },
+    },
+    ...errors,
+  },
+});
+
+/** The most often a heart counts, for each participant. */
+const HEART_EVERY_MS = 1000;
+
 export function createStreamRoutes({
   db,
   mediaPublicUrl,
+  writer,
   clock = realClock,
 }: ParticipantRouteDependencies) {
   const app = new OpenAPIHono();
@@ -387,16 +462,142 @@ export function createStreamRoutes({
     if (!channel) {
       return c.json(notHere, 404);
     }
-    if (channel.stream?.status === "live") {
-      await noteHere(
-        db,
-        context,
-        { id: channel.stream.id, secondsIn: channel.stream.secondsIn, visit },
-        c.req.valid("json").clientEventId,
-        now,
-      );
+    const asked = c.req.valid("json");
+    if (channel.stream?.status !== "live") {
+      return c.json(forPage(channel), 200);
     }
-    return c.json(forPage(channel), 200);
+    const { id, secondsIn, startedAt } = channel.stream;
+    await noteHere(db, context, { id, secondsIn, visit }, asked.clientEventId, now);
+    // The cast's part in chat (ADR 113): beats set for a moment the stream has reached, and any
+    // that are due and need no model, are carried out now, so a line lands within a couple of
+    // seconds. One a model has to write is written in the background, as elsewhere.
+    await noticeStream(db, context, {
+      id,
+      ref: channel.streamRef ?? id,
+      startedAt: new Date(startedAt),
+      secondsIn,
+    });
+    await catchUp(db, context, { now, writer });
+    const chat = await loadChat(
+      db,
+      context,
+      { id, secondsIn, startedAt: new Date(startedAt) },
+      asked,
+      mediaPublicUrl,
+      now,
+    );
+    return c.json({ ...forPage(channel), chat }, 200);
+  });
+
+  /** The channel's stream, if it's live for this participant now, or what to answer instead. */
+  async function liveStream(context: PersonContext, username: string, now: Date) {
+    if (layoutFor(context.settings) !== "live") {
+      return { problem: [notHere, 404] as const };
+    }
+    const { visit, channels } = await loadChannels(db, context, mediaPublicUrl, now);
+    const channel = channels.find((candidate) => candidate.username === username);
+    if (!channel) {
+      return { problem: [notHere, 404] as const };
+    }
+    if (channel.stream?.status !== "live") {
+      return { problem: [{ error: "This stream isn't live right now." }, 409] as const };
+    }
+    const { id, secondsIn, startedAt } = channel.stream;
+    return {
+      stream: { id, ref: channel.streamRef ?? id, secondsIn, startedAt: new Date(startedAt) },
+      visit,
+    };
+  }
+
+  app.openapi(chatRoute, async (c) => {
+    const context = await personFromRequest(c, db, clock());
+    if (!context) {
+      return c.json(pleaseSignIn, 401);
+    }
+    const now = clock();
+    const found = await liveStream(context, c.req.valid("param").username, now);
+    if ("problem" in found) {
+      const [body, status] = found.problem;
+      return c.json(body, status);
+    }
+    const { text, clientEventId } = c.req.valid("json");
+    const line = await sendChat(
+      db,
+      context,
+      found.stream,
+      { text, clientEventId },
+      mediaPublicUrl,
+      now,
+      // What their line sets off, noted with it, so a beat never waits on a line that didn't save.
+      async (tx, lineId) => {
+        const theirs = await tx
+          .select({ parentId: schema.content.parentId })
+          .from(schema.content)
+          .where(
+            and(
+              eq(schema.content.worldId, context.worldId),
+              eq(schema.content.authorActorId, context.actorId),
+              eq(schema.content.kind, "chat"),
+            ),
+          );
+        await onParticipantAct(
+          tx,
+          context,
+          {
+            action: "chat",
+            contentId: lineId,
+            nth: theirs.length - 1,
+            stream: {
+              ref: found.stream.ref,
+              nth: theirs.filter(({ parentId }) => parentId === found.stream.id).length - 1,
+            },
+          },
+          now,
+        );
+      },
+    );
+    return c.json(line, 200);
+  });
+
+  app.openapi(heartRoute, async (c) => {
+    const context = await personFromRequest(c, db, clock());
+    if (!context) {
+      return c.json(pleaseSignIn, 401);
+    }
+    const now = clock();
+    const found = await liveStream(context, c.req.valid("param").username, now);
+    if ("problem" in found) {
+      const [body, status] = found.problem;
+      return c.json(body, status);
+    }
+    const [recent] = await db
+      .select({ id: schema.events.id })
+      .from(schema.events)
+      .where(
+        and(
+          eq(schema.events.participantId, context.participantId),
+          eq(schema.events.type, "stream.hearted"),
+          gt(schema.events.occurredAt, new Date(now.getTime() - HEART_EVERY_MS)),
+        ),
+      )
+      .limit(1);
+    if (recent) {
+      return c.json({ counted: false }, 200);
+    }
+    const recorded = await recordEvent(db, {
+      type: "stream.hearted",
+      payload: { secondsIn: Math.max(0, Math.floor(found.stream.secondsIn)) },
+      worldId: context.worldId,
+      studyVersionId: context.studyVersionId,
+      participantId: context.participantId,
+      conditionId: context.conditionId,
+      actorId: context.actorId,
+      targetContentId: found.stream.id,
+      source: "participant",
+      occurredAt: now,
+      clientEventId: c.req.valid("json").clientEventId,
+    });
+    return c.json({ counted: recorded !== null }, 200);
   });
 
   return app;

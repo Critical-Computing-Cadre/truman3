@@ -721,7 +721,8 @@ export const content = pgTable(
       .on(table.worldId, table.visibleAt)
       .where(sql`${table.worldId} is not null`),
     index("content_parent").on(table.parentId),
-    check("content_kind", inList(table.kind, ["post", "comment", "story", "message"])),
+    // "chat" is a line in a stream's chat, on a live stream site (ADR 113).
+    check("content_kind", inList(table.kind, ["post", "comment", "story", "message", "chat"])),
     // A message is to someone, happens in a world, and nothing else is to anyone.
     check(
       "content_message_has_recipient",
@@ -734,9 +735,10 @@ export const content = pgTable(
     index("content_messages")
       .on(table.worldId, table.recipientActorId)
       .where(sql`${table.kind} = 'message'`),
+    // A comment is on something, and a chat line is on its stream. Nothing else has a parent.
     check(
-      "content_comment_has_parent",
-      sql`(${table.kind} = 'comment') = (${table.parentId} is not null)`,
+      "content_has_parent",
+      sql`(${table.kind} in ('comment', 'chat')) = (${table.parentId} is not null)`,
     ),
     check(
       "content_timing",
@@ -1710,6 +1712,7 @@ export const draftItems = pgTable(
         "autoRule",
         "appealAnswer",
         "contextNote",
+        "chat",
         "story",
         "setting",
         "space",

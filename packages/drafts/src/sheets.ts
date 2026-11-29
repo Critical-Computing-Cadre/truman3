@@ -10,7 +10,7 @@ import {
 } from "@truman3/core";
 import { type Database, schema, type Transaction } from "@truman3/db";
 import { MEDIA_FOLDERS, UPLOAD_SHEETS } from "@truman3/study-files";
-import { eq, max } from "drizzle-orm";
+import { and, eq, inArray, max } from "drizzle-orm";
 import { draftToDefinition } from "./definition.ts";
 import { type EditProblem, loadDraft, writeHistory } from "./drafts.ts";
 import { type FileTables, type ItemIds, itemsFromTables } from "./from-files.ts";
@@ -90,6 +90,16 @@ export function checkSheets(
   for (const key of Object.keys(sheets) as (keyof Sheets)[]) {
     (together[key] as unknown[]) = [...definition[key], ...sheets[key]];
   }
+  // An uploaded chat takes the place of what its streams had (ADR 113), so those lines aren't
+  // there to clash with. A line with no ID is named by its row, which only means something
+  // within one file, so the upload's are kept apart from the draft's.
+  const rechatted = new Set(sheets.chat.map(({ stream }) => stream));
+  together.chat = [
+    ...definition.chat.filter(({ stream }) => !rechatted.has(stream)),
+    ...sheets.chat.map((line) =>
+      /^\(row \d+\)$/.test(line.ref) ? { ...line, ref: `${line.ref} of this upload` } : line,
+    ),
+  ];
   const sheetNames: readonly string[] = UPLOAD_SHEETS;
   return validateStudy(together).filter(({ file }) => file && sheetNames.includes(file));
 }
@@ -181,6 +191,41 @@ export async function addSheets(
     );
     const drawLikes = (explicit: number | undefined, distribution: number[] | undefined) =>
       explicit ?? (distribution ? pickFrom(distribution, random) : 0);
+
+    // A stream's chat is one sheet, with no editor to tidy it in yet, so uploading it again gives
+    // that stream the new lines in place of the old ones (ADR 113). Other streams keep theirs.
+    const rechatted = new Set(tables.chat.map(({ stream }) => ids.posts.get(stream)));
+    const replaced =
+      rechatted.size === 0
+        ? []
+        : (
+            await tx
+              .select()
+              .from(schema.draftItems)
+              .where(
+                and(eq(schema.draftItems.draftId, draftId), eq(schema.draftItems.kind, "chat")),
+              )
+          ).filter((item) => rechatted.has((item.data as { streamId: string }).streamId));
+    if (replaced.length > 0) {
+      await tx.delete(schema.draftItems).where(
+        inArray(
+          schema.draftItems.id,
+          replaced.map(({ id }) => id),
+        ),
+      );
+      await writeHistory(
+        tx,
+        replaced.map((row) => ({
+          itemId: row.id,
+          draftId,
+          revision: row.revision + 1,
+          action: "delete" as const,
+          data: row.data as Record<string, unknown>,
+          previousData: row.data as Record<string, unknown>,
+          researcherId,
+        })),
+      );
+    }
 
     // What's added goes after what each kind already has.
     const next = await nextPositions(tx, draftId);

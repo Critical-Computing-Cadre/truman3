@@ -96,6 +96,25 @@ test("a participant finds a live channel, watches it as live, follows it, and ca
     })
     .toBeGreaterThan(30);
 
+  // Chat runs beside it (ADR 113): lines the study scripted go by in time with the stream.
+  const chat = participant.getByRole("region", { name: "Stream chat" });
+  await expect(chat.getByRole("listitem").first()).toBeVisible({ timeout: 15_000 });
+  const before = await chat.getByRole("listitem").count();
+  await expect
+    .poll(() => chat.getByRole("listitem").count(), { timeout: 20_000 })
+    .toBeGreaterThan(before);
+
+  // They say something, it's there at once, and someone answers within a few seconds.
+  await chat.getByLabel("Send a message").fill("hello from the test");
+  await chat.getByLabel("Send a message").press("Enter");
+  await expect(chat.getByText("hello from the test")).toBeVisible();
+  await expect(chat.getByText("welcome in!")).toBeVisible({ timeout: 10_000 });
+
+  // A heart floats up over the video.
+  await chat.getByRole("button", { name: "Send a heart" }).click();
+  await expect(participant.getByTestId("heart").first()).toBeVisible();
+  await participant.screenshot({ path: testInfo.outputPath("chat.png"), fullPage: true });
+
   // Following the channel is following, as anywhere.
   await participant.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(participant.getByRole("button", { name: "Following" })).toBeVisible();
@@ -111,6 +130,17 @@ test("a participant finds a live channel, watches it as live, follows it, and ca
       { timeout: 20_000 },
     )
     .toBeGreaterThan(30);
+
+  // The chat comes back with what was just said, each line once.
+  const again = participant.getByRole("region", { name: "Stream chat" });
+  await expect(again.getByText("hello from the test")).toHaveCount(1, { timeout: 15_000 });
+  await expect(again.getByText("welcome in!")).toHaveCount(1);
+
+  // On a phone the chat is under the video, with its box in reach.
+  await participant.setViewportSize({ width: 390, height: 844 });
+  await expect(again.getByLabel("Send a message")).toBeVisible();
+  await participant.screenshot({ path: testInfo.outputPath("chat-phone.png") });
+  await participant.setViewportSize({ width: 1440, height: 900 });
 
   // The server kept a record of being there, and of joining.
   const [person] = await database.db
@@ -133,6 +163,18 @@ test("a participant finds a live channel, watches it as live, follows it, and ca
     .toBeGreaterThan(0);
   const spells = await database.db.select().from(schema.streamSpells);
   expect(spells.length).toBeGreaterThan(0);
+  // Their line and their heart are recorded.
+  const theirs = await database.db
+    .select({ type: schema.events.type, payload: schema.events.payload })
+    .from(schema.events)
+    .where(eq(schema.events.participantId, person?.id as string));
+  expect(theirs.filter(({ type }) => type === "stream.hearted")).toHaveLength(1);
+  expect(
+    theirs.filter(
+      ({ type, payload }) =>
+        type === "content.created" && (payload as { kind?: string }).kind === "chat",
+    ),
+  ).toHaveLength(1);
 
   // A channel that isn't live says so.
   await participant.goto(`http://localhost:${APP_PORT}/u/oceanmaps`);

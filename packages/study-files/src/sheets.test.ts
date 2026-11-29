@@ -13,6 +13,7 @@ import {
   APPEAL_ANSWERS,
   AUTO_RULES,
   BANS,
+  CHAT,
   COMMENTS,
   CONTEXT_NOTES,
   FLAG_ANSWERS,
@@ -62,6 +63,7 @@ describe("sheets to fill in", () => {
       "spaces.csv": SPACES,
       "posts.csv": POSTS,
       "comments.csv": COMMENTS,
+      "chat.csv": CHAT,
       "reactions.csv": REACTIONS,
       "stories.csv": STORIES,
       "context-notes.csv": CONTEXT_NOTES,
@@ -141,7 +143,10 @@ describe("sheets to fill in", () => {
       );
       const settings = settingsFor(template, every);
       const files = Object.fromEntries(blankSheets(sheetPlatform(settings)));
-      expect(Object.keys(files)).toEqual([...UPLOAD_SHEETS]);
+      // A stream's chat is only for the kind of site that has streams.
+      expect(Object.keys(files)).toEqual(
+        UPLOAD_SHEETS.filter((sheet) => sheet !== "chat.csv" || template === "liveStream"),
+      );
       const pictures = ["media/actors/ann.jpg", "media/posts/lake.jpg", "media/posts/sunrise.jpg"];
       const { tables, issues } = readStudyTables(
         filesOf({ ...files, ...Object.fromEntries(pictures.map((name) => [name, ""])) }),
