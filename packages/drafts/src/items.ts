@@ -10,6 +10,7 @@ import {
   PIN_PLACES,
   POST_TAGS,
   pollSchema,
+  streamSchema,
   videoDetailsSchema,
 } from "@truman3/core";
 import { z } from "zod";
@@ -90,6 +91,8 @@ export const itemDataSchemas = {
     quotes: z.number().int().nonnegative().optional(),
     ad: z.string().min(1).max(40).optional(),
     preroll: z.enum(["always", "never"]).optional(),
+    /** Makes it a stream on a live stream site (ADR 112). */
+    stream: streamSchema.optional(),
     likedById: z.uuid().optional(),
     place: z.string().min(1).max(MAX_PLACE_LENGTH).optional(),
     /** People in the cast tagged in it. */

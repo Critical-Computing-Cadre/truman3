@@ -85,6 +85,36 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     }
   }
 
+  const siteLayout =
+    settings.platform.layout ?? TEMPLATES[settings.platform.template ?? DEFAULT_TEMPLATE].layout;
+  // A stream's start is each participant's own, from their visit, until shared worlds get one (ADR 112).
+  if (siteLayout === "live" && settings.worlds) {
+    error("A live stream site is one participant to a world for now. Take out worlds.");
+  }
+
+  if (siteLayout === "live") {
+    const perChannelVisit = new Map<string, number>();
+    for (const post of study.posts) {
+      if (post.stream) {
+        const key = `${post.actor}\n${post.stream.visit}`;
+        perChannelVisit.set(key, (perChannelVisit.get(key) ?? 0) + 1);
+      }
+    }
+    for (const [key, total] of perChannelVisit) {
+      if (total > 1) {
+        const [actor, visit] = key.split("\n");
+        warning(
+          `"${actor}" has ${total} streams on visit ${visit}. A channel shows one at a time: the one that's live, or the next to start.`,
+        );
+      }
+    }
+  }
+  if (siteLayout === "live" && !study.posts.some((post) => post.stream?.visit === 1)) {
+    warning(
+      "No stream is on at a participant's first visit, so every channel will be offline when they arrive. Give one streamVisit 1.",
+    );
+  }
+
   // Shared worlds (ADR 67).
   if (worldsOnArrival(settings)?.waitMinutes === 0) {
     warning(
@@ -531,6 +561,38 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   const posts = new Map<string, StudyDefinition["posts"][number]>();
   for (const post of study.posts) {
     const label = `Post "${post.ref}"`;
+    if (!post.stream && siteLayout === "live") {
+      warning(
+        `${label} isn't a stream, and a Live stream site has no feed of posts, so nobody will see it.`,
+        post.source,
+      );
+    }
+    if (post.stream) {
+      if (siteLayout !== "live") {
+        error(
+          `${label} is a stream, which only a Live stream site plays. Take out its stream columns, or choose that kind of site.`,
+          post.source,
+        );
+      }
+      if (!post.video) {
+        error(`${label} is a stream, so it needs a video.`, post.source);
+      } else if (/^https?:/i.test(post.video)) {
+        error(
+          `${label} is a stream, so its video has to be a file in media/posts, not a link. Truman reads its length from the file to know when the stream ends.`,
+          post.source,
+        );
+      }
+      if (!post.title) {
+        error(`${label} is a stream, so it needs a title.`, post.source);
+      }
+      const seconds = post.videoDetails?.seconds;
+      if (seconds !== undefined && post.stream.minutesIn * 60 >= seconds) {
+        error(
+          `${label} starts ${post.stream.minutesIn} minutes in, but its video is ${Math.round(seconds / 60)} minutes long, so it would be over before anyone arrived.`,
+          post.source,
+        );
+      }
+    }
     if (posts.has(post.ref)) {
       error(`The post ID "${post.ref}" is used more than once.`, post.source);
     }

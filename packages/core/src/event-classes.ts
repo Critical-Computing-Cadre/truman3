@@ -68,6 +68,7 @@ export const EVENT_CLASSES: Record<EventType, CommonClass | null> = {
   "moderation.appealed": "moderate",
   "world.joined": "join",
   "member.withdrawn": "withdraw",
+  "stream.joined": "look",
   "space.joined": "join",
   "space.left": "leave",
   "space.flair_chosen": null,

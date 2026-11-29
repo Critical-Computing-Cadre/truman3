@@ -541,6 +541,7 @@ const STARTER_FOLDERS: Record<TemplateKey, string> = {
   shortPosts: "short-posts",
   photo: "photo",
   shortVideo: "short-video",
+  liveStream: "live-stream",
   videoPlatform: "video-platform",
 };
 

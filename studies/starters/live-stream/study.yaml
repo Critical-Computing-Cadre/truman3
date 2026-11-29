@@ -1,0 +1,20 @@
+# A starter: sample content for trying out the Live stream kind of site. The New Study page offers
+# it as "Start with sample content". Its channels are made up. Its streams are joined from clips
+# of NASA's public-domain footage, with their sound replaced. CREDITS.md says where each is from.
+schemaVersion: 1
+slug: live-stream-starter
+title: Live stream sample
+site: { name: Onair }
+length: { days: 2 }
+entry: { idParam: PROLIFIC_PID, idLabel: Prolific ID, source: prolific }
+conditions:
+  assignment: { method: uniform }
+  arms: [{ key: control }]
+platform:
+  style: mixed
+  template: liveStream
+flow:
+  - { step: consent, page: pages/consent.md }
+  - { step: account }
+  - { step: feed }
+  - { step: exit }

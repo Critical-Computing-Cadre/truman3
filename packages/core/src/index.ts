@@ -51,8 +51,10 @@ export {
   questionAnswerSchema,
   type SpaceView,
   type StoryGroup,
+  type Stream,
   spaceViewSchema,
   storyGroupSchema,
+  streamSchema,
   thumbnailKeyOf,
   thumbnailOf,
   videoDetailsSchema,
@@ -99,6 +101,7 @@ export {
 } from "./post-extras.ts";
 export { hasHashtag, type TextPiece, textPieces } from "./post-text.ts";
 export { createRandom, pickFrom, shuffled } from "./random.ts";
+export { type StreamStatus, streamAt, viewersAt } from "./streams.ts";
 export { type CurrentFlowStep, canLeaveFeed, currentFlowStep } from "./study/flow.ts";
 export * from "./study/index.ts";
 export {
@@ -112,6 +115,8 @@ export {
 } from "./teams.ts";
 export { withoutTrailing } from "./trailing.ts";
 export {
+  MAX_STREAM_BYTES,
+  MAX_STREAM_SECONDS,
   MAX_VIDEO_BYTES,
   MAX_VIDEO_SECONDS,
   PLAYABLE_CODECS,

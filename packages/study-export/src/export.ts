@@ -490,6 +490,43 @@ export async function exportStudy(
     );
   }
 
+  // Being on a stream, on a live stream site (ADR 112).
+  const streamSpells = worldIds.length
+    ? await db
+        .select()
+        .from(schema.streamSpells)
+        .where(inArray(schema.streamSpells.worldId, worldIds))
+        .orderBy(asc(schema.streamSpells.joinedAt))
+    : [];
+  if (streamSpells.length > 0) {
+    files.push(
+      writeCsv(
+        folder,
+        "stream_spells.csv",
+        [
+          "participant_id",
+          "world_id",
+          "content_id",
+          "visit",
+          "joined_at",
+          "joined_seconds_in",
+          "left_at",
+          "left_seconds_in",
+        ],
+        streamSpells.map((spell) => ({
+          participant_id: ownerOf(spell.worldId, spell.actorId),
+          world_id: spell.worldId,
+          content_id: spell.contentId,
+          visit: spell.visit,
+          joined_at: iso(spell.joinedAt),
+          joined_seconds_in: spell.joinedSecondsIn,
+          left_at: iso(spell.lastSeenAt),
+          left_seconds_in: spell.lastSecondsIn,
+        })),
+      ),
+    );
+  }
+
   const beatRuns = worldIds.length
     ? await db
         .select()
@@ -1008,6 +1045,7 @@ export async function exportStudy(
         "lasts_ms",
         "liked_by",
         "place",
+        "stream",
         "tagged",
         "highlight",
         "close_friends",
@@ -1058,6 +1096,7 @@ export async function exportStudy(
         lasts_ms: item.lastsMs ?? "",
         liked_by: item.likedByActorId ? actorLabel(item.likedByActorId) : "",
         place: safeText(item.place),
+        stream: item.stream ? JSON.stringify(item.stream) : "",
         tagged: [
           ...item.taggedActorIds.map(actorLabel),
           ...(item.tagsParticipant ? [PARTICIPANT_TAG] : []),
@@ -1274,6 +1313,18 @@ const FILE_DOCS: Record<string, [string, string][]> = {
     ["after_ms", "How long after the flag"],
     ["message", "What an answer says, or the reason for a removal"],
   ],
+  "stream_spells.csv": [
+    [
+      "content_id",
+      "A spell of being on a stream, on a live stream site: from opening a live channel to the last moment the page said it was still open, which it does every few seconds. Leaving and coming back starts a new row. The stream is a row of content.csv. Only present if someone watched one",
+    ],
+    ["visit", "Which of the participant's visits it was on, from 1"],
+    ["joined_at, left_at", "When the spell began, and when the page was last heard from"],
+    [
+      "joined_seconds_in, left_seconds_in",
+      "How far into the stream it was at each, in seconds. A stream runs on the real clock, so these differ by how long they stayed",
+    ],
+  ],
   "beat_runs.csv": [
     [
       "beat",
@@ -1445,6 +1496,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
     ["lasts_ms", "For a story, how long it lasts. Empty is a day"],
     ["liked_by", 'Someone in the cast a post says liked it, as in "Liked by ... and others"'],
     ["place", "Where a post says it was, written by the study or by a participant"],
+    [
+      "stream",
+      "For a stream on a live stream site, as JSON: which visit it was on, how many minutes in it was when the participant arrived, the viewer counts it showed, and its category",
+    ],
     [
       "tagged",
       "People tagged in a post, separated by |. {participant} is whoever took part, tagged by the study",

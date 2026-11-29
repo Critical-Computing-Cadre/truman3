@@ -443,10 +443,19 @@ describe("sample content for each kind of platform", () => {
       starters: { template: string; posts: number; imageUrls: string[] }[];
     };
     expect(starters.map(({ template }) => template).sort()).toEqual(
-      ["classic", "forum", "photo", "shortPosts", "shortVideo", "videoPlatform"].sort(),
+      [
+        "classic",
+        "forum",
+        "liveStream",
+        "photo",
+        "shortPosts",
+        "shortVideo",
+        "videoPlatform",
+      ].sort(),
     );
     for (const starter of starters) {
-      expect(starter.posts).toBeGreaterThan(5);
+      // A live stream site's posts are its streams, and a sample needs only a few.
+      expect(starter.posts).toBeGreaterThan(starter.template === "liveStream" ? 3 : 5);
     }
     expect(starters.find(({ template }) => template === "photo")?.imageUrls.length).toBeGreaterThan(
       0,

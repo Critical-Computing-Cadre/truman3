@@ -33,6 +33,11 @@ const LOOKS: Record<LayoutKey, { frame: string; heading: string; unread: string 
     heading: "px-4 pt-5 pb-3 text-xl font-bold",
     unread: "bg-stone-100",
   },
+  live: {
+    frame: "mx-auto max-w-[50rem] bg-white",
+    heading: "px-4 pt-5 pb-3 text-xl font-bold",
+    unread: "bg-accent-soft",
+  },
   "short-video": {
     frame: "mx-auto max-w-[37.5rem] bg-white",
     heading: "px-4 pt-5 pb-3 text-xl font-bold",

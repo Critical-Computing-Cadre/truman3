@@ -64,6 +64,8 @@ const PHONE_LOOK: Record<
     photoFirst: true,
   },
   video: { title: "Create post", cancel: false, who: "row", ask: "What's new?", photoFirst: false },
+  // A streaming site has nowhere to post from. This is only here so every kind has an entry.
+  live: { title: "Create post", cancel: false, who: "row", ask: "What's new?", photoFirst: false },
 };
 
 /** On a phone the boxes to write in have no outline, as in these apps. Wider, they keep it. */

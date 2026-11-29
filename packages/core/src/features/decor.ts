@@ -153,6 +153,20 @@ export const DECOR_ITEMS: Record<LayoutKey, readonly DecorItem[]> = {
       "Accessibility",
     ]),
   ],
+  live: [
+    { key: "search", label: "Search box", where: "Top bar" },
+    { key: "browse", label: "Browse", where: "Menu" },
+    { key: "esports", label: "Esports", where: "Menu" },
+    { key: "music", label: "Music", where: "Menu" },
+    ...SETTINGS_DECOR,
+    ...print([
+      "About",
+      ["Community Guidelines", "rules"],
+      ["Terms", "terms"],
+      ["Privacy", "privacy"],
+      "Help",
+    ]),
+  ],
   "short-video": [
     { key: "live", label: "LIVE", where: "Top bar" },
     { key: "friends", label: "Friends", where: "Menu", opens: "explore" },

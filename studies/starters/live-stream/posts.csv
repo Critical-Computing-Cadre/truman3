@@ -1,0 +1,5 @@
+id,actor,time,title,body,video,poster,streamVisit,streamMinutesIn,streamViewersFrom,streamViewersTo,streamCategory
+s1,launchcorner,0:00,Launch watch: Artemis and the view from orbit,,launch-watch.mp4,launch-watch.jpg,1,0.5,2400,3100,Science & Technology
+s2,spaceweatherdesk,0:00,The sun today,,sun-and-sea.mp4,sun-and-sea.jpg,1,-1,640,900,Science & Technology
+s3,oceanmaps,0:00,Morning maps,,sun-and-sea.mp4,sun-and-sea.jpg,2,0.25,180,260,Just chatting
+s4,redplanetreport,0:00,Mars landing rewatch party,,launch-watch.mp4,launch-watch.jpg,2,1,5200,4800,Science & Technology

@@ -4,7 +4,7 @@ import { ACCENT_PATTERN } from "../color.ts";
 import { FEATURE_KEYS } from "../features/catalog.ts";
 import { MAX_DECOR_ADDED, MAX_DECOR_LABEL } from "../features/decor.ts";
 import { LAYOUT_KEYS, TEMPLATE_KEYS } from "../features/templates.ts";
-import { videoDetailsSchema } from "../feed.ts";
+import { streamSchema, videoDetailsSchema } from "../feed.ts";
 import { COMMENT_SORTS, FEED_SORTS } from "../orders.ts";
 import { flairSchema, pollSchema } from "../polls-flair.ts";
 import { linkSchema, PIN_PLACES, POST_TAGS } from "../post-extras.ts";
@@ -265,6 +265,12 @@ export const studySettingsSchema = z.strictObject({
   }),
   length: z.strictObject({ days: z.number().positive() }),
   /**
+   * How long someone can be away before coming back counts as a new visit, in minutes. A live
+   * stream site decides what's on by visit (ADR 112). 30 unless a study says. It has no default
+   * here, so a study that doesn't say is saved exactly as it was before this existed.
+   */
+  visitGapMinutes: z.number().int().min(1).max(1440).optional(),
+  /**
    * Shared worlds: several participants in one world, who see each other. A world fills up to `size`
    * people, and starts when it's full or when `waitMinutes` have passed since its first person
    * joined, with whoever's there. Everyone in a world is in its condition. Without this, everyone
@@ -446,6 +452,8 @@ export const postDefinitionSchema = z.object({
   videoDetails: videoDetailsSchema.optional(),
   /** Whether this video always or never has a pre-roll ad, whatever the study's `every` (ADR 97). */
   preroll: z.enum(["always", "never"]).optional(),
+  /** Makes it a stream on a live stream site: which visit it's on, and where it starts (ADR 112). */
+  stream: streamSchema.optional(),
   /** The key of the one space it belongs to, if any. */
   space: z.string().min(1).optional(),
   /** Where it links to, on a platform with link posts. */

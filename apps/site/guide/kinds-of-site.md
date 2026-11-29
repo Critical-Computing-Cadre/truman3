@@ -1,12 +1,12 @@
 ---
 
 title: Kinds of site
-description: The six kinds of site a Truman study can be, what each looks like, and the features you can turn on or off.
+description: The seven kinds of site a Truman study can be, what each looks like, and the features you can turn on or off.
 ---
 
 # Kinds of site
 
-Every study is one of six kinds of site. The kind decides how the pages are laid out and which features start switched on. You choose it on the **New study** page, under **What kind of platform is it?**
+Every study is one of seven kinds of site. The kind decides how the pages are laid out and which features start switched on. You choose it on the **New study** page, under **What kind of platform is it?**
 
 ::: warning The kind is permanent
 The kind can't change once the study starts. The features can, in **Settings**.
@@ -18,7 +18,7 @@ The kind can't change once the study starts. The features can, in **Settings**.
 
 Each picture is the sample content for that kind, as a participant sees it on a phone. The kinds differ in more than layout: each has its own main color, its own icons, and its own way of starting a post, so two studies don't look like one site with the name changed.
 
-## The six kinds
+## The seven kinds
 
 ### Classic
 
@@ -96,9 +96,30 @@ Pre-roll ads are only for Video platform. On every other kind, an ad is a post w
 
 Photo, Short posts, and Forum also start with the moderation features on: removing, warning, banning, answering flags and reports, and automatic rules. They do nothing until you write some moderation. See [Moderation](/guide/moderation).
 
+### Live stream
+
+Looks like a streaming site, such as Twitch. Home lists channels: the live ones first, each with a picture of the stream, its title, its category, and how many are watching, then the ones that are offline. A channel opens on its stream, with the channel's name and a Follow button under it. There's no feed of posts.
+
+A stream is a video you upload, played as if it were happening now:
+
+- **It can't be paused, dragged back, or sped up.** A participant can change the sound, turn captions on or off, and go full screen.
+- **You decide what's on at each visit.** A post becomes a stream when you give it a visit. In the builder, open the post and tick **This video is a live stream**. In `posts.csv`, fill in `streamVisit`.
+  - **On which visit:** 1 is the first time they come, 2 the next time they come back after a break, and so on. A break is 30 minutes away, unless your study's `study.yaml` sets `visitGapMinutes`.
+  - **Minutes in when they arrive:** 12 means they walk in 12 minutes into it. A negative number means it hasn't started, and its channel counts down.
+  - **Viewers at the start and at the end:** the count drifts from one to the other, with a little wobble.
+  - **Category:** such as "Just chatting".
+- **It runs on the real clock from there.** Arrive 12 minutes in, stay 10, and it's 22 minutes in. Leave and come back, or reload, and it has moved on. When the video ends, the stream is over and its channel says it's offline.
+- **A stream is on one visit.** To show the same video on two visits, add it as two posts.
+- **A stream's video can be up to an hour and 1 GB,** as an H.264 MP4. It needs a title.
+- **What's recorded:** when they opened a live channel and how far into the stream it was, and when they were last on it with the tab in front, in `stream_spells.csv`. Following a channel is recorded as following always is.
+
+A visit you gave no stream has every channel offline. Checking your study warns you if that's the first visit.
+
+Chat beside the stream, and what moderators do in it, are coming. For now a channel has a stream and no chat. This kind of site is one participant to a world.
+
 ## Choosing
 
-On the **New study** page, each card shows the same sample post drawn the way that kind draws it, which makes the six easy to compare. Press **Read more** on a card for a description and the full list of **What people can do**. If you still can't decide, **Help me decide** asks five questions about how the platform works and suggests a card:
+On the **New study** page, each card shows the same sample post drawn the way that kind draws it, which makes them easy to compare. Press **Read more** on a card for a description and the full list of **What people can do**. If you still can't decide, **Help me decide** asks six questions about how the platform works and suggests a card:
 
 - Do people belong to communities, each with its own page?
 - Is every post a short video, watched one at a time?

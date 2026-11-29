@@ -54,6 +54,14 @@
   --icon-stroke: 1.9;
 }
 
+/* A streaming site: dark, with a blue that isn't any real one's. */
+[data-layout="live"] {
+  --accent-base: #0369a1;
+  --color-page: var(--color-white);
+  --color-like: var(--color-stone-900);
+  --icon-stroke: 1.8;
+}
+
 /* A video site: white, with green for the name and what's chosen. */
 [data-layout="video"] {
   --accent-base: #047857;
@@ -92,7 +100,9 @@
 :root[data-theme="dark"] [data-layout="short-posts"],
 :root[data-theme="dark"][data-layout="short-posts"],
 :root[data-theme="dark"] [data-layout="short-video"],
-:root[data-theme="dark"][data-layout="short-video"] {
+:root[data-theme="dark"][data-layout="short-video"],
+:root[data-theme="dark"] [data-layout="live"],
+:root[data-theme="dark"][data-layout="live"] {
   --color-page: var(--color-white);
 }
 

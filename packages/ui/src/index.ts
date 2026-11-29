@@ -25,6 +25,11 @@ export {
 } from "./features/preroll.tsx";
 export { QuestionCard } from "./features/questions.tsx";
 export {
+  liveTarget,
+  StreamPlayer,
+  type StreamWatching,
+} from "./features/stream-player.tsx";
+export {
   createWatchMeter,
   VideoEndedContext,
   type VideoWatching,

@@ -606,6 +606,34 @@ describe("who can edit", () => {
   });
 });
 
+describe("a stream's settings on a post", () => {
+  it("are saved, read back, and taken off again", async () => {
+    const team = await lab();
+    const { draftId } = await open(team);
+    const post = findPost((await preview(team, draftId)).posts, "original text");
+    const url = `/admin/drafts/${draftId}/items/${post.id}`;
+    const stream = {
+      visit: 2,
+      minutesIn: -4.5,
+      viewersFrom: 900,
+      viewersTo: 1400,
+      category: "Music",
+    };
+
+    expect((await call(team.cookie, "PATCH", url, { changes: { stream } })).status).toBe(200);
+    const details = async () =>
+      ((await preview(team, draftId)) as unknown as { items: Record<string, { stream: unknown }> })
+        .items[post.id];
+    expect((await details())?.stream).toEqual(stream);
+
+    expect(
+      (await call(team.cookie, "PATCH", url, { changes: { stream: { visit: 0 } } })).status,
+    ).toBe(400);
+    expect((await call(team.cookie, "PATCH", url, { changes: { stream: null } })).status).toBe(200);
+    expect((await details())?.stream).toBeNull();
+  });
+});
+
 describe("moving a post in time", () => {
   const move = (team: Lab, draftId: string, itemId: string, timeMs: number, cookie = team.cookie) =>
     call(cookie, "POST", `/admin/drafts/${draftId}/items/${itemId}/move`, { timeMs });

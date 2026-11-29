@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MAX_VIDEO_BYTES, readVideoInfo, videoLimitProblem } from "./video.ts";
+import { MAX_STREAM_BYTES, MAX_VIDEO_BYTES, readVideoInfo, videoLimitProblem } from "./video.ts";
 
 // Small videos made with Apple's AVFoundation: H.264 with and without sound, HEVC, and QuickTime.
 const fixture = (name: string) =>
@@ -88,6 +88,24 @@ describe("videoLimitProblem", () => {
     );
     expect(videoLimitProblem(info, MAX_VIDEO_BYTES + 1)).toBe(
       "It's 201 MB. Videos can be up to 200 MB.",
+    );
+  });
+});
+
+describe("a stream's limits", () => {
+  const info = { seconds: 30, width: 1920, height: 1080, hasSound: true, codec: "avc1" };
+  it("allows an hour and 1 GB, for a stream only", () => {
+    expect(
+      videoLimitProblem({ ...info, seconds: 3600 }, MAX_STREAM_BYTES, { stream: true }),
+    ).toBeNull();
+    expect(videoLimitProblem({ ...info, seconds: 3600 }, 1000)).toBe(
+      "It's 60 minutes long. Videos can be up to 10 minutes.",
+    );
+    expect(videoLimitProblem({ ...info, seconds: 3601 }, 1000, { stream: true })).toBe(
+      "It's 61 minutes long. A stream can be up to 60 minutes.",
+    );
+    expect(videoLimitProblem(info, MAX_STREAM_BYTES + 1, { stream: true })).toBe(
+      "It's 1025 MB. A stream can be up to 1024 MB.",
     );
   });
 });

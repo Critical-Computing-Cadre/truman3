@@ -16,6 +16,8 @@ const LAYOUTS: Record<LayoutKey, ComponentType<FeedPostViewProps>> = {
   photo: PhotoPost,
   "short-video": ShortVideoPost,
   video: VideoPost,
+  // A streaming site has no feed of posts. Where one of its posts is drawn, it's as a video.
+  live: VideoPost,
 };
 
 /**

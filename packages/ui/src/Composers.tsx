@@ -55,7 +55,7 @@ export function CreatePostBar({
       </button>
     );
   }
-  if (layout === "video") {
+  if (layout === "video" || layout === "live") {
     // A video site's button to post is one word in the top bar's corner.
     return (
       <button

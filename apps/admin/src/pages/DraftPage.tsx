@@ -87,7 +87,11 @@ const isVideo = (file: File) => file.type === "video/mp4" || /\.mp4$/i.test(file
 const draftEditKey = (draftId: string) => ["draft-edit", draftId];
 
 /** Everything that changes a draft goes through here, and then redraws what depends on it. */
-export function useDraftEdits(draftId: string) {
+export function useDraftEdits(
+  draftId: string,
+  /** On a live stream site, a video can be a stream: up to an hour and 1 GB (ADR 112). */
+  { streams = false }: { streams?: boolean } = {},
+) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: ["draft", draftId] });
   const base = `/admin/drafts/${draftId}/items`;
@@ -176,7 +180,7 @@ export function useDraftEdits(draftId: string) {
         onProgress: (fraction: number) => void;
       }) => {
         const { video } = await uploadWithProgress<{ video: object }>(
-          `/admin/drafts/${draftId}/videos`,
+          `/admin/drafts/${draftId}/videos${streams ? "?stream=1" : ""}`,
           file,
           onProgress,
         );
@@ -766,6 +770,133 @@ function ItemDetails({
 }
 
 /**
+ * What makes a post a stream on a live stream site (ADR 112): which of a participant's visits
+ * it's on, how far in it is when they arrive, how many it says are watching, and its category.
+ */
+function StreamFields({
+  stream,
+  hasVideo,
+  change,
+}: {
+  stream: DraftItemDetails["stream"];
+  hasVideo: boolean;
+  change: (changes: { stream: DraftItemDetails["stream"] }) => void;
+}) {
+  const field = "rounded border border-stone-300 px-2 py-1";
+  const set = (changes: Partial<NonNullable<DraftItemDetails["stream"]>>) =>
+    change({ stream: { visit: 1, minutesIn: 0, viewersFrom: 0, ...stream, ...changes } });
+  const number = (text: string) => (text.trim() === "" ? undefined : Number(text));
+  return (
+    <fieldset className="space-y-2 rounded border border-stone-200 p-3">
+      <legend className="px-1 text-sm font-medium">Stream</legend>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={stream !== null}
+          onChange={(event) =>
+            change({
+              stream: event.target.checked ? { visit: 1, minutesIn: 0, viewersFrom: 0 } : null,
+            })
+          }
+        />
+        This video is a live stream
+      </label>
+      {stream && !hasVideo && (
+        <p className="text-sm text-amber-800">
+          Add its video above. A stream can be up to an hour.
+        </p>
+      )}
+      {stream && (
+        <div className="flex flex-wrap gap-3">
+          <label className="flex flex-col gap-1">
+            On which visit
+            <input
+              type="number"
+              min={1}
+              step={1}
+              aria-label="On which visit"
+              defaultValue={stream.visit}
+              onBlur={(event) =>
+                set({ visit: Math.max(1, Math.round(number(event.target.value) ?? 1)) })
+              }
+              className={`${field} w-24`}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            Minutes in when they arrive
+            <input
+              type="number"
+              min={-60}
+              max={60}
+              step="any"
+              aria-label="Minutes in when they arrive"
+              defaultValue={stream.minutesIn}
+              onBlur={(event) => set({ minutesIn: number(event.target.value) ?? 0 })}
+              className={`${field} w-24`}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            Viewers at the start
+            <input
+              type="number"
+              min={0}
+              step={1}
+              aria-label="Viewers at the start"
+              defaultValue={stream.viewersFrom}
+              onBlur={(event) =>
+                set({ viewersFrom: Math.max(0, Math.round(number(event.target.value) ?? 0)) })
+              }
+              className={`${field} w-28`}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            Viewers at the end
+            <input
+              type="number"
+              min={0}
+              step={1}
+              aria-label="Viewers at the end"
+              defaultValue={stream.viewersTo ?? ""}
+              placeholder="The same"
+              onBlur={(event) => {
+                const viewersTo = number(event.target.value);
+                const { viewersTo: _old, ...rest } = stream;
+                change({
+                  stream:
+                    viewersTo === undefined
+                      ? rest
+                      : { ...rest, viewersTo: Math.max(0, Math.round(viewersTo)) },
+                });
+              }}
+              className={`${field} w-28`}
+            />
+          </label>
+          <label className="flex min-w-40 flex-1 flex-col gap-1">
+            Category
+            <input
+              aria-label="Category"
+              defaultValue={stream.category ?? ""}
+              maxLength={60}
+              placeholder="Such as Just chatting"
+              onBlur={(event) => {
+                const category = event.target.value.trim();
+                const { category: _old, ...rest } = stream;
+                change({ stream: category ? { ...rest, category } : rest });
+              }}
+              className={field}
+            />
+          </label>
+        </div>
+      )}
+      <p className="text-sm text-stone-600">
+        A negative number of minutes means it starts that long after they arrive. A stream runs on
+        the real clock from there, and is over when its video ends.
+      </p>
+    </fieldset>
+  );
+}
+
+/**
  * A video's captions (ADR 101): a WebVTT file, which participants can turn on and off. It's checked
  * as it's stored, and anything else is refused with the reason.
  */
@@ -1032,6 +1163,9 @@ function PostExtras({
             <option value="never">Never one before this video</option>
           </select>
         </label>
+      )}
+      {info.conditions.some(({ layout }) => layout === "live") && (
+        <StreamFields stream={details.stream} hasVideo={details.hasVideo} change={change} />
       )}
       {on("likes") && (
         <label className="flex items-center gap-2">
@@ -1789,7 +1923,9 @@ export function DraftPage() {
     queryKey: ["draft", draftId, "info"],
     queryFn: () => get<DraftInfo>(`/admin/drafts/${draftId}`),
   });
-  const edits = useDraftEdits(draftId);
+  const edits = useDraftEdits(draftId, {
+    streams: info.data?.conditions.some(({ layout }) => layout === "live") ?? false,
+  });
   const timeline = useTimeline(info.data?.lengthMs ?? 0);
   const [arranging, setArranging] = useState(true);
   const [highlightId, setHighlightId] = useState<string | null>(null);

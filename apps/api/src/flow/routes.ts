@@ -5,6 +5,7 @@ import {
   eventPayloadSchemas,
   fillLinkTemplate,
   LAYOUT_KEYS,
+  layoutFor,
   maxPostLengthFor,
   platformFor,
   prerollsFor,
@@ -29,6 +30,7 @@ import {
   SESSION_COOKIE,
 } from "../participants/session.ts";
 import { flowElapsedMs, worldStop } from "../participants/world-gate.ts";
+import { currentVisit } from "../streams/visits.ts";
 import { prolificDeclineUrl, prolificFinishUrl } from "./prolific-exit.ts";
 
 const errorSchema = z.object({ error: z.string() });
@@ -528,6 +530,10 @@ export function createFlowRoutes({
     }
 
     const now = clock();
+    // On a live stream site, what's on depends on the visit, and reporting in is being here.
+    if (layoutFor(context.settings) === "live") {
+      await currentVisit(db, context, now);
+    }
     const common = {
       worldId: context.worldId,
       studyVersionId: context.studyVersionId,

@@ -13,6 +13,7 @@ import {
   ForumPostFrame,
   ForumSpaceFrame,
 } from "./layouts/forum-page.tsx";
+import { LiveHeader } from "./layouts/live-page.tsx";
 import type {
   FeedFrameProps,
   PageHeaderProps,
@@ -104,6 +105,16 @@ const FRAMES: Record<
   // A grid of videos, each with a watch page and Up next beside it (ADR 96).
   video: {
     Header: VideoHeader,
+    Feed: VideoFeedFrame,
+    Space: ForumSpaceFrame,
+    Post: VideoPostFrame,
+    Profile: BannerProfileHeader,
+    Body: VideoBody,
+  },
+  // A streaming site: channels, and a channel's stream (ADR 112). Its pages are its own, in the
+  // participant app. These frames are for the few shared pages, such as notifications.
+  live: {
+    Header: LiveHeader,
     Feed: VideoFeedFrame,
     Space: ForumSpaceFrame,
     Post: VideoPostFrame,

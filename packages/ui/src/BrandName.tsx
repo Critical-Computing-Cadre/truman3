@@ -70,6 +70,21 @@ export function BrandMark({
           <path d="M17.500 15v10l8-5z" fill="var(--color-on-accent)" />
         </svg>
       );
+    case "live":
+      // A dot with rings going out from it: something being sent out now.
+      return (
+        <svg aria-hidden="true" viewBox="0 0 40 40" className={box}>
+          <rect width="40" height="40" rx="10" fill="var(--color-accent-fill)" />
+          <circle cx="20" cy="20" r="4" fill="var(--color-on-accent)" />
+          <path
+            d="M12.5 12.5a10.600 10.600 0 0 0 0 15M27.500 12.500a10.600 10.600 0 0 1 0 15"
+            fill="none"
+            stroke="var(--color-on-accent)"
+            strokeWidth="2.600"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
     case "short-video":
       // A play button, with a second one behind it: one video, then the next.
       return (

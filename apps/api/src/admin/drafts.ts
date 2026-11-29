@@ -15,6 +15,8 @@ import {
   type Poll,
   platformFor,
   pollSchema,
+  type Stream,
+  streamSchema,
   videoDetailsSchema,
 } from "@truman3/core";
 import { schema } from "@truman3/db";
@@ -288,6 +290,8 @@ const fieldsSchema = z.strictObject({
   views: z.number().int().nonnegative().optional(),
   /** Someone in the cast who liked a post. Null takes them away. */
   likedById: z.uuid().nullable().optional(),
+  /** Makes a post a stream on a live stream site (ADR 112). Null makes it an ordinary video again. */
+  stream: streamSchema.nullable().optional(),
   /** Where a post says it was. Null takes it away. */
   place: z.string().trim().min(1).max(MAX_PLACE_LENGTH).nullable().optional(),
   /** People in the cast tagged in a post. */
@@ -417,9 +421,10 @@ const videoUploadRoute = createRoute({
   path: "/admin/drafts/{draftId}/videos",
   summary: "Upload a video to use in this draft",
   description:
-    "The body is the MP4 itself, with its Content-Length. It has to be H.264, up to 10 minutes and 200 MB (ADR 94).",
+    "The body is the MP4 itself, with its Content-Length. It has to be H.264, up to 10 minutes and 200 MB (ADR 94). With ?stream=1, for a stream on a live stream site, up to 60 minutes and 1 GB (ADR 112).",
   request: {
     params: draftParams,
+    query: z.object({ stream: z.enum(["1"]).optional() }),
     body: {
       required: true,
       content: {
@@ -676,6 +681,7 @@ function asFeedContent(items: LoadedDraft["items"]): FeedContent[] {
         baseQuotes: data.quotes ?? 0,
         adLabel: data.ad ?? null,
         preroll: data.preroll ?? null,
+        stream: data.stream ?? null,
         likedByActorId: data.likedById ?? null,
         place: data.place ?? null,
         taggedActorIds: data.taggedIds ?? [],
@@ -1205,6 +1211,7 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
         hasVideo: boolean;
         video: Record<string, unknown> | null;
         preroll: "always" | "never" | null;
+        stream: Stream | null;
         views: number;
         likedById: string | null;
         place: string | null;
@@ -1240,6 +1247,7 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
           hasVideo: Boolean(data.video),
           video: data.video ?? null,
           preroll: data.preroll ?? null,
+          stream: data.stream ?? null,
           views: data.views ?? 0,
           likedById: data.likedById ?? null,
           place: data.place ?? null,
@@ -1309,7 +1317,9 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
     if (noRoom) {
       return c.json({ error: noRoom }, 400);
     }
-    const stored = await storeStudyVideo(storage, body, length);
+    const stored = await storeStudyVideo(storage, body, length, {
+      stream: c.req.valid("query").stream === "1",
+    });
     if (!stored.ok) {
       return c.json({ error: `That video can't be used. ${stored.reason}` }, 400);
     }

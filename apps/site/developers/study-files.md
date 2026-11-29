@@ -70,6 +70,17 @@ c2,dev_m,-73:30,First loaf from the new starter!! Crust came out way better than
 
 A post can have a video in place of pictures. Add a `video` column naming an MP4 in `media/posts`, and optionally a `poster` column naming a picture to show before it plays. The video has to be H.264, up to 10 minutes and 200 MB. `pnpm study import` checks it as it stores it. A `captions` column names a WebVTT (`.vtt`) file in `media/posts`.
 
+On the Live stream kind, a post with a video is a stream when it has a `streamVisit` ([ADR 112](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/adr/0112-a-live-stream-kind-of-site.md)). Its video can then be up to 60 minutes and 1 GB, and it needs a `title`:
+
+| Column                                 | What it is                                                                                          |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `streamVisit`                          | Which of a participant's visits it's on, from 1                                                     |
+| `streamMinutesIn`                      | How many minutes in it is when they arrive. Negative means it starts that long after. 0 if left out |
+| `streamViewersFrom`, `streamViewersTo` | How many it says are watching as it starts and as it ends. Leave the second out to hold steady      |
+| `streamCategory`                       | What it's filed under, such as "Just chatting"                                                      |
+
+`visitGapMinutes` in `study.yaml` is how long someone can be away before coming back is a new visit. It's 30 unless set.
+
 On the Video platform kind, pre-roll ads go in `study.yaml`, with their videos in `media/posts`. A `preroll` column in `posts.csv` can say `always` or `never` for one video:
 
 ```yaml

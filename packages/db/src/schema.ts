@@ -1,4 +1,4 @@
-import type { Attachment, Flair, Poll } from "@truman3/core";
+import type { Attachment, Flair, Poll, Stream } from "@truman3/core";
 import { type SQL, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -477,6 +477,58 @@ export const seats = pgTable(
   ],
 );
 
+/**
+ * A participant's visits: stretches of use with no gap longer than the study allows (30 minutes
+ * unless it says otherwise). A live stream site decides what's on by visit (ADR 112). A row is
+ * made the first time something asks, and its last-seen time moves while they keep coming back.
+ */
+export const visits = pgTable(
+  "visits",
+  {
+    worldId: uuid("world_id")
+      .notNull()
+      .references(() => worlds.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    /** From 1. */
+    number: integer().notNull(),
+    startedAt: time("started_at").notNull(),
+    lastSeenAt: time("last_seen_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.worldId, table.actorId, table.number] })],
+);
+
+/**
+ * A spell of being on a stream (ADR 112): from when someone opened a live channel to when their
+ * page last said it was still there. The page says so every few seconds, so this is right to
+ * within a few seconds even if a phone kills the tab. A gap starts a new spell.
+ */
+export const streamSpells = pgTable(
+  "stream_spells",
+  {
+    id: id(),
+    worldId: uuid("world_id")
+      .notNull()
+      .references(() => worlds.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    /** The stream: a post with a video. */
+    contentId: uuid("content_id")
+      .notNull()
+      .references(() => content.id),
+    /** Which of their visits it was on. */
+    visit: integer().notNull(),
+    joinedAt: time("joined_at").notNull(),
+    /** How far into the stream it was when they joined, in seconds. */
+    joinedSecondsIn: integer("joined_seconds_in").notNull(),
+    lastSeenAt: time("last_seen_at").notNull(),
+    lastSecondsIn: integer("last_seconds_in").notNull(),
+  },
+  (table) => [index("stream_spells_actor").on(table.worldId, table.actorId, table.lastSeenAt)],
+);
+
 export const worldMemberships = pgTable(
   "world_memberships",
   {
@@ -632,6 +684,8 @@ export const content = pgTable(
     adLabel: text("ad_label"),
     /** Whether this video always or never has a pre-roll ad, whatever the study says (ADR 97). */
     preroll: text().$type<"always" | "never">(),
+    /** Makes a post a stream on a live stream site: its visit, where it starts, its viewers (ADR 112). */
+    stream: jsonb().$type<Stream>(),
     baseViews: integer("base_views").notNull().default(0),
     baseReposts: integer("base_reposts").notNull().default(0),
     baseQuotes: integer("base_quotes").notNull().default(0),
