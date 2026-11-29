@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Avatar, countWords, StreamPlayer, type StreamWatching } from "@truman3/ui";
-import { useCallback, useEffect, useState } from "react";
-import { get, post } from "../api.ts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, get, post } from "../api.ts";
 import { flushTracking, track } from "../tracking.ts";
 import { ProfilePage } from "./ProfilePage.tsx";
 import { type Channel, clock } from "./StreamsPage.tsx";
@@ -45,26 +45,41 @@ export function ChannelPage({ username }: { username: string }) {
   const streamStartedAt = stream?.startedAt;
   const streamSeconds = stream?.seconds;
 
-  // Being here, said every few seconds while it's live. The answer has the count as it is now.
+  // When the stream began by this device's clock, from how far in the server said it was. A
+  // device whose clock is minutes off still plays in step with the server, which decides when the
+  // stream is over. Worked out once for a stream, so the player isn't moved by each new answer.
+  const localStart = useRef<{ id: string; ms: number } | null>(null);
+  if (live && stream && localStart.current?.id !== stream.id) {
+    localStart.current = { id: stream.id, ms: Date.now() - stream.secondsIn * 1000 };
+  }
+
+  // Being here, said every few seconds while it's live and the page is in front. A tab left in
+  // the background isn't watching. The answer has the count as it is now.
   useEffect(() => {
     if (!live) {
       return;
     }
     const here = () =>
-      post<Channel>(`${path}/here`)
-        .then((latest) =>
-          client.setQueryData<Channel>(["stream", username], (old): Channel => {
-            // The video is the one the player already has, so it isn't handed a new one to load.
-            const video = latest.stream?.video ?? old?.stream?.video;
-            return latest.stream && video
-              ? { ...latest, stream: { ...latest.stream, video } }
-              : latest;
-          }),
-        )
-        .catch(() => {});
+      document.hidden
+        ? Promise.resolve()
+        : post<Channel>(`${path}/here`)
+            .then((latest) =>
+              client.setQueryData<Channel>(["stream", username], (old): Channel => {
+                // The video is the one the player already has, so it isn't handed a new one to load.
+                const video = latest.stream?.video ?? old?.stream?.video;
+                return latest.stream && video
+                  ? { ...latest, stream: { ...latest.stream, video } }
+                  : latest;
+              }),
+            )
+            .catch(() => {});
     here();
     const timer = setInterval(here, HERE_EVERY_MS);
-    return () => clearInterval(timer);
+    document.addEventListener("visibilitychange", here);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", here);
+    };
   }, [live, path, client, username]);
 
   const watched = useCallback(
@@ -101,8 +116,9 @@ export function ChannelPage({ username }: { username: string }) {
     onSettled: refresh,
   });
 
-  // Not a channel: the participant's own page, or someone in the cast who doesn't stream.
-  if (channel.isError) {
+  // Not a channel: the participant's own page, or someone in the cast who doesn't stream. Only
+  // when the server says there's no such channel, never because one request failed.
+  if (channel.error instanceof ApiError && channel.error.status === 404) {
     return <ProfilePage />;
   }
   if (!channel.data) {
@@ -115,7 +131,7 @@ export function ChannelPage({ username }: { username: string }) {
         <StreamPlayer
           key={stream.id}
           video={stream.video}
-          startedAt={stream.startedAt}
+          startedAtMs={localStart.current?.ms ?? Date.parse(stream.startedAt)}
           seconds={stream.seconds}
           viewers={stream.viewers}
           onEnded={refresh}

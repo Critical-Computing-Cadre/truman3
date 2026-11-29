@@ -266,9 +266,10 @@ export const studySettingsSchema = z.strictObject({
   length: z.strictObject({ days: z.number().positive() }),
   /**
    * How long someone can be away before coming back counts as a new visit, in minutes. A live
-   * stream site decides what's on by visit (ADR 112). 30 unless a study says.
+   * stream site decides what's on by visit (ADR 112). 30 unless a study says. It has no default
+   * here, so a study that doesn't say is saved exactly as it was before this existed.
    */
-  visitGapMinutes: z.number().int().min(1).max(1440).default(30),
+  visitGapMinutes: z.number().int().min(1).max(1440).optional(),
   /**
    * Shared worlds: several participants in one world, who see each other. A world fills up to `size`
    * people, and starts when it's full or when `waitMinutes` have passed since its first person

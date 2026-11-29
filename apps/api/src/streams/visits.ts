@@ -9,6 +9,8 @@ import type { PersonContext } from "../participants/session.ts";
  */
 
 const MINUTE_MS = 60 * 1000;
+/** How long away is a new visit, unless a study says. */
+export const DEFAULT_GAP_MINUTES = 30;
 /** Being seen again within this long isn't worth another write. */
 const SEEN_EVERY_MS = 5 * 1000;
 
@@ -37,7 +39,7 @@ export async function currentVisit(
 
   return db.transaction(async (tx) => {
     const last = await latest(tx);
-    const gapMs = context.settings.visitGapMinutes * MINUTE_MS;
+    const gapMs = (context.settings.visitGapMinutes ?? DEFAULT_GAP_MINUTES) * MINUTE_MS;
     if (last && now.getTime() - last.lastSeenAt.getTime() <= gapMs) {
       if (now.getTime() - last.lastSeenAt.getTime() >= SEEN_EVERY_MS) {
         await tx

@@ -104,14 +104,14 @@ A stream is a video you upload, played as if it were happening now:
 
 - **It can't be paused, dragged back, or sped up.** A participant can change the sound, turn captions on or off, and go full screen.
 - **You decide what's on at each visit.** A post becomes a stream when you give it a visit. In the builder, open the post and tick **This video is a live stream**. In `posts.csv`, fill in `streamVisit`.
-  - **On which visit:** 1 is the first time they come, 2 the next time they come back after a break, and so on. A break is 30 minutes away, unless your study sets `visitGapMinutes`.
+  - **On which visit:** 1 is the first time they come, 2 the next time they come back after a break, and so on. A break is 30 minutes away, unless your study's `study.yaml` sets `visitGapMinutes`.
   - **Minutes in when they arrive:** 12 means they walk in 12 minutes into it. A negative number means it hasn't started, and its channel counts down.
   - **Viewers at the start and at the end:** the count drifts from one to the other, with a little wobble.
   - **Category:** such as "Just chatting".
 - **It runs on the real clock from there.** Arrive 12 minutes in, stay 10, and it's 22 minutes in. Leave and come back, or reload, and it has moved on. When the video ends, the stream is over and its channel says it's offline.
 - **A stream is on one visit.** To show the same video on two visits, add it as two posts.
 - **A stream's video can be up to an hour and 1 GB,** as an H.264 MP4. It needs a title.
-- **What's recorded:** when they opened a live channel and how far into the stream it was, and when they were last on it, in `stream_spells.csv`. Following a channel is recorded as following always is.
+- **What's recorded:** when they opened a live channel and how far into the stream it was, and when they were last on it with the tab in front, in `stream_spells.csv`. Following a channel is recorded as following always is.
 
 A visit you gave no stream has every channel offline. Checking your study warns you if that's the first visit.
 

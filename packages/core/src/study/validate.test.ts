@@ -1114,4 +1114,35 @@ describe("streams", () => {
     );
     expect(messages(live([stream])).join("\n")).not.toContain("first visit");
   });
+
+  it("needs a video Truman holds, so it knows how long the stream is", () => {
+    expect(
+      messages(
+        live([{ ...stream, video: "https://cdn.example.com/launch.mp4", videoDetails: undefined }]),
+      ),
+    ).toContain(
+      'Post "s1" is a stream, so its video has to be a file in media/posts, not a link. Truman reads its length from the file to know when the stream ends.',
+    );
+  });
+
+  it("warns when one channel has two streams on a visit, since only one shows at a time", () => {
+    expect(messages(live([stream, { ...stream, ref: "s2", title: "Another" }]))).toContain(
+      '"ann" has 2 streams on visit 1. A channel shows one at a time: the one that\'s live, or the next to start.',
+    );
+  });
+
+  it("warns about a post that isn't a stream, which a live stream site never shows", () => {
+    expect(
+      messages(live([stream, { ref: "p9", body: "hello", actor: "ann", timeMs: 0 }])),
+    ).toContain(
+      'Post "p9" isn\'t a stream, and a Live stream site has no feed of posts, so nobody will see it.',
+    );
+  });
+});
+
+describe("how long away is a new visit", () => {
+  it("isn't written into a study that doesn't say, so saving it again changes nothing", () => {
+    expect(study().settings).not.toHaveProperty("visitGapMinutes");
+    expect(study({ settings: settings({ visitGapMinutes: 5 }) }).settings.visitGapMinutes).toBe(5);
+  });
 });

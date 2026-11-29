@@ -18,7 +18,8 @@ export function liveTarget(
   nowMs: number,
   currentTime: number,
 ): { target: number; jump: boolean } {
-  const target = (nowMs - startedAtMs) / 1000;
+  // Never before the start: a video can't be put there, and trying would have it seek forever.
+  const target = Math.max(0, (nowMs - startedAtMs) / 1000);
   return { target, jump: Math.abs(target - currentTime) > DRIFT };
 }
 
@@ -32,15 +33,18 @@ export interface StreamWatching {
 
 export function StreamPlayer({
   video,
-  startedAt,
+  startedAtMs,
   seconds,
   viewers,
   onEnded,
   onWatched,
 }: {
   video: Video;
-  /** When the stream began. */
-  startedAt: string;
+  /**
+   * When the stream began, by this device's own clock. The page works that out from how far in
+   * the server said the stream was, so a device whose clock is wrong still plays it in step.
+   */
+  startedAtMs: number;
   /** How long it is. */
   seconds: number;
   viewers: number;
@@ -54,7 +58,6 @@ export function StreamPlayer({
   const [soundOn, setSoundOn] = useState(false);
   const [volume, setVolume] = useState(1);
   const [captionsOn, setCaptionsOn] = useState(true);
-  const startedAtMs = Date.parse(startedAt);
   const played = useRef({ ms: 0, since: 0, soundOn: false, captionsOn: true, reported: false });
   played.current.soundOn = soundOn;
   played.current.captionsOn = captionsOn;
@@ -62,11 +65,13 @@ export function StreamPlayer({
   const report = useCallback(
     (ended: boolean) => {
       const state = played.current;
-      if (state.reported) {
+      const running = state.since ? Date.now() - state.since : 0;
+      // Once for a spell, and only if something played. A player that came and went without
+      // playing, as React's own double mount does in development, has nothing to say.
+      if (state.reported || state.ms + running <= 0) {
         return;
       }
       state.reported = true;
-      const running = state.since ? Date.now() - state.since : 0;
       onWatched?.({
         playedMs: state.ms + running,
         soundOn: state.soundOn,
@@ -108,8 +113,15 @@ export function StreamPlayer({
     if (!player) {
       return;
     }
+    // A new spell of watching, each time the player is put on the page.
+    played.current.ms = 0;
+    played.current.since = 0;
+    played.current.reported = false;
     goLive();
     const timer = setInterval(goLive, CHECK_EVERY_MS);
+    // A reload or a closed tab takes the page away without taking the player off it first.
+    const leaving = () => report(false);
+    window.addEventListener("pagehide", leaving);
     // Coming back to the tab, or the video catching up after stalling, is when it's furthest off.
     const again = () => goLive();
     const started = () => {
@@ -134,6 +146,7 @@ export function StreamPlayer({
     player.addEventListener("pause", stopped);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("pagehide", leaving);
       document.removeEventListener("visibilitychange", again);
       for (const type of ["loadedmetadata", "stalled", "waiting", "seeked", "ratechange"]) {
         player.removeEventListener(type, again);

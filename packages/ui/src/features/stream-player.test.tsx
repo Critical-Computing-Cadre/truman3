@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { StrictMode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { liveTarget, StreamPlayer } from "./stream-player.tsx";
 
 describe("where a live video should be", () => {
@@ -18,6 +19,10 @@ describe("where a live video should be", () => {
     // Dragged or skipped ahead somehow: back to live.
     expect(liveTarget(started, started + 60_000, 90).jump).toBe(true);
   });
+
+  it("is never before the start, and doesn't jump when the video is already there", () => {
+    expect(liveTarget(started, started - 5_000, 0)).toEqual({ target: 0, jump: false });
+  });
 });
 
 describe("the player for a stream", () => {
@@ -33,7 +38,7 @@ describe("the player for a stream", () => {
     render(
       <StreamPlayer
         video={video}
-        startedAt={new Date(Date.now() - 60_000).toISOString()}
+        startedAtMs={Date.now() - 60_000}
         seconds={1800}
         viewers={1234}
         onEnded={() => {}}
@@ -65,5 +70,58 @@ describe("the player for a stream", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tap for sound" }));
     expect(screen.getByRole("button", { name: "Mute" })).toBeTruthy();
     expect(screen.getByRole("slider", { name: "Volume" })).toBeTruthy();
+  });
+
+  it("reports a spell of watching once, when it's over, and not one where nothing played", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    const watched = vi.fn();
+    const mounted = render(
+      <StrictMode>
+        <StreamPlayer
+          video={video}
+          startedAtMs={Date.now() - 60_000}
+          seconds={1800}
+          viewers={10}
+          onEnded={() => {}}
+          onWatched={watched}
+        />
+      </StrictMode>,
+    );
+    // React mounts, unmounts, and mounts again in development. Nothing has played yet.
+    expect(watched).not.toHaveBeenCalled();
+    fireEvent.playing(screen.getByLabelText("Live stream"));
+    vi.setSystemTime(new Date("2027-01-01T12:00:08Z"));
+    mounted.unmount();
+    expect(watched).toHaveBeenCalledTimes(1);
+    expect(watched).toHaveBeenCalledWith({
+      playedMs: 8000,
+      soundOn: false,
+      captionsOn: true,
+      ended: false,
+    });
+    vi.useRealTimers();
+  });
+
+  it("reports when the page is closed or reloaded, not only when the player goes away", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    const watched = vi.fn();
+    render(
+      <StreamPlayer
+        video={video}
+        startedAtMs={Date.now() - 60_000}
+        seconds={1800}
+        viewers={10}
+        onEnded={() => {}}
+        onWatched={watched}
+      />,
+    );
+    fireEvent.playing(screen.getByLabelText("Live stream"));
+    vi.setSystemTime(new Date("2027-01-01T12:00:03Z"));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(watched).toHaveBeenCalledTimes(1);
+    expect(watched.mock.calls[0]?.[0]).toMatchObject({ playedMs: 3000 });
+    vi.useRealTimers();
   });
 });

@@ -169,4 +169,23 @@ describe("a channel", () => {
     expect((await t.app.request("/streams")).status).toBe(401);
     expect((await t.app.request("/streams/ann")).status).toBe(401);
   });
+
+  it("is the only place a stream's video is: not the feed, a profile, or a post's own page", async () => {
+    const { slug, versionId } = await t.study();
+    const someone = await t.person(slug);
+    const streams = (await t.contentOf(versionId)).filter(({ stream }) => stream !== null);
+    expect(streams.length).toBeGreaterThan(0);
+
+    const feed = JSON.stringify(await someone.get("/feed"));
+    const profile = JSON.stringify(await someone.get("/actors/ann"));
+    for (const { id } of streams) {
+      expect(feed).not.toContain(id);
+      expect(profile).not.toContain(id);
+    }
+    expect(feed).not.toContain(".mp4");
+    expect(profile).not.toContain(".mp4");
+    const liked = await someone.post(`/content/${streams[0]?.id}/like`, { active: true });
+    // Nothing can be done to one from outside its channel, whether or not likes are on.
+    expect([403, 404]).toContain(liked.status);
+  });
 });
