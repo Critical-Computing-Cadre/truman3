@@ -1,3 +1,5 @@
+import { schema } from "@truman3/db";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CommonsTest, createCommonsTest } from "./testing.ts";
 
@@ -81,5 +83,27 @@ describe("a study without made worlds", () => {
     expect(someone.status).toBe(200);
     expect((await someone.post("hello")).status).toBe(200);
     expect((await someone.flow()).paused).toBeUndefined();
+  });
+});
+
+describe("withdrawing from a made world", () => {
+  it("leaves the world there for the others still to come, even if they were the only one in it", async () => {
+    const { lab, call, worldId } = await setUp();
+    const [participant] = await t.db
+      .select({ id: schema.participants.id })
+      .from(schema.participants)
+      .where(eq(schema.participants.studyId, lab.studyId));
+    await t.db.execute(
+      sql`select delete_participant_data(${participant?.id}::uuid, 'asked to leave', 'test')`,
+    );
+
+    const world = await call("GET", `/worlds/${worldId}`);
+    expect(world.status).toBe(200);
+    expect(await world.json()).toMatchObject({ state: "open", people: 0 });
+    const [gone] = await t.db
+      .select({ id: schema.participants.id })
+      .from(schema.participants)
+      .where(eq(schema.participants.studyId, lab.studyId));
+    expect(gone).toBeUndefined();
   });
 });
