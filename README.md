@@ -91,7 +91,7 @@ If you use Truman 3, please cite the software, using [CITATION.cff](CITATION.cff
 
 > DiFranzo, D. (2026). Truman 3 [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24551519
 
-That DOI always points to the newest release. Each release has a DOI of its own on [Zenodo](https://doi.org/10.5281/zenodo.24551519), for citing the exact version a study ran on. Version 3.0.0-beta.1 is [10.5281/zenodo.24551520](https://doi.org/10.5281/zenodo.24551520).
+That DOI always points to the newest release. Each release has a DOI of its own on [Zenodo](https://doi.org/10.5281/zenodo.24551519), for citing the exact version a study ran on. Version 3.0.0-beta.2 is [10.5281/zenodo.24698246](https://doi.org/10.5281/zenodo.24698246), and 3.0.0-beta.1 is [10.5281/zenodo.24551520](https://doi.org/10.5281/zenodo.24551520).
 
 > DiFranzo, D., & Bazarova, N. N. (2018). The Truman Platform: Social media simulation for experimental research. Workshop paper, ICWSM '18.
 
