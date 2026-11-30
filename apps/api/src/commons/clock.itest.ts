@@ -2,7 +2,7 @@ import { schema } from "@truman3/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CommonsTest, createCommonsTest } from "./testing.ts";
-import { hasSimulatedWorlds } from "./worlds.ts";
+import { hasSimulatedWorlds, inTurn } from "./worlds.ts";
 
 /** Simulated worlds, each on a clock its caller moves, in a simulation copy of Truman. ADR 116. */
 
@@ -628,15 +628,33 @@ beats:
     expect((await cast(call, world.id)).map(({ at }) => at)).toEqual([after(world, 2)]);
   });
 
+  /**
+   * Sends requests to a simulated world while it's busy, each once the one before has had time to
+   * join the queue, and then lets them go. Sent all at once, which joins first is down to chance.
+   */
+  async function oneAfterAnother(worldId: string, ...send: (() => Promise<Response> | Response)[]) {
+    let free = () => {};
+    const busy = inTurn(worldId, () => new Promise<void>((done) => (free = done)));
+    const sent: Promise<Response>[] = [];
+    for (const each of send) {
+      sent.push(Promise.resolve(each()));
+      await new Promise((later) => setTimeout(later, 250));
+    }
+    free();
+    await busy;
+    return Promise.all(sent);
+  }
+
   it("takes a close sent with a move after the move, at the time it moved to", async () => {
     const { call, make, move } = await withBeats();
     const world = await make();
-    const [moved, closed] = await Promise.all([
-      move(world, after(world, 7)),
-      call("POST", `/worlds/${world.id}/close`),
-    ]);
-    expect(moved.status).toBe(200);
-    expect((await body<World>(closed)).state).toBe("closed");
+    const [moved, closed] = await oneAfterAnother(
+      world.id,
+      () => move(world, after(world, 7)),
+      () => call("POST", `/worlds/${world.id}/close`),
+    );
+    expect(moved?.status).toBe(200);
+    expect((await body<World>(closed as Response)).state).toBe("closed");
     const [row] = await t.db.select().from(schema.worlds).where(eq(schema.worlds.id, world.id));
     expect(row?.closedAt?.toISOString()).toBe(after(world, 7));
     expect(await cast(call, world.id)).toHaveLength(3);
@@ -648,11 +666,12 @@ beats:
     const seat = await body<{ id: string }>(
       await call("POST", `/worlds/${world.id}/seats`, { username: "late_seat", kind: "stand-in" }),
     );
-    const [, paused] = await Promise.all([
-      move(world, after(world, 3)),
-      call("POST", `/seats/${seat.id}/pause`),
-    ]);
-    expect(paused.status).toBe(200);
+    const [, paused] = await oneAfterAnother(
+      world.id,
+      () => move(world, after(world, 3)),
+      () => call("POST", `/seats/${seat.id}/pause`),
+    );
+    expect(paused?.status).toBe(200);
     const [row] = await t.db.select().from(schema.seats).where(eq(schema.seats.id, seat.id));
     expect(row?.pausedAt?.toISOString()).toBe(after(world, 3));
   });
@@ -661,13 +680,14 @@ beats:
     const { call, make, move } = await withBeats();
     const world = await make();
     const seat = await seatIn(call, world.id);
-    const [, paused, posted] = await Promise.all([
-      move(world, after(world, 7)),
-      call("POST", `/seats/${seat.id}/pause`),
-      seat.post("too late"),
-    ]);
-    expect(paused.status).toBe(200);
-    await refused(posted, 409, "seat-paused");
+    const [, paused, posted] = await oneAfterAnother(
+      world.id,
+      () => move(world, after(world, 7)),
+      () => call("POST", `/seats/${seat.id}/pause`),
+      () => seat.post("too late"),
+    );
+    expect(paused?.status).toBe(200);
+    await refused(posted as Response, 409, "seat-paused");
   });
 });
 
