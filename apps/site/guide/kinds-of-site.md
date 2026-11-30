@@ -149,6 +149,21 @@ A chat runs beside each stream. The lines you script go by in step with the vide
 
 This kind of site is one participant to a world.
 
+## On a phone
+
+Most participants will be on a phone, so every kind of site is laid out for one, the way that kind of app is. You don't set any of this. It happens on any screen narrower than a tablet's, in a browser or in [the phone app](/guide/mobile-app).
+
+- **Sections run along the bottom,** as tabs, and the site's name is at the top.
+- **The bars slide away going down the page, and come back going up,** so the posts have the screen. Near the top of a page they always show. Short video keeps its bars, since it shows one video at a time.
+- **Writing a post fills the screen,** with **Post** in the top corner, where the keyboard can't cover it. Each kind words it its own way: "Create post" on Classic, "New post" on Photo, a title and a community on Forum.
+- **Some kinds start a post from their own bars:** a round button over the posts on Short posts, a **Create** tab in the bottom bar on Forum and Video platform, and a plus in the top corner on Photo.
+- **On a post's own page, the box to reply is fixed to the bottom of the screen,** and the tabs are hidden there. The same goes for a conversation in Messages. Short video's comments slide up on a sheet instead.
+- **Notifications have chips across the top** to narrow the list: All, Replies, Reactions, Follows, and Moderation. A chip only shows when there's something under it. Each press is recorded as `notifications.filtered`.
+- **Forum has one tab, Inbox,** for notifications and messages together, so its bottom bar fits.
+- **There's a settings page,** from a cog on the participant's own profile. Its top lines open the study's real pages, such as Edit profile and the rules. The lines under them are for show, like the rest of [what's for show](#menus-and-small-print-for-show), and you can hide them.
+
+The pictures at the top of this page are the samples on a phone. To see one for yourself, open its **Try** button on your phone.
+
 ## Choosing
 
 On the **New study** page, each card shows the same sample post drawn the way that kind draws it, which makes them easy to compare. Press **Read more** on a card for a description and the full list of **What people can do**. If you still can't decide, **Help me decide** asks six questions about how the platform works and suggests a card:

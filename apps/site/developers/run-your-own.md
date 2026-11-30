@@ -77,12 +77,28 @@ Running Truman for real means putting four pieces somewhere:
 
 | Piece               | Comes from                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------ |
-| The API             | The repo's `Dockerfile`. It listens on port 3000                                                 |
+| The API             | The published image, or the repo's `Dockerfile` (below). It listens on port 3000                 |
 | The database update | The same image, run with `node packages/db/src/migrate-cli.ts` before each new API version       |
 | The participant app | `pnpm --filter @truman3/participant build`, which writes static files to `apps/participant/dist` |
 | The admin app       | `pnpm --filter @truman3/admin build`, which writes static files to `apps/admin/dist`             |
 
 You also need Postgres and an S3-compatible bucket.
+
+### The published image
+
+Each release publishes the API's image, so you don't have to build it. It's for x86 and ARM:
+
+```
+docker pull ghcr.io/critical-computing-cadre/truman3:v3.0.0-beta.1
+```
+
+GitHub signs a statement of which repository, workflow, and commit built it. To check an image against it before you run it:
+
+```
+gh attestation verify oci://ghcr.io/critical-computing-cadre/truman3:v3.0.0-beta.1 --repo Critical-Computing-Cadre/truman3
+```
+
+The releases, with their notes and a list of every dependency in each, are on [GitHub Releases](https://github.com/Critical-Computing-Cadre/truman3/releases). The participant and admin apps aren't published. Build them from a checkout of the same tag.
 
 Whatever serves the apps has a few jobs to do:
 

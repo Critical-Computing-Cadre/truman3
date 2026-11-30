@@ -30,5 +30,6 @@ dist/
 app.local.json
 
 # Only the tests use these.
-/apps/mobile/vitest.config.ts
+/apps/mobile/vitest.config.mts
 /apps/mobile/tsconfig.test.json
+/apps/mobile/*.test.ts

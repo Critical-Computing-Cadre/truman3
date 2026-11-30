@@ -7,6 +7,10 @@ updates:
   # The workspace: every app and package except the phone app.
   - package-ecosystem: npm
     directory: /
+    # The phone app has its own lockfile, which this entry doesn't update. Left in, its package.json
+    # was changed without its lockfile, and its builds stopped installing.
+    exclude-paths:
+      - "apps/mobile/**"
     schedule:
       interval: weekly
       day: monday
