@@ -229,6 +229,19 @@ export async function changeWorld(
 }
 
 /**
+ * Whether this database holds simulated worlds. Only a simulation copy may serve one that does:
+ * any other server would read those worlds on the real time. ADR 116.
+ */
+export async function hasSimulatedWorlds(db: Database): Promise<boolean> {
+  const [found] = await db
+    .select({ id: schema.worlds.id })
+    .from(schema.worlds)
+    .where(eq(schema.worlds.simulated, true))
+    .limit(1);
+  return found !== undefined;
+}
+
+/**
  * What's under way in each simulated world on this copy of the API: moves of its clock, and what
  * its seats do and look at. They happen one at a time. A move decides the beats that came due,
  * and so does a seat acting or loading a feed. Two doing that at once could decide a reply before

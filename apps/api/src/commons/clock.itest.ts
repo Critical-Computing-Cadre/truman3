@@ -2,6 +2,7 @@ import { schema } from "@truman3/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CommonsTest, createCommonsTest } from "./testing.ts";
+import { hasSimulatedWorlds } from "./worlds.ts";
 
 /** Simulated worlds, each on a clock its caller moves, in a simulation copy of Truman. ADR 116. */
 
@@ -65,6 +66,13 @@ describe("the setting", () => {
       statuses.add((await call("GET", "/about")).status);
     }
     expect([...statuses]).toEqual([200]);
+  });
+
+  it("can tell a database that holds simulated worlds, which only a copy may serve", async () => {
+    expect(await hasSimulatedWorlds(plain.db)).toBe(false);
+    const { lab, call } = await setUp();
+    await body(await call("POST", "/worlds", simulatedWorld(lab.slug)));
+    expect(await hasSimulatedWorlds(t.db)).toBe(true);
   });
 
   it("opens it on a simulation copy", async () => {

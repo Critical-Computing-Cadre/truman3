@@ -18,6 +18,14 @@ describe("the simulation copy's database", () => {
     expect(() => simulationDatabaseUrl("postgres://u:p@h:5432/")).toThrow("database");
   });
 
+  it("says what's wrong with a name it can't add to, before anything is made", () => {
+    for (const url of ["postgres://u:p@h:5432/My-Truman", "postgres://u:p@h:5432/truman-3"]) {
+      expect(() => simulationDatabaseUrl(url)).toThrow(
+        "lowercase letters, numbers and underscores",
+      );
+    }
+  });
+
   it("is only dropped if its name ends in _simulation, and is plain enough to quote", () => {
     expect(databaseNameOf("postgres://u:p@h:5432/truman_simulation")).toBe("truman_simulation");
     expect(mayDrop("truman_simulation")).toBe(true);

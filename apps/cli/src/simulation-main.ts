@@ -34,11 +34,22 @@ if (command === "url") {
   if (!mayDrop(name)) {
     throw new Error(`"${name}" isn't a simulation copy's database, so it's left alone.`);
   }
-  console.log(
-    (await dropDatabase(base, name))
-      ? `Deleted the database ${name}.`
-      : `There's no database ${name}.`,
-  );
+  try {
+    console.log(
+      (await dropDatabase(base, name))
+        ? `Deleted the database ${name}.`
+        : `There's no database ${name}.`,
+    );
+  } catch (error) {
+    // Postgres won't drop a database something is connected to.
+    if ((error as { code?: string }).code !== "55006") {
+      throw error;
+    }
+    console.error(
+      `The database ${name} is in use. Stop the simulation copy, and anything else connected to it, then try again.`,
+    );
+    process.exit(1);
+  }
 } else {
   if (process.env.HOSTED === "true") {
     throw new Error(

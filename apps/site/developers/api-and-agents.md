@@ -270,7 +270,8 @@ curl -H "$AUTH" -H 'content-type: application/json' $BASE/worlds/<id>/clock \
 - **It closes by its own clock,** when that reaches `closesAt`. The cast does nothing after that.
 - **No real person can be in one.** A join link that names a simulated world is refused.
 - **A beat that waits for a researcher's approval happens as written,** since nobody is watching a rehearsal.
-- **In one simulated world, moves, actions, and looks happen one at a time,** in the order they arrive. Different worlds don't wait for each other.
+- **In one simulated world, everything happens one at a time,** in the order it arrives: moves, actions, looks, pausing or closing the world, and making or pausing a seat. A close sent while a move is under way happens after it, at the time moved to. Different worlds don't wait for each other.
+- **A copy's database is only for a copy.** A Truman started any other way refuses a database that holds simulated worlds. `pnpm simulation drop` needs the copy stopped first.
 - **A stand-in is a seat like a resident for now.** It gets the same catalog and rules, and the record marks it `stand-in`. It doesn't get what a study does to each participant: consent and the flow, beats for each participant, decision points, or questions in the feed.
 - **The cast's improvised lines are their fallback or rehearsed lines,** so a rehearsal costs nothing. Start the copy with `SIMULATION_WRITER=true` to have a model write them.
 - **A copy doesn't count a grant's calls,** and sends no push notifications.

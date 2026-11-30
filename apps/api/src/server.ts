@@ -9,6 +9,7 @@ import { createAi } from "./ai.ts";
 import { createApp } from "./app.ts";
 import { forwardedAddress } from "./client-address.ts";
 import { worldClock } from "./commons/world-clock.ts";
+import { hasSimulatedWorlds } from "./commons/worlds.ts";
 import { offerExamples, setUpDemos, startClearingDemoVisits } from "./demos.ts";
 import { parseServerEnv } from "./env.ts";
 import { describeError } from "./errors.ts";
@@ -28,6 +29,13 @@ if (env.NODE_ENV === "production" && (await connectedAsOwner(database.db))) {
   // The rules that protect a study's data don't hold against the owner. See ADR 21.
   console.error(
     "DATABASE_URL logs in as a database owner. Use the login from the database update instead. See docs/guides/deploying.md.",
+  );
+  process.exit(1);
+}
+if (!env.SIMULATION && (await hasSimulatedWorlds(database.db))) {
+  // Those worlds are on clocks their caller moves, and this server would read them on the real time.
+  console.error(
+    "This database holds simulated worlds, so it's a simulation copy's (ADR 116). Start it with `pnpm simulation`, or point DATABASE_URL at your Truman's own database.",
   );
   process.exit(1);
 }
