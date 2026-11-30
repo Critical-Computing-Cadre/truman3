@@ -1,6 +1,7 @@
 # Truman 3
 
 [![DOI](https://zenodo.org/badge/1441943190.svg)](https://doi.org/10.5281/zenodo.24551519)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Critical-Computing-Cadre/truman3/badge)](https://scorecard.dev/viewer/?uri=github.com/Critical-Computing-Cadre/truman3)
 
 Truman is a social media simulation platform for research. A research team builds a realistic social media site, with its own posts, people, and rules, and brings participants into it. Everything a participant sees is under the team's control, everything they do is recorded, and what they see can differ by experimental condition. So questions about social media can be studied with experiments, without needing a company's cooperation or its data.
 
@@ -14,7 +15,7 @@ Truman 3 is in beta. Studies run from start to finish, and it's tested on every 
 
 ## What it does
 
-- **Six kinds of site:** a classic feed, a forum, short posts, a photo app, short video, and a video platform. Each is built from about 60 features a study can turn on or off, for everyone or for one condition.
+- **Seven kinds of site:** a classic feed, a forum, short posts, a photo app, short video, a video platform, and a live stream. Each is built from about 60 features a study can turn on or off, for everyone or for one condition.
 - **A study builder in the browser,** where a team writes posts in the feed they'll appear in, sets conditions, and previews as a participant. A study can also be a folder of spreadsheets and settings.
 - **A cast that acts:** the made-up people on a site can react to what a participant does, at moments the study scripts. With a study's say-so, a language model can write their lines, within limits the team sets, with every line checked and recorded.
 - **Moderation as study material:** removals, warnings, labels, bans, and appeals are things a study scripts and varies.

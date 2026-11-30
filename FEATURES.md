@@ -1,6 +1,6 @@
 # What Truman 3 does
 
-An inventory of what's in this repository, as of **2026-11-25**. Each line comes from the code, the decision records in [`docs/adr`](docs/adr), and merged pull requests. Nothing here is planned work described as done.
+An inventory of what's in this repository, as of **2026-11-29**. Each line comes from the code, the decision records in [`docs/adr`](docs/adr), and merged pull requests. Nothing here is planned work described as done.
 
 **Status** says where it runs today:
 
@@ -34,14 +34,15 @@ Everything marked Production or Staging also runs on a Truman you host yourself.
 
 A study picks a template: a look, a page layout, and a starting set of features. Each looks like a kind of platform without copying a real one, and each comes with sample content to start from (ADR 50, 81).
 
-| Template       | What it's like                                                          | Status     | ADR        |
-| -------------- | ----------------------------------------------------------------------- | ---------- | ---------- |
-| Classic        | A community feed of posts on cards, with likes and comments             | Production | 18, 28     |
-| Forum          | Communities, titled posts, votes, and threaded replies                  | Production | 27, 29, 30 |
-| Short posts    | Short text posts, reposts, quotes, hashtags, and what's trending        | Production | 37, 38     |
-| Photo          | A photo feed with stories, places, tags, and an explore page            | Production | 39, 41     |
-| Short video    | One video fills the screen and plays by itself. Swipe for the next      | Production | 95         |
-| Video platform | A grid of videos, a watch page with Up next, channels, and pre-roll ads | Production | 96, 97     |
+| Template       | What it's like                                                                   | Status     | ADR        |
+| -------------- | -------------------------------------------------------------------------------- | ---------- | ---------- |
+| Classic        | A community feed of posts on cards, with likes and comments                      | Production | 18, 28     |
+| Forum          | Communities, titled posts, votes, and threaded replies                           | Production | 27, 29, 30 |
+| Short posts    | Short text posts, reposts, quotes, hashtags, and what's trending                 | Production | 37, 38     |
+| Photo          | A photo feed with stories, places, tags, and an explore page                     | Production | 39, 41     |
+| Short video    | One video fills the screen and plays by itself. Swipe for the next               | Production | 95         |
+| Video platform | A grid of videos, a watch page with Up next, channels, and pre-roll ads          | Production | 96, 97     |
+| Live stream    | A recorded video played as if live, with a chat beside it that the cast talks in | Staging    | 112, 113   |
 
 Each template has a light and a dark look (ADR 40, 76), and works on phones and computers.
 
@@ -49,25 +50,28 @@ Each template has a light and a dark look (ADR 40, 76), and works on phones and 
 
 A platform is built from features that a study turns on or off, for everyone or for one condition (ADR 18). There are 60 today. They include:
 
-| Feature                                                                     | Status     | ADR            |
-| --------------------------------------------------------------------------- | ---------- | -------------- |
-| Posts with text, pictures, links, and several attachments                   | Production | 24             |
-| Comments and replies, as a tree that can show flat                          | Production | 20             |
-| Likes, and votes up and down beside them                                    | Production | 22             |
-| Spaces (communities), and several feeds: home, following, and a space's own | Production | 26             |
-| Polls, flair, and crossposting                                              | Production | 30             |
-| Reposts, quotes, hashtags, trending, and labeled ads in the feed            | Production | 37, 38         |
-| Context notes and labels on posts, such as a misinformation label           | Production | 38, 46         |
-| Stories, highlights, close friends, places, and tagging                     | Production | 39, 41, 42, 47 |
-| Profiles with headers, banners, follower counts, and a replies tab          | Production | 43, 49         |
-| Following, muting a thread, blocking, and reporting                         | Production | 34, 43         |
-| Direct messages between a participant and the cast                          | Production | 61             |
-| Notifications                                                               | Production | 18             |
-| An "are you sure?" prompt before posting, set off by rules a study writes   | Production | 36, 42         |
-| Video on posts: H.264, up to 10 minutes and 200 MB, with a poster           | Production | 94             |
-| Pre-roll ads on videos: how often, when they can be skipped, and which ads  | Production | 97             |
-| Captions on videos, as WebVTT files                                         | Staging    | 101            |
-| Captions on pre-roll ads                                                    | Staging    | 101            |
+| Feature                                                                                                    | Status     | ADR                |
+| ---------------------------------------------------------------------------------------------------------- | ---------- | ------------------ |
+| Posts with text, pictures, links, and several attachments                                                  | Production | 24                 |
+| Comments and replies, as a tree that can show flat                                                         | Production | 20                 |
+| Likes, and votes up and down beside them                                                                   | Production | 22                 |
+| Spaces (communities), and several feeds: home, following, and a space's own                                | Production | 26                 |
+| Polls, flair, and crossposting                                                                             | Production | 30                 |
+| Reposts, quotes, hashtags, trending, and labeled ads in the feed                                           | Production | 37, 38             |
+| Context notes and labels on posts, such as a misinformation label                                          | Production | 38, 46             |
+| Chat beside a stream: scripted lines at their moment, a participant's own lines, hearts, and viewer counts | Staging    | 113                |
+| Moderation in chat: removed lines, timeouts, a pinned line, and slow mode                                  | Staging    | 114                |
+| On a phone: bars that hide while scrolling, a reply box at the bottom, an inbox tab, and a settings page   | Production | 104, 105, 106, 107 |
+| Stories, highlights, close friends, places, and tagging                                                    | Production | 39, 41, 42, 47     |
+| Profiles with headers, banners, follower counts, and a replies tab                                         | Production | 43, 49             |
+| Following, muting a thread, blocking, and reporting                                                        | Production | 34, 43             |
+| Direct messages between a participant and the cast                                                         | Production | 61                 |
+| Notifications                                                                                              | Production | 18                 |
+| An "are you sure?" prompt before posting, set off by rules a study writes                                  | Production | 36, 42             |
+| Video on posts: H.264, up to 10 minutes and 200 MB, with a poster                                          | Production | 94                 |
+| Pre-roll ads on videos: how often, when they can be skipped, and which ads                                 | Production | 97                 |
+| Captions on videos, as WebVTT files                                                                        | Staging    | 101                |
+| Captions on pre-roll ads                                                                                   | Staging    | 101                |
 
 ## Building a study
 
@@ -146,11 +150,14 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 
 ## Several participants in one world
 
-| Feature                                                                                       | Status     | ADR |
-| --------------------------------------------------------------------------------------------- | ---------- | --- |
-| Shared worlds: several real participants in one site, who see each other's posts              | Production | 67  |
-| Live updates between them, a researcher removing things as they happen, and a load test       | Production | 68  |
-| Withdrawing from a shared world: what someone wrote is wiped, and others' records stay intact | Production | 67  |
+| Feature                                                                                                                   | Status     | ADR |
+| ------------------------------------------------------------------------------------------------------------------------- | ---------- | --- |
+| Shared worlds: several real participants in one site, who see each other's posts                                          | Production | 67  |
+| Live updates between them, a researcher removing things as they happen, and a load test                                   | Production | 68  |
+| Withdrawing from a shared world: what someone wrote is wiped, and others' records stay intact                             | Production | 67  |
+| Worlds made on request: something outside Truman plans a study's worlds, their conditions, and when each opens and closes | Production | 110 |
+| Seats: member accounts in a made world that an outside agent acts as, under the rules participants meet                   | Production | 111 |
+| A world's record, read from outside: what happened there, in order                                                        | Production | 111 |
 
 ## Recruiting and running
 
@@ -168,13 +175,14 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 
 | Feature                                                                                                     | Status     | ADR    |
 | ----------------------------------------------------------------------------------------------------------- | ---------- | ------ |
-| An append-only event log: 63 kinds of event, each with a schema, written through one function               | Production | 6      |
+| An append-only event log: 69 kinds of event, each with a schema, written through one function               | Production | 6      |
 | What was shown as well as what was done: every post put on someone's screen, and for how long               | Production | 6      |
 | Watching records for videos and ads: time played, how far, pauses, sound, and captions                      | Production | 94, 97 |
 | Export as CSV files with a codebook that describes every column                                             | Production | 16     |
 | Every download of data recorded: who, when, and what                                                        | Production | 16     |
 | Provenance on content: whether a file, a researcher, a pack, or a model wrote it, and whether it was edited | Production | 12, 99 |
 | Synthetic data from simulated participants, for writing analysis code before a study runs                   | Production | 59, 60 |
+| For a live stream: what was said in chat, and the lines that went by while each participant was there       | Staging    | 115    |
 
 ## Testing a study before it runs
 
@@ -221,35 +229,38 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 
 ## For agents and developers
 
-| Feature                                                                                         | Status     | ADR    |
-| ----------------------------------------------------------------------------------------------- | ---------- | ------ |
-| An HTTP API described with OpenAPI, which is the only path that changes study state             | Production | 3      |
-| Access tokens for a researcher's own tools and agents, limited in what they can reach           | Production | 64     |
-| An MCP server, so an AI agent can build, test, and monitor a study                              | Production | 64     |
-| A command line: validate, test, simulate, import, launch, convert, export, bundle, and withdraw | Production | 5      |
-| Run your own with Docker, or on AWS from the CDK code in `infra`                                | Production | 19, 23 |
+| Feature                                                                                            | Status     | ADR    |
+| -------------------------------------------------------------------------------------------------- | ---------- | ------ |
+| An HTTP API described with OpenAPI, which is the only path that changes study state                | Production | 3      |
+| Access tokens for a researcher's own tools and agents, limited in what they can reach              | Production | 64     |
+| An MCP server, so an AI agent can build, test, and monitor a study                                 | Production | 64     |
+| A commons grant: a credential for one study, for an outside project that runs its worlds and seats | Production | 110    |
+| A command line: validate, test, simulate, import, launch, convert, export, bundle, and withdraw    | Production | 5      |
+| Run your own with Docker, or on AWS from the CDK code in `infra`                                   | Production | 19, 23 |
 
 ## The phone app
 
 | Feature                                                                       | Status              | ADR |
 | ----------------------------------------------------------------------------- | ------------------- | --- |
 | An app for participants that wraps the study site and adds push notifications | Built, not released | 66  |
+| Join links that open the app when it's installed                              | Built, not released | 108 |
 
 It isn't in the App Store or on Google Play yet. Until it is, participants use a study in a phone's browser, where every kind of site works.
 
 ## How it's built and run
 
-| Practice                                                                                      | Where                                                  |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| TypeScript throughout, in one repository of apps and packages                                 | ADR 1                                                  |
-| Every pull request runs checks, type checks, unit tests, integration tests, and browser tests | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
-| The API's container is built and proved to work in CI                                         | `pnpm check:container`                                 |
-| A merge deploys to staging. Production waits for a person's approval                          | ADR 88                                                 |
-| Deploys that would widen access are refused in CI and need a person at a terminal             | ADR 88                                                 |
-| Database changes only add things, so the old version keeps running while a deploy finishes    | ADR 86                                                 |
-| Backups, and a documented check that a restore works                                          | [`docs/guides/restoring.md`](docs/guides/restoring.md) |
-| A decision record for every choice someone might later question: 103 so far                   | [`docs/adr`](docs/adr)                                 |
+| Practice                                                                                                                 | Where                                                  |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| TypeScript throughout, in one repository of apps and packages                                                            | ADR 1                                                  |
+| Every pull request runs checks, type checks, unit tests, integration tests, and browser tests                            | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| The API's container is built and proved to work in CI                                                                    | `pnpm check:container`                                 |
+| A merge deploys to staging. Production waits for a person's approval                                                     | ADR 88                                                 |
+| Deploys that would widen access are refused in CI and need a person at a terminal                                        | ADR 88                                                 |
+| Database changes only add things, so the old version keeps running while a deploy finishes                               | ADR 86                                                 |
+| Backups, and a documented check that a restore works                                                                     | [`docs/guides/restoring.md`](docs/guides/restoring.md) |
+| Each release publishes the API's container with a signed statement of where it was built, and a list of every dependency | ADR 109                                                |
+| A decision record for every choice someone might later question: 115 so far                                              | [`docs/adr`](docs/adr)                                 |
 
 ## Not built
 
-So that nobody goes looking: there's no live-stream kind of site, no built-in questionnaires (studies link out to a survey tool), and nothing that moves an older Truman's participants or code changes over. `pnpm study convert` starts a study from an older Truman's files ([Coming from Truman 2.0](docs/guides/coming-from-truman-2.md)).
+So that nobody goes looking: there are no built-in questionnaires (studies link out to a survey tool), and nothing that moves an older Truman's participants or code changes over. A live stream site is one participant to a world: several real people can't yet watch and chat together. `pnpm study convert` starts a study from an older Truman's files ([Coming from Truman 2.0](docs/guides/coming-from-truman-2.md)).

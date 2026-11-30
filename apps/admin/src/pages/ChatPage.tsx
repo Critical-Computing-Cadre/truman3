@@ -66,6 +66,7 @@ function TimeField({
 /** One line in the list. It opens to be changed, one at a time, so a long chat stays light. */
 function LineRow({
   line,
+  length,
   open,
   onOpen,
   onSeek,
@@ -73,6 +74,8 @@ function LineRow({
   edits,
 }: {
   line: Line;
+  /** How long the stream's video is, in seconds, or 0 if it has none yet. */
+  length: number;
   open: boolean;
   onOpen: (open: boolean) => void;
   onSeek: (seconds: number) => void;
@@ -89,11 +92,11 @@ function LineRow({
   useEffect(() => setPicked(line.conditions), [fetched]);
   const author = info.actors.find(({ id }) => id === line.actorId);
   const conditions = info.conditions.map(({ key }) => key);
-  const save = (changes: object) => {
+  const save = (changes: object, saved?: () => void) => {
     setProblem(null);
     edits.update.mutate(
       { itemId: line.id, changes },
-      { onError: (error) => setProblem(error.message) },
+      { onSuccess: () => saved?.(), onError: (error) => setProblem(error.message) },
     );
   };
   return (
@@ -118,6 +121,11 @@ function LineRow({
           )}
           {line.conditions.length > 0 && (
             <span className="ml-2 text-xs text-stone-500">only {line.conditions.join(", ")}</span>
+          )}
+          {length > 0 && line.seconds > length && (
+            <span className="ml-2 text-xs text-rose-700">
+              after the video ends at {formatStreamTime(Math.floor(length))}, so it would never show
+            </span>
           )}
         </p>
         {info.canEdit && (
@@ -171,11 +179,15 @@ function LineRow({
               maxLength={MAX_TEXT}
               onChange={(event) => setText(event.target.value)}
               onBlur={() => {
+                // What was typed stays until it's saved, so a save that fails doesn't lose it.
                 const said = text?.trim();
                 if (said && said !== line.text) {
-                  save({ text: said });
+                  save({ text: said }, () => setText(null));
+                } else {
+                  // Back to what's saved, so there's nothing left that didn't save.
+                  setText(null);
+                  setProblem(null);
                 }
-                setText(null);
               }}
               className={INPUT}
             />
@@ -214,7 +226,10 @@ function LineRow({
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => edits.remove.mutate(line.id)}
+              onClick={() => {
+                setProblem(null);
+                edits.remove.mutate(line.id, { onError: (error) => setProblem(error.message) });
+              }}
               className="btn btn-sm"
             >
               Delete this line
@@ -499,6 +514,7 @@ export function ChatPage() {
               <LineRow
                 key={line.id}
                 line={line}
+                length={stream.seconds}
                 open={openId === line.id}
                 onOpen={(open) => setOpenId(open ? line.id : null)}
                 onSeek={(seconds) => stage.current?.seek(seconds)}
