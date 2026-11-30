@@ -28,3 +28,7 @@ dist/
 # One computer's settings for the app. A build gets its settings from the Expo project's
 # environment (apps/mobile/README.md).
 app.local.json
+
+# Only the tests use these.
+/apps/mobile/vitest.config.ts
+/apps/mobile/tsconfig.test.json
