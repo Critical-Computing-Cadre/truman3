@@ -89,13 +89,13 @@ You also need Postgres and an S3-compatible bucket.
 Each release publishes the API's image, so you don't have to build it. It's for x86 and ARM:
 
 ```
-docker pull ghcr.io/critical-computing-cadre/truman3:v3.0.0-beta.1
+docker pull ghcr.io/critical-computing-cadre/truman3:v3.0.0-beta.2
 ```
 
 GitHub signs a statement of which repository, workflow, and commit built it. To check an image against it before you run it:
 
 ```
-gh attestation verify oci://ghcr.io/critical-computing-cadre/truman3:v3.0.0-beta.1 --repo Critical-Computing-Cadre/truman3
+gh attestation verify oci://ghcr.io/critical-computing-cadre/truman3:v3.0.0-beta.2 --repo Critical-Computing-Cadre/truman3
 ```
 
 The releases, with their notes and a list of every dependency in each, are on [GitHub Releases](https://github.com/Critical-Computing-Cadre/truman3/releases). The participant and admin apps aren't published. Build them from a checkout of the same tag.

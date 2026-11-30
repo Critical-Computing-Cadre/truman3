@@ -24,8 +24,8 @@ identifiers:
     value: 10.5281/zenodo.24551519
     description: "All versions of Truman 3. It resolves to the newest release."
   - type: doi
-    value: 10.5281/zenodo.24551520
-    description: "Version 3.0.0-beta.1"
+    value: 10.5281/zenodo.24698246
+    description: "Version 3.0.0-beta.2"
 keywords:
   - social media simulation
   - research software
