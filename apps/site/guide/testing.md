@@ -111,6 +111,10 @@ If the study writes live, the cast writes live for personas too, from the study'
 
 Personas need Claude. On hosted Truman that means an approved lab with starter budget left, or its own key. See [Your lab on hosted Truman](/guide/your-lab). Personas are one of several places Truman uses a model, and [AI in Truman](/guide/ai) has the overview.
 
+## Rehearsing worlds made for your study
+
+A study whose worlds are made by outside software has one more way: that software can run whole worlds with AI models as the members, and move each world's clock forward itself, so a three-day world doesn't take three days. It runs on a separate copy of Truman that no participant is sent to, and hosted Truman doesn't run it. See [Worlds made for your study](/guide/commons#rehearsing-with-simulated-worlds).
+
 ## Before you launch
 
 Here's the checklist we'd run through before opening a study:

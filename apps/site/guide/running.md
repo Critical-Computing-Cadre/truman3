@@ -37,7 +37,7 @@ If the ID isn't in the link, the page asks for it. To come back on a later day, 
 
 Participant screens don't say Truman or research unless your study does. That includes the address. On hosted Truman, studies run at clikbrite.com by default. To choose another address the server offers, use **Participants go to** under the study's name on the **Studies** page. The study link, test participant links, and the link Prolific uses all follow it.
 
-Participants open the link in a browser, on a computer or a phone. There's also a phone app that adds push notifications, though it isn't in the app stores yet. See [The phone app](/guide/mobile-app).
+Participants open the link in a browser, on a computer or a phone. There's also a phone app, for Android and iPhone, that adds push notifications. It's being tested and isn't in the app stores yet. See [The phone app](/guide/mobile-app).
 
 ## Recruit on Prolific
 

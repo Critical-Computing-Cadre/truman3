@@ -1,8 +1,9 @@
-import { appendFileSync, cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
+import { STARTERS_FOLDER } from "@truman3/drafts";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder, launchVersion, stopNewParticipants } from "@truman3/study-import";
 import { eq } from "drizzle-orm";
@@ -10,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import {
   clearOldDemoVisits,
+  DEMO_KINDS,
   DEMO_STUDIES,
   DEMO_TEAM,
   EXAMPLE_PACKS,
@@ -24,15 +26,26 @@ const storage = createStorage(storageConfigFromEnv());
 // Two of the examples, and not the largest, so this stays quick. The others are then missing,
 // which is also how one that can't be read looks.
 const folder = mkdtempSync(path.join(tmpdir(), "demos-"));
+// And two of the kinds of site, for the same reason.
+const starters = mkdtempSync(path.join(tmpdir(), "demo-kinds-"));
 const said: string[] = [];
 const setUp = () =>
-  setUpDemos({ db: database.db, storage, folder, log: (line) => said.push(line) });
+  setUpDemos({
+    db: database.db,
+    storage,
+    folder,
+    startersFolder: starters,
+    log: (line) => said.push(line),
+  });
 
 beforeAll(async () => {
   database = await createTestDatabase();
   await storage.ensureBucket();
   for (const example of ["bystander", "vaccine-frames"]) {
     cpSync(path.join(EXAMPLES_FOLDER, example), path.join(folder, example), { recursive: true });
+  }
+  for (const kind of ["forum", "live-stream"]) {
+    cpSync(path.join(STARTERS_FOLDER, kind), path.join(starters, kind), { recursive: true });
   }
   app = createApp({
     pingDatabase: database.ping,
@@ -46,6 +59,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   rmSync(folder, { recursive: true, force: true });
+  rmSync(starters, { recursive: true, force: true });
   storage.close();
   await database.destroy();
 });
@@ -101,6 +115,33 @@ describe("the demos a server sets up for itself (ADR 78)", () => {
     const [version] = await versions(demo?.id as string);
     const { flow } = (version?.settings ?? {}) as { flow: { step: string; redirect?: string }[] };
     expect(flow.at(-1)).toEqual({ step: "exit" });
+  });
+
+  it("has a demo for every kind of site there's sample content for (ADR 117)", () => {
+    expect([...DEMO_KINDS].sort()).toEqual(readdirSync(STARTERS_FOLDER).sort());
+  });
+
+  it("opens each kind's sample content as a demo, at an address named for the kind", async () => {
+    for (const kind of ["forum", "live-stream"]) {
+      const demo = await study(`try-${kind}`);
+      expect(demo?.liveVersionId).toBeTruthy();
+      // The sample's own address is left alone.
+      expect(await study(`${kind}-starter`)).toBeUndefined();
+
+      const [version] = await versions(demo?.id as string);
+      const settings = version?.settings as { title: string } | undefined;
+      expect(settings?.title).toMatch(/\(demo\)$/);
+      const pages = version?.pages as Record<string, string> | undefined;
+      const consent = pages?.["pages/consent.md"];
+      expect(consent).toMatch(/^> \*\*This is a demo of Truman, not a study\.\*\*/);
+      // The sample's consent page is a note to the researcher, which a visitor shouldn't get.
+      expect(consent).not.toContain("Replace this");
+      expect(consent).toContain("sample content");
+
+      expect((await app.request(`/studies/try-${kind}/entry`)).status).toBe(200);
+    }
+    expect(said).toContain("Demos: try-live-stream is open, at version 1.");
+    expect(said).toContain("Demos: short-video has errors, so it wasn't set up.");
   });
 
   it("goes on when an example can't be read, and says so", () => {

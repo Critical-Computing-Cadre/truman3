@@ -1,15 +1,15 @@
 ---
 
 title: The phone app
-description: What Truman's phone app for participants is, what push notifications will let a study do, and what already works in a phone's browser while the app isn't in the stores yet.
+description: What Truman's phone app for participants is, on Android and iPhone, how a study can use it, what push notifications let a study do, and what already works in a phone's browser while the app isn't in the stores yet.
 ---
 
 # The phone app
 
-Truman has a phone app for participants. It wraps the study site, so a study looks and works the same in it, and it adds one thing the site in a phone's browser doesn't have: push notifications. With those, a study can bring people back over several days, the way a real platform does.
+Truman has a phone app for participants, for Android and iPhone. It wraps the study site, so a study looks and works the same in it, and it adds one thing the site in a phone's browser doesn't have: push notifications. With those, a study can bring people back over several days, the way a real platform does.
 
 ::: warning Not in the stores yet
-The app isn't in the App Store or on Google Play yet. The store listings are being set up, and we don't have a date. Until then, participants use a study in their browser, which works today on phones and computers.
+The app is built and being tested on Android and iPhone. It isn't in the App Store or on Google Play yet, and we don't have a date. Until then, participants use a study in their browser, which works today on phones and computers.
 :::
 
 ## What it is
@@ -20,10 +20,26 @@ On top of the site, the app gives a study:
 
 - a place on the phone's home screen
 - a sign-in that's kept between visits
-- study links that open in the app, at the right page
+- the study's join link opening the app, at that study
 - push notifications, if the study turns them on and the participant allows them
 
-The app's name and icon are set when it's built, so it can have a neutral name, like the rest of a participant's screens.
+The app's name and icon are set when it's built, so it can have a neutral name, like the rest of a participant's screens. Unless someone chooses another, it's called "Commons", with two speech bubbles for an icon.
+
+## How a participant gets into your study
+
+- **They tap the link you gave them.** A study's join link opens the app for anyone who has it installed, and the browser for anyone who doesn't. Only join links do this. Every other link to the site opens in the browser.
+- **Or they open the app and paste the link.** Someone who isn't in a study yet sees **Join a study** and a box for their link.
+
+Two things follow from this. Someone with the app can't open a join link in their browser by tapping it, only by pressing and holding it. And a study can't keep everyone in the browser once some participants have the app.
+
+## How a study can use it
+
+- **A study that runs over several days.** A reply from your cast on day two reaches the participant as a notification, where in a browser they'd find it only if they came back.
+- **Measuring what brings people back.** Each notification that was sent and each time the app was opened from one is in your data, so you can compare what people return for.
+- **A site that feels like an app.** It opens from the home screen, full screen, under a neutral name, with no address bar that says where it's from.
+- **One link for everyone.** The link you give participants opens the app at your study for someone who has it, and the browser for someone who doesn't. See [Running a study](/guide/running).
+
+To see what a study looks like at a phone's size before the app is out, open any [kind of site](/guide/kinds-of-site)'s **Try** button on your phone.
 
 ## Push notifications
 

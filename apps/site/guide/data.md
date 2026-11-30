@@ -26,20 +26,21 @@ Test participants are never in a download.
 
 ## What's in the zip
 
-| File                                                          | What it has                                                                                                                  |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `participants.csv`                                            | Each participant: their ID in this study, their version, their condition, how they were assigned, and how far they got       |
-| `summary.csv`                                                 | One row per person with totals: likes, flags, votes, follows, time active, views                                             |
-| `events.csv`                                                  | The event log: everything participants did                                                                                   |
-| `impressions.csv`                                             | What each person was shown, in what order, and whether a post was removed or labeled then                                    |
-| `content.csv`                                                 | The study's own posts and comments, and what participants wrote                                                              |
-| `stream_spells.csv`, `chat.csv`, `chat_seen.csv`              | On a live stream site: when each person was on a stream, what was said in their chat, and what went by while they were there |
-| `beat_runs.csv`                                               | Every decision about a beat, and how each line was worded                                                                    |
-| `answers.csv`                                                 | What beats asked participants in the feed, and what they answered, a row for each question. Only if something was asked      |
-| `assignments.csv`                                             | Every assignment in order, when a decision point moved anyone                                                                |
-| `removals.csv`, `labels.csv`, and the other moderation sheets | What the version scripted, when a study has some                                                                             |
-| `recruitment_ids.csv`                                         | Only when asked for                                                                                                          |
-| `codebook.md`                                                 | The guide to all of it                                                                                                       |
+| File                                                          | What it has                                                                                                                                                                                               |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `participants.csv`                                            | Each participant: their ID in this study, their version, their condition, how they were assigned, their world (`world_id`, and `world_values` where worlds were made for the study), and how far they got |
+| `summary.csv`                                                 | One row per person with totals: likes, flags, votes, follows, time active, views                                                                                                                          |
+| `events.csv`                                                  | The event log: everything participants did                                                                                                                                                                |
+| `impressions.csv`                                             | What each person was shown, in what order, and whether a post was removed or labeled then                                                                                                                 |
+| `content.csv`                                                 | The study's own posts and comments, what participants wrote, and anything written by an account that something outside Truman acts as. `origin` says which                                                |
+| `stream_spells.csv`, `chat.csv`, `chat_seen.csv`              | On a live stream site: when each person was on a stream, what was said in their chat, and what went by while they were there. A line pinned while they were there is listed whenever it was said          |
+| `beat_runs.csv`                                               | Every decision about a beat, and how each line was worded                                                                                                                                                 |
+| `answers.csv`                                                 | What beats asked participants in the feed, and what they answered, a row for each question. Only if something was asked                                                                                   |
+| `assignments.csv`                                             | Every assignment in order, when a decision point moved anyone                                                                                                                                             |
+| `removals.csv`, `labels.csv`, and the other moderation sheets | What the version scripted, when a study has some                                                                                                                                                          |
+| `spaces.csv`                                                  | The study's communities, when a version has some                                                                                                                                                          |
+| `recruitment_ids.csv`                                         | Only when asked for                                                                                                                                                                                       |
+| `codebook.md`                                                 | The guide to all of it                                                                                                                                                                                    |
 
 `participant_id` is specific to this study. It isn't the person's Prolific ID. If you passed it to your survey as in [Consent, surveys, and debriefing](/guide/flow), it's the column you join on.
 
@@ -53,16 +54,23 @@ Whatever your study used is frozen with its version, so you can write your metho
 
 `events.csv` has one row for each thing a participant did: a `type`, who did it, what it was done to, a `payload` with the details, and when. Some types you'll use often:
 
-| Type                                                 | Means                                                                                                          |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `content.created`                                    | They wrote a post, comment, or message                                                                         |
-| `content.liked`, `content.voted`, `content.reposted` | They reacted to something                                                                                      |
-| `content.flagged`, `actor.reported`, `actor.blocked` | They flagged a post, or reported or blocked an account                                                         |
-| `content.viewed`                                     | A post was on their screen, with `dwell_ms` for how long                                                       |
-| `actor.followed`                                     | They followed someone                                                                                          |
-| `flow.step_completed`                                | They finished a step such as consent                                                                           |
-| `notifications.filtered`                             | They pressed a chip above their notifications to see one kind. `filter` says which                             |
-| `decor.pressed`                                      | They pressed something that's only for show, such as Marketplace. `key` and `label` say what, and `page` where |
+| Type                                                 | Means                                                                                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `content.created`                                    | They wrote a post, comment, or message                                                                                                    |
+| `content.liked`, `content.voted`, `content.reposted` | They reacted to something                                                                                                                 |
+| `content.flagged`, `actor.reported`, `actor.blocked` | They flagged a post, or reported or blocked an account                                                                                    |
+| `content.viewed`                                     | A post was on their screen, with `dwell_ms` for how long                                                                                  |
+| `actor.followed`                                     | They followed someone                                                                                                                     |
+| `content.opened`                                     | They opened a post's own page. On a video site, `from` says how: the grid, Up next, or autoplay                                           |
+| `video.watched`                                      | How a video was watched: how long it played, how far they got, pauses, seeks, and whether the sound was on                                |
+| `stream.joined`                                      | They opened a live channel, with how far into the stream it was and which visit. How long they stayed is in `stream_spells.csv`           |
+| `stream.hearted`, `stream.chat_refused`              | They sent a heart on a stream, or tried to send a chat line while timed out or inside slow mode's gap. A refused line's words aren't kept |
+| `world.joined`                                       | They took a place in a world made for the study, and through which join link                                                              |
+| `app.opened`, `app.closed`                           | They opened or closed the phone app, with how long it was open                                                                            |
+| `push.permission`, `push.sent`, `push.opened`        | Whether they allowed notifications, each one sent to their phone, and each one they opened the app from                                   |
+| `flow.step_completed`                                | They finished a step such as consent                                                                                                      |
+| `notifications.filtered`                             | They pressed a chip above their notifications to see one kind. `filter` says which                                                        |
+| `decor.pressed`                                      | They pressed something that's only for show, such as Marketplace. `key` and `label` say what, and `page` where                            |
 
 Three things are worth knowing when you read it:
 

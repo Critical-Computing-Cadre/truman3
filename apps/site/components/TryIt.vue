@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// A button that opens one of the example studies as a demo (ADR 78). The join page wants an ID,
+// A button that opens one of the example studies as a demo (ADR 78), or a kind of site's sample
+// content (ADR 117), which is `sample`. The join page wants an ID,
 // as it would from a recruitment site, so this makes one up and nobody has to type anything.
 import { onMounted, ref } from "vue";
 
-const props = defineProps<{ study: string; name: string }>();
+const props = defineProps<{ study: string; name: string; sample?: boolean }>();
 const DEMOS = "https://clikbrite.com";
 const address = ref(`${DEMOS}/join/try-${props.study}`);
 
@@ -18,7 +19,11 @@ onMounted(() => {
 <template>
   <div class="try-it">
     <a class="try-it-button" :href="address" target="_blank" rel="noopener">Try {{ name }} →</a>
-    <p>
+    <p v-if="sample">
+      Opens this kind's sample content as a participant would see it, in a new tab. It's a demo:
+      everyone in it is made up, and nothing you do is used for research. It works best on a phone.
+    </p>
+    <p v-else>
       Opens the study as a participant would see it, in a new tab. It's a demo: everyone in it is
       made up, nothing you do is used for research, and you're put in one of its conditions at
       random. It works best on a phone.

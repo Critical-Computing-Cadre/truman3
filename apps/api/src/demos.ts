@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { StudyDefinition } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
-import { savePackFromFolder } from "@truman3/drafts";
+import { STARTERS_FOLDER, savePackFromFolder } from "@truman3/drafts";
 import type { Storage } from "@truman3/storage";
 import { deleteParticipant, importStudyFolder, launchVersion } from "@truman3/study-import";
 import { and, asc, eq, isNull, lt, ne } from "drizzle-orm";
@@ -15,6 +15,21 @@ export const EXAMPLES_FOLDER = path.resolve(import.meta.dirname, "../../../studi
  * strangers in a world together, and nobody would be reading what they write to each other.
  */
 export const DEMO_STUDIES = ["bystander", "eatsnap", "flag-source", "vaccine-frames"] as const;
+
+/**
+ * The kinds of site, by the folder their sample content is in. Each has a demo of that sample
+ * (ADR 117), so a visitor can try a kind and not only a study built on one. The samples put nobody
+ * together, so the forum has one too.
+ */
+export const DEMO_KINDS = [
+  "classic",
+  "photo",
+  "short-posts",
+  "forum",
+  "short-video",
+  "video-platform",
+  "live-stream",
+] as const;
 
 /**
  * Every example, as something a new study can start from (ADR 81): what New study lists it as, and
@@ -89,8 +104,30 @@ export function asDemo(study: StudyDefinition): StudyDefinition {
   };
 }
 
+const SAMPLE_CONSENT = `# A sample site
+
+This is Truman's sample content for one kind of site, shown the way a participant would see it. A real study starts here, with the consent text its ethics board approved.
+`;
+
 /**
- * Makes sure this server has the demos, and that they're the examples as they are now. Run as the
+ * A kind's sample content as a demo, at an address named for the kind. Its consent page is a note
+ * to the researcher who starts from it, so a visitor gets one written for them.
+ */
+export function asDemoOfKind(kind: string) {
+  return (study: StudyDefinition): StudyDefinition => {
+    const demo = asDemo(study);
+    const consent = study.settings.flow.find((step) => step.step === "consent");
+    return {
+      ...demo,
+      settings: { ...demo.settings, slug: demoSlug(kind) },
+      pages: consent ? { ...study.pages, [consent.page]: DEMO_NOTE + SAMPLE_CONSENT } : study.pages,
+    };
+  };
+}
+
+/**
+ * Makes sure this server has the demos, and that they're the examples and the kinds' sample content
+ * as they are now. Run as the
  * server starts. Importing the same content twice changes nothing, so most starts do nothing.
  *
  * A demo is opened when it's first made and when an example changes. One an operator has stopped
@@ -100,11 +137,13 @@ export async function setUpDemos({
   db,
   storage,
   folder = EXAMPLES_FOLDER,
+  startersFolder = STARTERS_FOLDER,
   log = console.log,
 }: {
   db: Database;
   storage: Storage;
   folder?: string;
+  startersFolder?: string;
   log?: (line: string) => void;
 }): Promise<void> {
   await db.insert(schema.teams).values(DEMO_TEAM).onConflictDoNothing();
@@ -127,8 +166,20 @@ export async function setUpDemos({
       .where(eq(schema.teams.id, team.id));
   }
 
-  for (const example of DEMO_STUDIES) {
-    // One example that can't be read doesn't stop the others, or the server.
+  const demos = [
+    ...DEMO_STUDIES.map((example) => ({
+      example,
+      from: path.join(folder, example),
+      change: asDemo,
+    })),
+    ...DEMO_KINDS.map((kind) => ({
+      example: kind,
+      from: path.join(startersFolder, kind),
+      change: asDemoOfKind(kind),
+    })),
+  ];
+  for (const { example, from, change } of demos) {
+    // One that can't be read doesn't stop the others, or the server.
     try {
       const slug = demoSlug(example);
       const bySlug = () =>
@@ -142,10 +193,7 @@ export async function setUpDemos({
         log(`Demos: ${slug} belongs to another team, so it was left alone.`);
         continue;
       }
-      const result = await importStudyFolder(db, storage, path.join(folder, example), {
-        teamId: team.id,
-        change: asDemo,
-      });
+      const result = await importStudyFolder(db, storage, from, { teamId: team.id, change });
       if (result.status === "failed") {
         log(`Demos: ${example} has errors, so it wasn't set up.`);
         continue;

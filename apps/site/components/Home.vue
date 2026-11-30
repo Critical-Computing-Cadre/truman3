@@ -267,7 +267,7 @@ onUnmounted(() => {
       <p>There's no code. You build it in the browser, or fill in a spreadsheet. A study has six parts.</p>
     </div>
     <div class="parts">
-      <div class="part"><h3>The site</h3><p>A photo app, a microblog, a forum, or a plain feed. You give it a name, a logo, and a web address that doesn't say "research" anywhere.</p></div>
+      <div class="part"><h3>The site</h3><p>A photo app, a microblog, a forum, a video site, a live stream, or a plain feed. You give it a name, a logo, and a web address that doesn't say "research" anywhere.</p></div>
       <div class="part"><h3>The people</h3><p>EatSnap has 76 of them, each with a name, a face, a bio, and days of posts. You write them. If you want, an AI model can also reply as them, inside rules you set.</p></div>
       <div class="part"><h3>What happens</h3><p>Things happen at a set time, or because of something the participant just did.</p><q>Day 2, minute 37: Kitty insults the pizza.</q><q>If the participant flags it, thank them.</q></div>
       <div class="part"><h3>The conditions</h3><p>This is the experiment. Half your participants see someone stick up for Jake, and half don't. Nothing else changes. In other words, if they act differently, that's why.</p></div>
@@ -281,16 +281,17 @@ onUnmounted(() => {
   <div class="wrap">
     <div class="head">
       <p class="scene">What it can look like</p>
-      <h2>Six kinds of site to start from.</h2>
-      <p>Each one comes with sample content, shown here the way a participant sees it. Change the name, the logo, the colors, and what people can do, and it's your site.</p>
+      <h2>Seven kinds of site to start from.</h2>
+      <p>Each one comes with sample content, shown here the way a participant sees it. Press <b>Try it</b> under any of them and you're in that sample, in a new tab. Change the name, the logo, the colors, and what people can do, and it's your site.</p>
     </div>
     <div class="looks">
-      <a href="/guide/kinds-of-site#classic"><img src="/shots/kind-classic-wide.png" alt="A community feed in blue, with stories, a menu down the left, and people to follow" loading="lazy" width="1280" height="800"><b>Classic</b><span>A community feed, with comments open under every post.</span></a>
-      <a href="/guide/kinds-of-site#photo"><img src="/shots/kind-photo-wide.png" alt="A dark photo app, with stories across the top and a rail of icons" loading="lazy" width="1280" height="800"><b>Photo</b><span>Square photos, stories, and a profile that's a grid.</span></a>
-      <a href="/guide/kinds-of-site#short-posts"><img src="/shots/kind-short-posts-wide.png" alt="A navy microblog, with short posts, a context note, and what's happening" loading="lazy" width="1280" height="800"><b>Short posts</b><span>A microblog, with reposts, quotes, labels, and context notes.</span></a>
-      <a href="/guide/kinds-of-site#forum"><img src="/shots/kind-forum-wide.png" alt="A forum in orange, with communities, votes, and flair" loading="lazy" width="1280" height="800"><b>Forum</b><span>Communities with votes, threads, rules, and moderators.</span></a>
-      <a href="/guide/kinds-of-site#short-video"><img src="/shots/kind-short-video-wide.png" alt="A tall video in the middle of the page, with likes and comments down its side" loading="lazy" width="1280" height="800"><b>Short video</b><span>One video at a time, filling the screen, with a swipe for the next.</span></a>
-      <a href="/guide/kinds-of-site#video-platform"><img src="/shots/kind-video-wide.png" alt="A grid of video thumbnails, with a menu of sections down the left" loading="lazy" width="1280" height="800"><b>Video platform</b><span>A grid of videos, each with its own page and Up next beside it.</span></a>
+      <div class="look"><a href="/guide/kinds-of-site#classic"><img src="/shots/kind-classic-wide.png" alt="A community feed in blue, with stories, a menu down the left, and people to follow" loading="lazy" width="1280" height="800"><b>Classic</b><span>A community feed, with comments open under every post.</span></a><a class="try" data-try="classic" href="https://clikbrite.com/join/try-classic" target="_blank" rel="noopener" aria-label="Try the Classic demo">Try it</a></div>
+      <div class="look"><a href="/guide/kinds-of-site#photo"><img src="/shots/kind-photo-wide.png" alt="A dark photo app, with stories across the top and a rail of icons" loading="lazy" width="1280" height="800"><b>Photo</b><span>Square photos, stories, and a profile that's a grid.</span></a><a class="try" data-try="photo" href="https://clikbrite.com/join/try-photo" target="_blank" rel="noopener" aria-label="Try the Photo demo">Try it</a></div>
+      <div class="look"><a href="/guide/kinds-of-site#short-posts"><img src="/shots/kind-short-posts-wide.png" alt="A navy microblog, with short posts, a context note, and what's happening" loading="lazy" width="1280" height="800"><b>Short posts</b><span>A microblog, with reposts, quotes, labels, and context notes.</span></a><a class="try" data-try="short-posts" href="https://clikbrite.com/join/try-short-posts" target="_blank" rel="noopener" aria-label="Try the Short posts demo">Try it</a></div>
+      <div class="look"><a href="/guide/kinds-of-site#forum"><img src="/shots/kind-forum-wide.png" alt="A forum in orange, with communities, votes, and flair" loading="lazy" width="1280" height="800"><b>Forum</b><span>Communities with votes, threads, rules, and moderators.</span></a><a class="try" data-try="forum" href="https://clikbrite.com/join/try-forum" target="_blank" rel="noopener" aria-label="Try the Forum demo">Try it</a></div>
+      <div class="look"><a href="/guide/kinds-of-site#short-video"><img src="/shots/kind-short-video-wide.png" alt="A tall video in the middle of the page, with likes and comments down its side" loading="lazy" width="1280" height="800"><b>Short video</b><span>One video at a time, filling the screen, with a swipe for the next.</span></a><a class="try" data-try="short-video" href="https://clikbrite.com/join/try-short-video" target="_blank" rel="noopener" aria-label="Try the Short video demo">Try it</a></div>
+      <div class="look"><a href="/guide/kinds-of-site#video-platform"><img src="/shots/kind-video-wide.png" alt="A grid of video thumbnails, with a menu of sections down the left" loading="lazy" width="1280" height="800"><b>Video platform</b><span>A grid of videos, each with its own page and Up next beside it.</span></a><a class="try" data-try="video-platform" href="https://clikbrite.com/join/try-video-platform" target="_blank" rel="noopener" aria-label="Try the Video platform demo">Try it</a></div>
+      <div class="look"><a href="/guide/kinds-of-site#live-stream"><img src="/shots/kind-live-stream-wide.png" alt="A streaming site, with live channels listed by how many are watching" loading="lazy" width="1280" height="800"><b>Live stream</b><span>Channels that are live, a stream that can't be paused, and a chat beside it.</span></a><a class="try" data-try="live-stream" href="https://clikbrite.com/join/try-live-stream" target="_blank" rel="noopener" aria-label="Try the Live stream demo">Try it</a></div>
     </div>
   </div>
 </section>
@@ -317,8 +318,20 @@ onUnmounted(() => {
   <div class="wrap">
     <div class="head">
       <p class="scene">On a phone</p>
-      <h2>It works on a phone.</h2>
-      <p>Most people use social media on their phones, so every kind of site already works in a phone's browser. We're also building a phone app for participants: the same study on their home screen, with notifications that bring them back on day two, like a real app would. It isn't in the app stores yet. <a href="/guide/mobile-app">About the phone app →</a></p>
+      <h2>In a browser, or as an app for Android and iPhone.</h2>
+      <p>Most people use social media on their phones, so every kind of site works in a phone's browser today. There's also a phone app for participants, for Android and iPhone. It's built and being tested on both, and it isn't in the app stores yet. <a href="/guide/mobile-app">About the phone app →</a></p>
+    </div>
+    <div class="phones">
+      <figure><div class="handset"><img src="/shots/kind-photo.png" alt="The Photo sample at a phone's size, with stories across the top" loading="lazy" width="780" height="1328"></div><figcaption>Photo</figcaption></figure>
+      <figure><div class="handset"><img src="/shots/kind-short-video.png" alt="The Short video sample at a phone's size, one video filling the screen" loading="lazy" width="780" height="1328"></div><figcaption>Short video</figcaption></figure>
+      <figure><div class="handset"><img src="/shots/kind-live-stream.png" alt="The Live stream sample at a phone's size, with channels that are live" loading="lazy" width="780" height="1328"></div><figcaption>Live stream</figcaption></figure>
+    </div>
+    <p class="caption">The sample sites at a phone's size. The app shows these same pages.</p>
+    <div class="parts">
+      <div class="part"><h3>The same study</h3><p>The app is a shell around your study's site. Every kind of site and every feature works in it, and there's nothing extra for you to build.</p></div>
+      <div class="part"><h3>It brings people back</h3><p>Turn on push notifications, and when someone in your cast replies at hour 26, the participant hears about it with the app closed. That's what makes a study over several days feel like a real platform.</p></div>
+      <div class="part"><h3>One link gets them in</h3><p>The link you give participants opens the app at your study if they have it, and the browser if they don't.</p></div>
+      <div class="part"><h3>A name that gives nothing away</h3><p>The app's name and icon are set when it's built, so nothing on a participant's home screen says "research". A push says who did something, never what they wrote.</p></div>
     </div>
   </div>
 </section>
@@ -345,7 +358,7 @@ onUnmounted(() => {
     <div class="head">
       <p class="scene">Studies</p>
       <h2>Take one of ours and change it.</h2>
-      <p>Here's a finished study on each kind of site, with every person, post, and rule written out. Press <b>Try it</b> and you're the participant. When you start your own, you can start from any of them.</p>
+      <p>Here are finished studies on four kinds of site, with every person, post, and rule written out. Press <b>Try it</b> and you're the participant. When you start your own, you can start from any of them.</p>
     </div>
     <div class="questions">
       <div class="question"><h3><span class="kind">Classic</span>Will anyone stick up for a stranger?</h3><p>The pizza. This is where Truman started, in 2018.</p><span class="go"><a href="/studies/eatsnap">EatSnap →</a> <a class="try" data-try="eatsnap" href="https://clikbrite.com/join/try-eatsnap" target="_blank" rel="noopener">Try it</a></span></div>
@@ -602,13 +615,23 @@ onUnmounted(() => {
   .head p:last-child { color: var(--ink-soft); font-size: 1.12rem; }
 
   .looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; }
-  .looks a { display: grid; gap: 0.3rem; color: inherit; text-decoration: none; }
+  .look { display: grid; gap: 0.6rem; align-content: start; justify-items: start; }
+  .look > a:first-child { display: grid; gap: 0.3rem; color: inherit; text-decoration: none; }
+  .look a.try { font: 700 0.9rem/1.2 var(--script); padding: 0.3rem 0.75rem; border-radius: 999px; background: var(--ink); color: var(--paper); text-decoration: none; }
   .looks img { width: 100%; height: auto; border-radius: 0.6rem; border: 1px solid var(--line); box-shadow: 0 10px 30px rgb(0 0 0 / 0.12); margin-bottom: 0.5rem; transition: transform 0.2s; }
-  .looks a:hover img { transform: translateY(-3px); }
+  .look > a:first-child:hover img { transform: translateY(-3px); }
   .looks b { font-size: 1.3rem; font-weight: 600; }
   .looks span { color: var(--ink-soft); }
   @media (max-width: 760px) { .looks { grid-template-columns: minmax(0, 1fr); } }
   @media (prefers-reduced-motion: reduce) { .looks img { transition: none; } }
+
+  .phones { display: grid; grid-template-columns: repeat(3, minmax(0, 13rem)); gap: 2rem; justify-content: center; margin-bottom: 0.9rem; }
+  .phones figure { margin: 0; display: grid; gap: 0.6rem; justify-items: center; }
+  .handset { padding: 0.45rem; border-radius: 1.7rem; background: var(--ink); box-shadow: 0 14px 34px rgb(0 0 0 / 0.2); }
+  .handset img { display: block; width: 100%; height: auto; border-radius: 1.3rem; }
+  .phones figcaption { font: 700 0.8rem/1.2 var(--script); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+  .caption { text-align: center; color: var(--ink-soft); margin-bottom: 2.4rem; }
+  @media (max-width: 760px) { .phones { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; } .handset { padding: 0.25rem; border-radius: 1rem; } .handset img { border-radius: 0.8rem; } }
 
   .parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3.5rem; }
   .part { display: grid; gap: 0.35rem; align-content: start; }

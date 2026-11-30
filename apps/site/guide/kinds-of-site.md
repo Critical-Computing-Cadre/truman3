@@ -12,17 +12,19 @@ Every study is one of seven kinds of site. The kind decides how the pages are la
 The kind can't change once the study starts. The features can, in **Settings**.
 :::
 
-| Classic                                               | Photo                                                                         | Short posts                                                                                          | Forum                                                                            | Short video                                                            | Video platform                                                           |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| ![A classic feed on a phone](/shots/kind-classic.png) | ![A photo app on a phone, with stories across the top](/shots/kind-photo.png) | ![A short-posts app on a phone, with a labeled post and a context note](/shots/kind-short-posts.png) | ![A forum on a phone, with a community, flair, and karma](/shots/kind-forum.png) | ![A short video filling a phone's screen](/shots/kind-short-video.png) | ![A video site on a phone, with a grid of videos](/shots/kind-video.png) |
+| Classic                                               | Photo                                                                         | Short posts                                                                                          | Forum                                                                            | Short video                                                            | Video platform                                                           | Live stream                                                                                  |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| ![A classic feed on a phone](/shots/kind-classic.png) | ![A photo app on a phone, with stories across the top](/shots/kind-photo.png) | ![A short-posts app on a phone, with a labeled post and a context note](/shots/kind-short-posts.png) | ![A forum on a phone, with a community, flair, and karma](/shots/kind-forum.png) | ![A short video filling a phone's screen](/shots/kind-short-video.png) | ![A video site on a phone, with a grid of videos](/shots/kind-video.png) | ![A streaming site on a phone, with the channels that are live](/shots/kind-live-stream.png) |
 
-Each picture is the sample content for that kind, as a participant sees it on a phone. The kinds differ in more than layout: each has its own main color, its own icons, and its own way of starting a post, so two studies don't look like one site with the name changed.
+Each picture is the sample content for that kind, as a participant sees it on a phone. Each kind below has a **Try** button that opens that sample, so you can use it yourself. The kinds differ in more than layout: each has its own main color, its own icons, and its own way of starting a post, so two studies don't look like one site with the name changed.
 
 ## The seven kinds
 
 ### Classic
 
 ![A classic feed on a wide screen, with the participant's profile beside the posts](/shots/kind-classic-wide.png)
+
+<TryIt study="classic" name="the Classic sample" sample />
 
 Classic looks like a community feed, such as Facebook or LinkedIn. Posts sit on cards in one column, with the person's name and picture at the top, a count of likes, and a row of buttons along the bottom. Comments are open under each post, so people read and reply without leaving the feed.
 
@@ -32,6 +34,8 @@ It starts with writing posts, comments, likes, flagging, following, blocking, re
 
 ![A photo app on a wide screen, with a menu down the left and stories across the top](/shots/kind-photo-wide.png)
 
+<TryIt study="photo" name="the Photo sample" sample />
+
 Photo looks like a photo app in a browser, such as Instagram. Square photos fill the column, with icons under each, who liked it, and the caption. Stories run across the top and open full screen. A profile is a grid of photos, and Explore is a grid of photos from people the participant doesn't follow.
 
 On top of what Classic has, it starts with stories, highlights, close friends, places, tagging people, the profile and Explore grids, follower counts, reposts, hashtags, mentions, who to follow, and a page for each post, among others.
@@ -39,6 +43,8 @@ On top of what Classic has, it starts with stories, highlights, close friends, p
 ### Short posts
 
 ![A short-posts app on a wide screen, with trending topics and who to follow](/shots/kind-short-posts-wide.png)
+
+<TryIt study="short-posts" name="the Short posts sample" sample />
 
 Short posts looks like a microblog, such as Bluesky or X. There's a menu of icons down the left, a narrow column of short posts, and small icons with counts under each. People pass posts along or quote them, and replies are on each post's own page.
 
@@ -48,6 +54,8 @@ On top of what Classic has, it starts with a following feed, reposts, quote post
 
 ![A forum on a wide screen, with a list of communities beside the posts](/shots/kind-forum-wide.png)
 
+<TryIt study="forum" name="the Forum sample" sample />
+
 Forum looks like a discussion site, such as Reddit. Each post names its community, has a title, and has votes beside it. People open a post to read its comments, which nest as threads. Communities have their own pages, with a banner, rules, and moderators.
 
 It has up and down votes where the others have likes, and following is off. It starts with spaces (the communities), titles, karma, flair, crossposting, polls, link posts, pinned and locked posts, and a public mod log, among others.
@@ -55,6 +63,8 @@ It has up and down votes where the others have likes, and following is off. It s
 ### Short video
 
 ![A short-video site on a wide screen, with one tall video in the middle and a menu down the left](/shots/kind-short-video-wide.png)
+
+<TryIt study="short-video" name="the Short video sample" sample />
 
 Short video looks like a short-video app, such as TikTok or Reels. One video fills the screen and plays by itself, and swiping up goes to the next. On a computer, the arrow keys or the scroll wheel do the same. The author, likes, comments, save, and share run down the right side, and what the post says is along the bottom. Comments slide up over the video, which keeps playing. A tap on the video pauses it.
 
@@ -69,6 +79,8 @@ The sample content is nine short science clips cut from NASA's public-domain foo
 ### Video platform
 
 ![A video site on a wide screen, with a grid of thumbnails and a menu down the left](/shots/kind-video-wide.png)
+
+<TryIt study="video-platform" name="the Video platform sample" sample />
 
 Video platform looks like a video site, such as YouTube. Home is a grid of thumbnails, each with the video's length, its title, the channel, and its views. Pressing one opens its page: the video starts, with the title, the channel with a **Subscribe** button, likes, the description, and comments under it.
 
@@ -97,6 +109,10 @@ Pre-roll ads are only for Video platform. On every other kind, an ad is a post w
 Photo, Short posts, and Forum also start with the moderation features on: removing, warning, banning, answering flags and reports, and automatic rules. They do nothing until you write some moderation. See [Moderation](/guide/moderation).
 
 ### Live stream
+
+![A streaming site on a wide screen, with live channels and how many are watching each](/shots/kind-live-stream-wide.png)
+
+<TryIt study="live-stream" name="the Live stream sample" sample />
 
 Looks like a streaming site, such as Twitch. Home lists channels: the live ones first, each with a picture of the stream, its title, its category, and how many are watching, then the ones that are offline. A channel opens on its stream, with the channel's name and a Follow button under it. There's no feed of posts.
 
@@ -129,7 +145,7 @@ A chat runs beside each stream. The lines you script go by in step with the vide
 - **A moderator in your cast** has a Mod mark beside their name.
 - **What's recorded:** each line the participant sends, with how far into the stream it was, each heart, and each line they tried to send while timed out or inside slow mode's gap. Which scripted lines they could have seen follows from when they were on the stream.
 
-For now, `chat.csv` is uploaded with your other sheets or kept in your study's folder. The builder keeps a stream's chat but can't edit it yet. Uploading `chat.csv` again gives each stream in it the new lines in place of its old ones. A moderator in your cast can remove a line, time someone out, pin a message, and turn on slow mode. See [Moderating a stream's chat](/guide/beats#moderating-a-stream-s-chat). Automatic rules, posts held for approval, and appeals don't apply to chat.
+`chat.csv` is uploaded with your other sheets or kept in your study's folder. Uploading it again gives each stream in it the new lines in place of its old ones, including lines written in the builder. A moderator in your cast can remove a line, time someone out, pin a message, and turn on slow mode. See [Moderating a stream's chat](/guide/beats#moderating-a-stream-s-chat). Automatic rules, posts held for approval, and appeals don't apply to chat.
 
 This kind of site is one participant to a world.
 
@@ -138,12 +154,13 @@ This kind of site is one participant to a world.
 On the **New study** page, each card shows the same sample post drawn the way that kind draws it, which makes them easy to compare. Press **Read more** on a card for a description and the full list of **What people can do**. If you still can't decide, **Help me decide** asks six questions about how the platform works and suggests a card:
 
 - Do people belong to communities, each with its own page?
+- Is someone broadcasting live, with people watching as it happens?
 - Is every post a short video, watched one at a time?
 - Are posts videos, each opened on its own page with more to watch beside it?
 - Is every post a photo?
 - Are posts short, and passed along with reposts?
 
-Answer no to all five and it suggests Classic.
+Answer no to all six and it suggests Classic.
 
 Choosing **Sample content** on the same page copies in made-up people and posts that use what that kind has, so you can see it working before you write anything. Each sample also has a few [beats](/guide/beats): someone sends a hello as you arrive and a couple of people follow you, so Messages and Notifications have something in them. They're on the Beats page, to change or delete like the rest.
 
@@ -155,8 +172,8 @@ The same card has:
 
 - **Name of the site**, which is what participants see as the name of the platform
 - **What kind of platform is this?** with **Mixed** (posts can have text, a photo, or both), **Photo** (every post needs a photo), or **Text** (posts can't have photos)
-- **Light or dark?** Classic, Forum, and Video platform start light, and Photo, Short posts, and Short video start dark. Either way it's the same for every participant, unless you choose **Whatever their device uses**.
-- **Main color**, for the site's name, links, and buttons. Each kind comes with its own: blue for Classic, pink for Photo, teal for Short posts, orange for Forum, violet for Short video, and green for Video platform. Pick another to match your logo, or to make two of your studies look like different sites.
+- **Light or dark?** Classic, Forum, and Video platform start light, and Photo, Short posts, Short video, and Live stream start dark. Either way it's the same for every participant, unless you choose **Whatever their device uses**.
+- **Main color**, for the site's name, links, and buttons. Each kind comes with its own: blue for Classic, pink for Photo, teal for Short posts, orange for Forum, violet for Short video, green for Video platform, and a deep blue for Live stream. Pick another to match your logo, or to make two of your studies look like different sites.
 - **How do comment boxes appear?** with **Always open** or **After pressing Reply**
 - **The most a participant can write in a post or comment**. A short posts site might use 280.
 
@@ -200,7 +217,7 @@ Here is what each kind draws.
 | Where       | What                                               | Becomes real                                  |
 | ----------- | -------------------------------------------------- | --------------------------------------------- |
 | Menu        | Reels, Also from us                                |                                               |
-| Menu        | More                                               | Opens the page where they edit their profile  |
+| Menu        | More                                               | Opens their settings page                     |
 | Corner      | Messages                                           |                                               |
 | Small print | About, Help, Press, API, Jobs, Locations, Language |                                               |
 | Small print | Privacy                                            | Opens the privacy page when the study has one |
@@ -213,7 +230,7 @@ Here is what each kind draws.
 | Beside the feed | Search box                                             |                                                                |
 | Menu            | Lists                                                  |                                                                |
 | Menu            | Bookmarks                                              | Opens their own page, where saved posts are, when saving is on |
-| Menu            | Settings                                               | Opens the page where they edit their profile                   |
+| Menu            | Settings                                               | Opens their settings page                                      |
 | Corner          | Chat                                                   |                                                                |
 | Small print     | About, Help, Accessibility, Ads info, Blog, Developers |                                                                |
 | Small print     | Terms                                                  | Opens the terms page when the study has one                    |
@@ -231,6 +248,43 @@ Here is what each kind draws.
 | Small print | Rules                                    | Opens the rules page when the study has one                                  |
 | Small print | Privacy Policy                           | Opens the privacy page when the study has one                                |
 | Small print | User Agreement                           | Opens the terms page when the study has one                                  |
+
+**Short video**
+
+| Where       | What                            | Becomes real                                                                 |
+| ----------- | ------------------------------- | ---------------------------------------------------------------------------- |
+| Top bar     | LIVE                            |                                                                              |
+| Menu        | Shop                            |                                                                              |
+| Menu        | Friends                         | Opens Explore when the study has trending, who to follow, or an Explore grid |
+| Menu        | More                            | Opens their settings page                                                    |
+| Small print | Company, Programs, Help, Safety |                                                                              |
+| Small print | Terms                           | Opens the terms page when the study has one                                  |
+| Small print | Privacy                         | Opens the privacy page when the study has one                                |
+
+**Video platform**
+
+| Where       | What                                    | Becomes real                                                                 |
+| ----------- | --------------------------------------- | ---------------------------------------------------------------------------- |
+| Top bar     | Search box                              |                                                                              |
+| Menu        | Shorts, History                         |                                                                              |
+| Menu        | Subscriptions                           | Opens Explore when the study has trending, who to follow, or an Explore grid |
+| Menu        | Watch later                             | Opens their own page, where saved posts are, when saving is on               |
+| Small print | About, Press, Creators, Advertise, Help |                                                                              |
+| Small print | Terms                                   | Opens the terms page when the study has one                                  |
+| Small print | Privacy                                 | Opens the privacy page when the study has one                                |
+
+**Live stream**
+
+| Where       | What                   | Becomes real                                  |
+| ----------- | ---------------------- | --------------------------------------------- |
+| Top bar     | Search box             |                                               |
+| Menu        | Browse, Esports, Music |                                               |
+| Small print | About, Help            |                                               |
+| Small print | Community Guidelines   | Opens the rules page when the study has one   |
+| Small print | Terms                  | Opens the terms page when the study has one   |
+| Small print | Privacy                | Opens the privacy page when the study has one |
+
+Every kind also has six lines for show on the participant's settings page: Privacy and security, Notifications, Appearance, Languages, Accessibility, and Help.
 
 On every kind, the search box goes to a hashtag's page when hashtags are on, and the corner opens **Messages** when direct messages are on.
 
