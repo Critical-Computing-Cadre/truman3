@@ -35,6 +35,8 @@ import {
   describeWorld,
   findMadeWorld,
   inTurn,
+  isMade,
+  type MadeWorldRow,
   makeWorld,
   moveClock,
   timeIn,
@@ -342,17 +344,34 @@ export function createCommonsRoutes(
     return c.json(await describeWorld(db, world, clock()), 200);
   });
 
+  /**
+   * Changes a world, or a seat in it, with the world as it stands. A simulated world's changes
+   * wait their turn behind a move of its clock or a seat acting (ADR 116), so they're made at the
+   * time the world has got to, and a move never passes a change it didn't see.
+   */
+  function asItStands<T>(world: MadeWorldRow, change: (world: MadeWorldRow) => Promise<T>) {
+    if (!world.simulated) {
+      return change(world);
+    }
+    return inTurn(world.id, async () => {
+      const [current] = await db.select().from(schema.worlds).where(eq(schema.worlds.id, world.id));
+      return change(current && isMade(current) ? current : world);
+    });
+  }
+
   for (const [action, summary] of [
     ["pause", "Stop everyone in a world from acting, until it's resumed. Its time keeps running"],
     ["resume", "Let a paused world carry on"],
     ["close", "Close a world for good, before its closing time"],
   ] as const) {
     app.openapi(changeWorldRoute(action, summary), async (c) => {
-      const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
-      if (!world) {
+      const found = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
+      if (!found) {
         return refuse(c, 404, "not-found", NO_SUCH_WORLD);
       }
-      const changed = await changeWorld(db, world, action, timeIn(world, clock()));
+      const changed = await asItStands(found, (world) =>
+        changeWorld(db, world, action, timeIn(world, clock())),
+      );
       if (changed === "closed") {
         return refuse(c, 409, "world-closed", "This world has closed, and can't be opened again.");
       }
@@ -394,7 +413,9 @@ export function createCommonsRoutes(
     if (!world) {
       return refuse(c, 404, "not-found", NO_SUCH_WORLD);
     }
-    const made = await makeSeat(db, grant, world, c.req.valid("json"), timeIn(world, clock()));
+    const made = await asItStands(world, (current) =>
+      makeSeat(db, grant, current, c.req.valid("json"), timeIn(current, clock())),
+    );
     if ("problem" in made) {
       return made.closed
         ? refuse(c, 409, "world-closed", made.problem)
@@ -412,8 +433,13 @@ export function createCommonsRoutes(
       return refuse(c, 404, "not-found", NO_SUCH_SEAT);
     }
     const world = await findMadeWorld(db, c.get("grant"), seat.worldId);
-    const now = world ? timeIn(world, clock()) : clock();
-    return c.json(await describeSeat(db, await changeSeat(db, seat, action, now)), 200);
+    if (!world) {
+      return refuse(c, 404, "not-found", NO_SUCH_SEAT);
+    }
+    const changed = await asItStands(world, (current) =>
+      changeSeat(db, seat, action, timeIn(current, clock())),
+    );
+    return c.json(await describeSeat(db, changed), 200);
   };
   app.openapi(
     changeSeatRoute("pause", "Stop a seat acting, until it's resumed"),
@@ -459,19 +485,20 @@ export function createCommonsRoutes(
 
   for (const kind of ["act", "look"] as const) {
     app.openapi(kind === "act" ? actRoute : lookRoute, async (c) => {
-      const found = await ready(c, c.req.valid("param").seatId);
-      if ("refusal" in found) {
-        return found.refusal;
+      const first = await ready(c, c.req.valid("param").seatId);
+      if ("refusal" in first) {
+        return first.refusal;
       }
       const asked = c.req.valid("json") as z.infer<typeof ActRequest> | z.infer<typeof LookRequest>;
-      const answer = async (world: typeof found.world) => {
+      const answer = async (found: typeof first) => {
+        const { world } = found;
         const now = timeIn(world, clock());
         // An action that already happened is answered as it was the first time, whatever has been
         // paused or closed since. The caller is asking what happened, not to do it again.
         if (kind === "act" && "clientId" in asked) {
-          const first = await alreadyDone(db, found.context, found.seat, asked.clientId);
-          if (first) {
-            return c.json(first, 200);
+          const before = await alreadyDone(db, found.context, found.seat, asked.clientId);
+          if (before) {
+            return c.json(before, 200);
           }
         }
         const stopped = await whyNot(db, world, found.seat, now);
@@ -513,15 +540,17 @@ export function createCommonsRoutes(
         return c.json(done, 200);
       };
       // In a simulated world one thing happens at a time, so a seat never acts or looks across a
-      // move of the clock. It takes its turn first, and then the world's time as it is by then.
+      // move of the clock. It takes its turn first, and then the world and the seat as they are
+      // by then: the world's time may have moved, and either may have been paused.
       // Looking takes a turn too: loading a feed decides the beats that have come due, as a move
       // does, and the two at once could decide a reply before the post it replies to.
-      if (found.world.simulated) {
-        return inTurn(found.world.id, async () =>
-          answer((await findMadeWorld(db, c.get("grant"), found.world.id)) ?? found.world),
-        );
+      if (first.world.simulated) {
+        return inTurn(first.world.id, async () => {
+          const found = await ready(c, c.req.valid("param").seatId);
+          return "refusal" in found ? found.refusal : answer(found);
+        });
       }
-      return answer(found.world);
+      return answer(first);
     });
   }
 

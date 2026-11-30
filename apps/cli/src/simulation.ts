@@ -19,6 +19,11 @@ export function simulationDatabaseUrl(url: string): string {
       `DATABASE_URL is already a simulation copy's database (${name}). Point it at your Truman's own.`,
     );
   }
+  if (!/^[a-z][a-z0-9_]*$/.test(name)) {
+    throw new Error(
+      `DATABASE_URL's database is named "${name}". A simulation copy's database is that name with ${SUFFIX} added, and it's only made for a name of lowercase letters, numbers and underscores.`,
+    );
+  }
   const copy = new URL(url);
   copy.pathname = `/${name}${SUFFIX}`;
   return copy.toString();

@@ -40,6 +40,9 @@ What Truman had:
 - **One thing at a time in a simulated world.** A move, and what a seat does or looks at, each take a turn (`inTurn` in `commons/worlds.ts`). All three decide beats that have come due, since loading a feed does. Two at once could decide a reply before the post it replies to, or each take a beat the other was still deciding for one that got stuck ten minutes ago, since a move can jump hours, and do it twice. A seat's action reads the world's time after its turn comes, so nothing is stamped with a time from before a move it waited for.
 - **A beat that waits for a researcher's approval happens as written,** at the time it was due. There's no researcher watching a rehearsal, and one that stopped at every such beat would show nothing. So a Wizard of Oz study rehearses with its drafted lines.
 - **A stand-in** is a seat in a simulated world, and is refused anywhere else, in a copy too. For now it's a seat like a resident: the same catalog and the same rules. The record marks it `stand-in`.
+- **Changes take a turn too.** Pausing, resuming and closing a simulated world, and making, pausing and removing a seat in one, wait behind whatever is under way, and are made with the world as it is by then. An action that waited is checked against its seat as it is by then.
+- **A beat left half decided is decided again at once.** A real world waits ten minutes before taking back a beat that was claimed and never finished, since another request may still be deciding it. In a simulated world nothing else can be, and its clock may never move ten minutes on.
+- **Only a copy serves a copy's database.** A server that isn't a simulation copy won't start on a database that holds simulated worlds, since it would read them on the real time.
 - **What a copy turns off.**
   - A grant's 600 calls a minute. A simulated line makes far more.
   - The push and live timers. There's nobody to notify, and they run on the real time.
