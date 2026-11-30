@@ -596,7 +596,7 @@ export async function exportStudy(
         .where(
           and(
             inArray(schema.notifications.worldId, worldIds),
-            inArray(schema.notifications.type, ["remove", "timeout"]),
+            inArray(schema.notifications.type, ["remove", "timeout", "pin"]),
           ),
         )
     : [];
@@ -683,7 +683,7 @@ export async function exportStudy(
       said: saidByStream.get(on(spell.worldId, spell.contentId)) ?? [],
       notes: notesByWorld.get(spell.worldId) ?? [],
       condition: assignment ? (conditionById.get(assignment.conditionId)?.key ?? "") : "",
-    }).map(({ line, secondsIn, removedSecondsIn }) => ({
+    }).map(({ line, secondsIn, removedSecondsIn, pinnedSecondsIn }) => ({
       participant_id: ownerOf(spell.worldId, spell.actorId),
       world_id: spell.worldId,
       stream_id: spell.contentId,
@@ -699,6 +699,7 @@ export async function exportStudy(
       author: actorLabel(line.authorActorId),
       seconds_in: secondsIn,
       removed_seconds_in: removedSecondsIn ?? "",
+      pinned_seconds_in: pinnedSecondsIn ?? "",
     }));
     if (rows.length === 0) {
       continue;
@@ -1485,7 +1486,7 @@ const FILE_DOCS: Record<string, [string, string][]> = {
   "chat_seen.csv": [
     [
       "participant_id",
-      "Who was there. One row for each line that went by in a stream's chat during one spell of being on it (a row of stream_spells.csv): scripted lines from 30 seconds before they joined, which is what chat shows on arriving, until they left, for their condition, and what was said in their world in that time. It's worked out from those two things, not recorded as each line passed, so it's what was in chat while the page was open, not proof that it was read. A line by someone they had blocked is listed though it wasn't shown: actor.blocked in events.csv has when. Only present if someone was on a stream with a chat",
+      "Who was there. One row for each line that went by in a stream's chat during one spell of being on it (a row of stream_spells.csv): scripted lines from 30 seconds before they joined, which is what chat shows on arriving, until they left, for their condition, and what was said in their world in that time. A line pinned above the chat while they were there is listed too. It's worked out from those two things, not recorded as each line passed, so it's what was in chat while the page was open, not proof that it was read. A line by someone they had blocked is listed though it wasn't shown: actor.blocked in events.csv has when. Only present if someone was on a stream with a chat",
     ],
     ["world_id", "Their world"],
     ["stream_id", "The stream, by its content_id"],
@@ -1507,6 +1508,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
     [
       "removed_seconds_in",
       "If a moderator had removed it by the time they left, how far into the stream that was. Before seconds_in means it was already removed when it would have been said, or when they arrived. Empty means it was up for as long as they were there. Someone in the cast being timed out clears what they'd said, which counts here, and what they were due to say during it has no row",
+    ],
+    [
+      "pinned_seconds_in",
+      "If it was pinned above the chat at some point while they were there, how far into the stream it was pinned. A pinned line has a row whenever it was said, even long before they joined, since the pin kept it in front of them. Empty means it wasn't pinned while they were there",
     ],
   ],
   "beat_runs.csv": [

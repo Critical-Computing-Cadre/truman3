@@ -187,6 +187,25 @@ describe("chat in the export", () => {
     ).toEqual(["participant 790"]);
   });
 
+  it("lists a line pinned long before they joined, since it was still above the chat", async () => {
+    const { slug } = await t.study({
+      chat: "id,stream,actor,seconds,text\nrules,launch,ann,60,be kind\nlater,launch,ann,722,hi\n",
+      beats:
+        "beats:\n  - { id: pin, when: { stream: launch, seconds: 100 }, do: { action: pin, actor: ann, on: { post: rules } } }\n",
+    });
+    const someone = await t.person(slug);
+    await someone.post("/streams/ann/here");
+    t.wait(5 * SECOND);
+    await someone.post("/streams/ann/here");
+    const { folder } = await exported(slug);
+    expect(
+      sheet(folder, "chat_seen.csv").map(
+        ({ source_ref, seconds_in, pinned_seconds_in }) =>
+          `${source_ref} ${seconds_in} ${pinned_seconds_in}`,
+      ),
+    ).toEqual(["rules 60 100", "later 722 "]);
+  });
+
   it("isn't written for a study nobody chatted or watched in", async () => {
     const { slug } = await t.study();
     await t.person(slug);

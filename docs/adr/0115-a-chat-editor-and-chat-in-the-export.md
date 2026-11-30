@@ -22,7 +22,7 @@ ADR 113 put a chat beside a live stream, and ADR 114 let a study moderate it. Tw
 **The export gets two sheets, both worked out from what's already kept.**
 
 - `chat.csv` has a row for each line said in a world: what a participant sent, and what the cast said to them through a beat, with the beat's name.
-- `chat_seen.csv` has a row for each line that went by during one spell of being on a stream: the scripted lines from 30 seconds before they joined until they left, for their condition, and what was said in their world in that time. Each says how far into the stream a moderator removed it, if one had by the time they left.
+- `chat_seen.csv` has a row for each line that went by during one spell of being on a stream: the scripted lines from 30 seconds before they joined until they left, for their condition, and what was said in their world in that time. Each says how far into the stream a moderator removed it, if one had by the time they left. A line pinned above the chat at some point while they were there has a row whenever it was said, and says when it was pinned (`pinned_seconds_in`, added 2026-11-29: before that, a line pinned before someone joined was missing).
 - A line by someone in the cast who was timed out when it was due has no row, since it was never in chat. What they'd said before is marked removed from when the timeout began.
 - Times into a stream are counted from the visit's start and the stream's minutes in, which is exact. A spell alone keeps whole seconds.
 - `chat_seen.csv` is written a spell at a time, so its size never sits in memory.
