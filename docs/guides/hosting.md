@@ -69,7 +69,7 @@ Studies can run at a domain that doesn't say "research", such as clikbrite.com o
 
 ## Demos
 
-With `DEMO_STUDIES=true`, the server sets up four of the example studies for anyone to try, at `/join/try-bystander`, `/join/try-eatsnap`, `/join/try-flag-source`, and `/join/try-vaccine-frames` (ADR 78). It does this as it starts, and again whenever an example changes.
+With `DEMO_STUDIES=true`, the server sets up four of the example studies for anyone to try, at `/join/try-bystander`, `/join/try-eatsnap`, `/join/try-flag-source`, and `/join/try-vaccine-frames` (ADR 78). It also sets up the sample content for each kind of site, at `/join/try-classic`, `/join/try-photo`, `/join/try-short-posts`, `/join/try-forum`, `/join/try-short-video`, `/join/try-video-platform`, and `/join/try-live-stream` (ADR 117). It does this as it starts, and again whenever an example or a sample changes.
 
 - They belong to a team called Demos, which has no researchers. You see it on the Labs page.
 - The Demos team has no budget for Claude, so the cast uses its written lines. Raise its starter budget if you want a demo's cast to improvise, knowing anyone can open it.

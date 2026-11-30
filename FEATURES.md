@@ -196,13 +196,14 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 
 ## Sharing and replication
 
-| Feature                                                                                    | Status     | ADR |
-| ------------------------------------------------------------------------------------------ | ---------- | --- |
-| A replication bundle: a saved version as files another lab can load and run                | Production | 91  |
-| A library of studies within a hosted Truman                                                | Production | 92  |
-| A public library, readable without an account, for studies whose creators allow it         | Production | 93  |
-| Five example studies in the repository, four of them reference studies with scenario tests | Production | 63  |
-| Demos of the reference studies that anyone can try from the public site                    | Production | 78  |
+| Feature                                                                                    | Status              | ADR |
+| ------------------------------------------------------------------------------------------ | ------------------- | --- |
+| A replication bundle: a saved version as files another lab can load and run                | Production          | 91  |
+| A library of studies within a hosted Truman                                                | Production          | 92  |
+| A public library, readable without an account, for studies whose creators allow it         | Production          | 93  |
+| Five example studies in the repository, four of them reference studies with scenario tests | Production          | 63  |
+| Demos of the reference studies that anyone can try from the public site                    | Production          | 78  |
+| A demo of each kind of site, from its sample content, linked from the public site          | Built, not released | 117 |
 
 ## Participants' privacy and safety
 
@@ -260,7 +261,7 @@ It isn't in the App Store or on Google Play yet. Until it is, participants use a
 | Database changes only add things, so the old version keeps running while a deploy finishes                               | ADR 86                                                 |
 | Backups, and a documented check that a restore works                                                                     | [`docs/guides/restoring.md`](docs/guides/restoring.md) |
 | Each release publishes the API's container with a signed statement of where it was built, and a list of every dependency | ADR 109                                                |
-| A decision record for every choice someone might later question: 116 so far                                              | [`docs/adr`](docs/adr)                                 |
+| A decision record for every choice someone might later question: 117 so far                                              | [`docs/adr`](docs/adr)                                 |
 
 ## Not built
 
