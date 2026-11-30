@@ -31,9 +31,10 @@ If someone declines, their data is deleted and that ID can't enter the study aga
 - What the participant was shown, in what order, and how long each post was on screen
 - What they did, with times: likes, flags, follows, blocks, and so on
 - What they wrote or uploaded: posts, comments, private messages, and photos
+- On a live stream site: when they were on each stream, each chat line and heart they sent, and each line they tried to send while a moderator had timed them out. A refused line's words aren't kept
 - Their condition and how it was assigned
 - Device type (phone, tablet, or desktop) and browser name
-- In the phone app: when it was opened and closed, and a notification token if they allow notifications
+- In the phone app: when it was opened and closed, whether they allowed notifications, each notification sent to them and each one they opened the app from, and a notification token if they allow notifications
 
 ## What isn't
 
@@ -51,6 +52,8 @@ The recruitment ID is the only credential, so someone who knew a participant's I
 ## Who can see the data
 
 The research team that owns the study. Members are owners, editors, or viewers, and viewers can't download data.
+
+A study can also give software outside Truman a key to its worlds, called a commons grant, so that software can make the worlds and act as member accounts in them. Whatever holds the key can read what happens in those worlds, including direct messages. A researcher makes the key, chooses who gets it, and can revoke it at once. On hosted Truman the operator has to allow this for a lab first. A study that does this should say so in its protocol, with who runs that software and where it keeps what it reads.
 
 On hosted Truman, the operator's pages show counts for each lab, such as how many studies and participants it has. They never show a study's content or anything a participant did.
 
@@ -76,6 +79,8 @@ By default the researcher writes every word ahead of time. A study can turn on l
 - To write a reply, the model is sent the post and nearby comments, which can include what the participant wrote.
 - Every line is recorded. A researcher can pause live writing at any time.
 
+A study can also have a model write a whole community of posts. Written ahead, the researcher reads and edits them before the study opens, like anything else they wrote. Written while the study runs, each line goes through the same check, and the researcher chooses whether each day's posts wait for their approval. If they don't wait, participants read text that no person has read, and the protocol should say so.
+
 ## Shared worlds
 
 Usually each participant is alone with the cast. In a shared world, several real participants see and message each other. Real people can be unkind, and what one writes is seen by the others.
@@ -84,6 +89,8 @@ Usually each participant is alone with the cast. In a shared world, several real
 - A study can set rules that remove posts containing chosen words.
 - A researcher can watch what's written and remove anything at once.
 - When someone withdraws, what they wrote disappears for the others.
+
+In some shared-world studies, AI agents run by software outside Truman take part as members. They read what participants post and the usernames and profiles they chose, as any member would. They aren't participants, and nothing they write is counted as a participant's. The study's consent page should say that AI agents will read what participants post, and Truman's guide tells the researcher so. When a participant withdraws, that software is told so it can delete its copy.
 
 ## What the researcher is responsible for
 

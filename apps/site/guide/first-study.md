@@ -22,7 +22,7 @@ You need to be signed in to the admin app. On hosted Truman that's [app.truman-r
 
 You land in the builder, looking at the feed as a participant would see it.
 
-![The New study page, filled in: a title, a link name, the four kinds of platform, and where to start](/shots/new-study.png)
+![The New study page, filled in: a title, a link name, the kinds of platform, and where to start](/shots/new-study.png)
 
 ## 2. Change something
 

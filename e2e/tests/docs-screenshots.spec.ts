@@ -30,6 +30,7 @@ const KINDS = [
   { radio: "Forum", file: "forum" },
   { radio: "Short video", file: "short-video" },
   { radio: "Video platform", file: "video" },
+  { radio: "Live stream", file: "live-stream" },
 ] as const;
 
 /** Gets a test participant from the link to the feed, through whatever steps the study has. */

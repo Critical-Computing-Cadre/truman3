@@ -10,6 +10,8 @@ Truman comes with five finished studies. Each one answers a question, and each u
 
 Four of them are running as demos. Each one's page has a **Try it** button that opens it the way a participant would see it.
 
+The other kinds of site (Short video, Video platform, and Live stream) don't have an example study yet. Each kind's sample content is running as a demo too: see [Kinds of site](/guide/kinds-of-site).
+
 ::: info About the rebuilds
 Three of them are rebuilds of published designs. We made them to check that Truman 3 can run that kind of study. They are not the original authors' materials, and each page says so.
 :::

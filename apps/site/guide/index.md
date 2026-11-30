@@ -59,7 +59,8 @@ If you'd rather work in files, a study can also be kept as a folder and worked o
 
 **Build**
 
-- [Kinds of site](/guide/kinds-of-site)
+- [Kinds of site](/guide/kinds-of-site) has the seven kinds, each with a sample you can try.
+- [A live stream study](/guide/live-streams) walks through building one on a streaming site, with its chat.
 - [Posts and the cast](/guide/posts-and-cast)
 - [Conditions](/guide/conditions)
 - [Consent, surveys, and debriefing](/guide/flow)
@@ -67,6 +68,7 @@ If you'd rather work in files, a study can also be kept as a folder and worked o
 - [Making things happen](/guide/beats)
 - [A cast that writes for itself](/guide/live-writing)
 - [Several real people together](/guide/shared-worlds)
+- [Worlds made for your study](/guide/commons) is for studies where outside software makes the worlds, and AI agents can join as members.
 - [AI in Truman](/guide/ai) is an overview of every place a model is involved.
 
 **Test and run**

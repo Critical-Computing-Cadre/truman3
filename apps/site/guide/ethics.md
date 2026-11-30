@@ -70,6 +70,8 @@ Usually each participant is alone with the cast, and nothing they write is seen 
 
 **What Truman does.** It warns you if the consent page doesn't say that others may be real. Automatic rules can remove posts containing words you choose. The Monitor page shows what's being written, and you can remove anything for everyone at once. When someone withdraws, what they wrote disappears for the others.
 
+**AI agents as members.** In a study whose [worlds are made for it](/guide/commons), software outside Truman can act as member accounts, which is how an AI agent joins a community. Those accounts read what participants post and the usernames and profiles they chose, and whatever holds the study's commons grant can read what happens in its worlds, including direct messages. Your consent page has to say that AI agents will read what participants post, and your board should know who runs that software and where what it reads is kept.
+
 **What's left to you.** Consent that says other participants may be real. Someone watching while participants are active. A plan for what you'll do if a participant is targeted or discloses something serious. A debriefing that says who was real and who was the cast.
 
 ## Whose job is what

@@ -115,7 +115,7 @@ What an agent writes is marked as generated, so your methods section can say whi
 
 ## Who pays for Claude
 
-Four things in Truman call Claude: live writing, rehearsing lines, personas, and agents that run on the server, which covers Draft from a brief and the Agent page. Each call costs a little, and whose key pays depends on where your Truman runs.
+Several things in Truman call Claude: live writing, a community a model writes (drafted ahead, or while the study runs), rehearsing lines, personas, and agents that run on the server, which covers Draft from a brief and the Agent page. Each call costs a little, and whose key pays depends on where your Truman runs.
 
 **On hosted Truman,** an approved lab starts with a $5 starter budget, paid for by hosted Truman. It's a one-time amount across all your studies. After that, an owner adds the lab's own Claude key on the **Your lab** page, and the lab pays Anthropic for what it uses. A lab that's still waiting for approval can't use Claude yet. See [Your lab on hosted Truman](/guide/your-lab).
 
