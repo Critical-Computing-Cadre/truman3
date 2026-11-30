@@ -124,6 +124,9 @@ For an Android phone, `eas build --profile preview --platform android` makes a f
 
 Expo decides which versions of React, React Native, and its own packages go together. After changing any of them, run `npx expo install --check`, and `npx expo install --fix` to put them back in step. That's why Dependabot only proposes security fixes here.
 
+- **Change `package.json` and `package-lock.json` together.** Expo's build servers install with `npm ci`, which stops when they disagree. `lockfile.test.ts` checks they agree, with the rest of the repository's tests.
+- **`minimatch` is held at 11.0.8** by an override in `package.json`. Expo's fingerprint asks for version 10, which has a known denial-of-service problem (GHSA-g3hv-75wg-m249) that's only fixed in 11. It only matches the project's own file patterns while building, and gives the same fingerprint on 11. Take the override out once Expo asks for 11 itself.
+
 ## How someone joins a study in it
 
 - **They tap a link made for the app,** like `commons://join/bystander?PROLIFIC_PID=…`, and the app opens at that study.
