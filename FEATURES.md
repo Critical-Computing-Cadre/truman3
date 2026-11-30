@@ -150,14 +150,15 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 
 ## Several participants in one world
 
-| Feature                                                                                                                   | Status     | ADR |
-| ------------------------------------------------------------------------------------------------------------------------- | ---------- | --- |
-| Shared worlds: several real participants in one site, who see each other's posts                                          | Production | 67  |
-| Live updates between them, a researcher removing things as they happen, and a load test                                   | Production | 68  |
-| Withdrawing from a shared world: what someone wrote is wiped, and others' records stay intact                             | Production | 67  |
-| Worlds made on request: something outside Truman plans a study's worlds, their conditions, and when each opens and closes | Production | 110 |
-| Seats: member accounts in a made world that an outside agent acts as, under the rules participants meet                   | Production | 111 |
-| A world's record, read from outside: what happened there, in order                                                        | Production | 111 |
+| Feature                                                                                                                   | Status              | ADR |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------- | --- |
+| Shared worlds: several real participants in one site, who see each other's posts                                          | Production          | 67  |
+| Live updates between them, a researcher removing things as they happen, and a load test                                   | Production          | 68  |
+| Withdrawing from a shared world: what someone wrote is wiped, and others' records stay intact                             | Production          | 67  |
+| Worlds made on request: something outside Truman plans a study's worlds, their conditions, and when each opens and closes | Production          | 110 |
+| Seats: member accounts in a made world that an outside agent acts as, under the rules participants meet                   | Production          | 111 |
+| A world's record, read from outside: what happened there, in order                                                        | Production          | 111 |
+| Simulated worlds, on a simulation copy: a world with a clock its caller moves, for rehearsing without real people         | Built, not released | 116 |
 
 ## Recruiting and running
 
@@ -259,7 +260,7 @@ It isn't in the App Store or on Google Play yet. Until it is, participants use a
 | Database changes only add things, so the old version keeps running while a deploy finishes                               | ADR 86                                                 |
 | Backups, and a documented check that a restore works                                                                     | [`docs/guides/restoring.md`](docs/guides/restoring.md) |
 | Each release publishes the API's container with a signed statement of where it was built, and a list of every dependency | ADR 109                                                |
-| A decision record for every choice someone might later question: 115 so far                                              | [`docs/adr`](docs/adr)                                 |
+| A decision record for every choice someone might later question: 116 so far                                              | [`docs/adr`](docs/adr)                                 |
 
 ## Not built
 

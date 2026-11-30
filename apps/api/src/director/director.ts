@@ -17,6 +17,7 @@ import { parseBeats } from "@truman3/study-files";
 import type { Writer } from "@truman3/writer";
 import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
 import {
+  isNobody,
   isPerson,
   loadWorldContext,
   type ParticipantContext,
@@ -175,9 +176,10 @@ async function schedule(
   at: Date,
 ) {
   const forActorId = forActorOf(beat, context);
-  // A beat that happens once for each participant isn't for a seat. One for the whole world can
-  // still be set off or noticed by a seat (ADR 111).
-  if (forActorId && context.seat) {
+  // A beat that happens once for each participant isn't for a seat, or for a world's own
+  // catch-up with nobody acting (ADR 116). One for the whole world can still be set off or
+  // noticed by a seat (ADR 111).
+  if (forActorId && !isPerson(context)) {
     return;
   }
   const runs = await tx
@@ -451,6 +453,14 @@ async function prepare(
   dueAt: Date,
 ): Promise<Prepared> {
   const action = beat.do;
+  // What's done to "the participant" needs someone it's for. A world's own catch-up has nobody.
+  if (
+    isNobody(context) &&
+    (TO_THE_PARTICIPANT.has(action.action) ||
+      (action.action === "timeout" && action.who === TIMEOUT_PARTICIPANT))
+  ) {
+    return { ready: false, reason: "there's no participant here for it to be done to" };
+  }
   const features = featuresFor(context.settings, context.conditionKey);
   // On a live stream site a comment is a line in a stream's chat (ADR 113), which every such site
   // has, whatever it does about comments on posts.
@@ -980,7 +990,10 @@ async function decideDue(
         )
       : { text: null, writing: null };
 
-    if (needsApproval(script, beat)) {
+    // In a simulated world there's no researcher waiting to approve, and a rehearsal that stopped
+    // at every such beat would show nothing. It happens as written, at the time it was due
+    // (ADR 116).
+    if (needsApproval(script, beat) && !here.worldSimulated) {
       await record({
         status: "awaiting",
         reason: "waiting for a researcher",
@@ -993,6 +1006,8 @@ async function decideDue(
     // A line in chat takes the moment it arrives (ADR 113). The one exception is a beat set for a
     // moment in the stream that passed more than half a minute ago: that was already said, before
     // they came, so it keeps its time and isn't shown as new.
+    // (A simulated world never gets here: chat is on a Live stream site, which can't have worlds
+    // made on request. If that changes, a line there should take the time it was due. ADR 116.)
     const arrives = new Date(now.getTime() + (Date.now() - began));
     const alreadySaid =
       trigger.kind === "stream" &&

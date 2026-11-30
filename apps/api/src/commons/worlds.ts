@@ -7,9 +7,13 @@ import {
   worldState,
 } from "@truman3/core";
 import { type Database, schema, type Transaction } from "@truman3/db";
-import { and, count, eq, isNull } from "drizzle-orm";
+import type { Writer } from "@truman3/writer";
+import { and, count, eq, isNull, lte } from "drizzle-orm";
+import { catchUp } from "../director/director.ts";
+import { loadNobodyContext } from "../participants/session.ts";
 import type { Grant } from "./grant.ts";
 import { seatsIn } from "./seats.ts";
+import { atWorldTime } from "./world-clock.ts";
 
 /** Worlds made on request through a commons grant: making one, and saying how it is. ADR 110. */
 
@@ -56,6 +60,13 @@ export async function findMadeWorld(
   return row && isMade(row.world) ? row.world : null;
 }
 
+/**
+ * What time it is in a world. A simulated world has a time of its own, which its caller moves.
+ * Any other is on the real time. ADR 116.
+ */
+export const timeIn = (world: Pick<WorldRow, "simulated" | "clockAt">, real: Date): Date =>
+  world.simulated && world.clockAt ? world.clockAt : real;
+
 /** How many people are in a world now. Seats don't count. */
 export async function peopleIn(db: Database | Transaction, worldId: string): Promise<number> {
   const [row] = await db
@@ -67,12 +78,13 @@ export async function peopleIn(db: Database | Transaction, worldId: string): Pro
   return row?.total ?? 0;
 }
 
-/** A made world as the contract describes one. */
+/** A made world as the contract describes one, at the real time given or at its own. */
 export async function describeWorld(
   db: Database | Transaction,
   world: MadeWorldRow,
-  now: Date,
+  real: Date,
 ): Promise<World> {
+  const now = timeIn(world, real);
   const [found] = await db
     .select({
       slug: schema.studies.slug,
@@ -96,7 +108,7 @@ export async function describeWorld(
     opensAt: world.opensAt.toISOString(),
     arrivalsCloseAt: world.arrivalsCloseAt.toISOString(),
     closesAt: world.closesAt.toISOString(),
-    simulated: false,
+    simulated: world.simulated,
     state: worldState(world, people, now),
     people,
     seats: await seatsIn(db, world.id),
@@ -109,9 +121,13 @@ export async function makeWorld(
   db: Database,
   grant: Grant,
   asked: NewWorld,
+  { simulation = false }: { simulation?: boolean } = {},
 ): Promise<{ world: MadeWorldRow } | { problem: string; wrongStudy?: true }> {
-  if (asked.simulated) {
-    return { problem: "This Truman doesn't run simulated worlds yet." };
+  if (asked.simulated && !simulation) {
+    return {
+      problem:
+        "This Truman doesn't run simulated worlds. A simulation copy does: one started with SIMULATION=true, which no participant is sent to.",
+    };
   }
   const [, slug, number] = /^(.+)@(\d+)$/.exec(asked.studyVersion) ?? [];
   if (!slug || !number) {
@@ -174,6 +190,8 @@ export async function makeWorld(
       closesAt,
       values: asked.values,
       madeByGrantId: grant.id,
+      // A simulated world starts at its opening time, and stays there until its clock is moved.
+      ...(asked.simulated ? { simulated: true, clockAt: opensAt } : {}),
     })
     .returning();
   if (!world || !isMade(world)) {
@@ -208,4 +226,107 @@ export async function changeWorld(
     throw new Error("The world wasn't changed.");
   }
   return changed;
+}
+
+/**
+ * What's under way in each simulated world on this copy of the API: moves of its clock, and what
+ * its seats do and look at. They happen one at a time. A move decides the beats that came due,
+ * and so does a seat acting or loading a feed. Two doing that at once could decide a reply before
+ * the post it replies to, or take a beat the other was still deciding for one that got stuck, and
+ * do it twice.
+ */
+const moving = new Map<string, Promise<unknown>>();
+
+/** Runs something in a simulated world after whatever is under way there has finished. */
+export function inTurn<T>(worldId: string, run: () => Promise<T>): Promise<T> {
+  const turn = (moving.get(worldId) ?? Promise.resolve()).catch(() => {}).then(run);
+  moving.set(worldId, turn);
+  return turn.finally(() => {
+    if (moving.get(worldId) === turn) {
+      moving.delete(worldId);
+    }
+  });
+}
+/** More rounds of catching up than any move could need. Past it, something is going round. */
+const MAX_ROUNDS = 10_000;
+
+/**
+ * Moves a simulated world's clock forward to `to`, and has everything that came due on the way
+ * happen: the cast's beats, oldest first, each stamped with the time it was due. Moving to where
+ * the clock already is does nothing more. One world's moves happen one after the other, and
+ * nothing here touches another world. ADR 116.
+ */
+export function moveClock(
+  db: Database,
+  grant: Grant,
+  worldId: string,
+  to: Date,
+  { writer = null }: { writer?: Writer | null } = {},
+): Promise<MadeWorldRow | "not-found" | "not-simulated" | "backwards"> {
+  return inTurn(worldId, () => moveNow(db, grant, worldId, to, writer));
+}
+
+async function moveNow(
+  db: Database,
+  grant: Grant,
+  worldId: string,
+  to: Date,
+  writer: Writer | null,
+): Promise<MadeWorldRow | "not-found" | "not-simulated" | "backwards"> {
+  const moved = await db.transaction(async (tx) => {
+    const world = await findMadeWorld(tx, grant, worldId, true);
+    if (!world) {
+      return "not-found" as const;
+    }
+    if (!world.simulated || !world.clockAt) {
+      return "not-simulated" as const;
+    }
+    if (to.getTime() < world.clockAt.getTime()) {
+      return "backwards" as const;
+    }
+    const [changed] = await tx
+      .update(schema.worlds)
+      .set({ clockAt: to })
+      .where(eq(schema.worlds.id, world.id))
+      .returning();
+    if (!changed || !isMade(changed)) {
+      throw new Error("The world's clock wasn't moved.");
+    }
+    return changed;
+  });
+  if (typeof moved === "string") {
+    return moved;
+  }
+  // The cast does nothing in a world once it has closed, however far its clock goes.
+  const until = new Date(
+    Math.min(to.getTime(), moved.closesAt.getTime(), moved.closedAt?.getTime() ?? Infinity),
+  );
+  const context = await loadNobodyContext(db, moved.id);
+  if (!context) {
+    throw new Error(`World ${moved.id} has no condition.`);
+  }
+  await atWorldTime(until, async () => {
+    // A catch-up decides a bounded number of beats, and a long move can pass more than that.
+    for (let round = 0; ; round++) {
+      if (round >= MAX_ROUNDS) {
+        throw new Error(`World ${moved.id} still has beats due after ${MAX_ROUNDS} catch-ups.`);
+      }
+      await catchUp(db, context, { now: until, writer, mayWrite: true });
+      const [due] = await db
+        .select({ id: schema.beatRuns.id })
+        .from(schema.beatRuns)
+        .where(
+          and(
+            eq(schema.beatRuns.worldId, moved.id),
+            eq(schema.beatRuns.status, "pending"),
+            lte(schema.beatRuns.dueAt, until),
+          ),
+        )
+        .limit(1);
+      if (!due) {
+        return;
+      }
+    }
+  });
+  return moved;
 }

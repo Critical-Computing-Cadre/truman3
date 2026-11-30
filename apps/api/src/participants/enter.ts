@@ -147,6 +147,10 @@ async function joinWorld(
   world: typeof schema.worlds.$inferSelect,
   participantId: string,
 ) {
+  if (world.simulated) {
+    // Its members are all played from outside (ADR 116). The database refuses this too.
+    throw new Error("A simulated world takes no people.");
+  }
   const [actor] = await tx
     .insert(schema.actors)
     .values({

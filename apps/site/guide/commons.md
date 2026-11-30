@@ -80,6 +80,15 @@ The software can pause a world. While it's paused, people in it see "We'll be ri
 
 When a world closes, the site ends for the people in it, and they go on to whatever your study has after the site, such as a survey.
 
+## Rehearsing with simulated worlds
+
+The software can rehearse your study before anyone real joins: it runs worlds with AI models playing the participants, and moves each world's clock forward itself, so a three-day world doesn't take three days.
+
+- **This happens on a separate copy of Truman,** with its own database, that no participant is sent to. Your Truman's own data isn't touched, and nothing from a rehearsal is in your study's files.
+- **No real person can be in a simulated world.** A join link can't lead to one.
+- **It rehearses the community and the cast,** not what your study does to each participant: consent, surveys, and beats that happen once for each person aren't part of it. A line that would wait for your approval is posted as written.
+- **Hosted Truman doesn't run them.** Whoever runs the software sets up the copy. [API and agents](/developers/api-and-agents#simulated-worlds-a-clock-you-move) has the steps.
+
 ## Your data
 
 `participants.csv` has a `world_values` column with each person's world's values. `world_id` and `condition` are there as usual. People who arrived through a join link have the assignment method `made-world`.

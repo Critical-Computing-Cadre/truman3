@@ -215,6 +215,11 @@ export interface ParticipantRouteDependencies {
   mailer?: Mailer;
   /** The admin app's public address, for links in email, such as https://example.org/admin/. */
   adminAppUrl?: string;
+  /**
+   * Whether this is a simulation copy, which runs simulated worlds on clocks their caller moves
+   * (ADR 116). Its `clock` has to be one made by `worldClock`.
+   */
+  simulation?: boolean;
 }
 
 export function createParticipantRoutes(dependencies: ParticipantRouteDependencies) {

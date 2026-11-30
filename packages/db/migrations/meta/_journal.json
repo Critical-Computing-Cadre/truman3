@@ -589,6 +589,20 @@
       "when": 1795969517675,
       "tag": "0083_chat_moderation",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1795987667959,
+      "tag": "0084_simulated_worlds",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1795987856505,
+      "tag": "0085_no_people_in_simulated_worlds",
+      "breakpoints": true
     }
   ]
 }
