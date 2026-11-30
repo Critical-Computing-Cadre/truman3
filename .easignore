@@ -1,0 +1,30 @@
+# What Expo's build servers are sent when the phone app is built (apps/mobile, ADR 66).
+#
+# EAS reads this file only from the root of the repository, and uses it in place of every
+# .gitignore. Without it, each build uploads the whole repository, sample videos and all. The app
+# is its own project and needs nothing outside its folder, so everything else is left out.
+#
+# To see what a build would upload, without building:
+#   cd apps/mobile && npx eas-cli build:inspect --platform android --stage archive --output /tmp/eas-archive
+
+# Everything at the top of the repository, except the way down to the app.
+/*
+!/apps
+/apps/*
+!/apps/mobile
+
+# What apps/mobile/.gitignore and the root .gitignore leave out, said again here because this file
+# replaces them.
+node_modules/
+.expo/
+dist/
+*.log
+.DS_Store
+.env
+.env.local
+# Made by `expo prebuild`; the app is built from app.config.ts instead.
+/apps/mobile/ios/
+/apps/mobile/android/
+# One computer's settings for the app. A build gets its settings from the Expo project's
+# environment (apps/mobile/README.md).
+app.local.json

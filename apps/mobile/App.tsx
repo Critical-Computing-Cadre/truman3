@@ -8,6 +8,7 @@ import { AppState, BackHandler, Platform, StyleSheet, View } from "react-native"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { REPORT_BARS } from "./bars.ts";
+import { pageFor as linkedPage } from "./links.ts";
 
 /**
  * Truman's app: a native shell around the participant site (ADR 66). It gives the site a place on
@@ -74,34 +75,9 @@ const deliver = (message: AppMessage) => `
   true;
 `;
 
-/** The site's address for a link into the app, like commons://join/bystander?PROLIFIC_PID=1. */
-function pageFor(url: string | null): string | null {
-  if (!url) {
-    return null;
-  }
-  if (url.startsWith(SITE_URL)) {
-    return url;
-  }
-  const { scheme, hostname, path: rest, queryParams } = Linking.parse(url);
-  // A study's own web link, at another of this Truman's addresses, opens as it is.
-  if (scheme === "https" && hostname && LINK_HOSTS.includes(hostname.toLowerCase())) {
-    return rest?.startsWith("join/") ? url : null;
-  }
-  // In the app's own links the first word comes back as the "host": commons://join/bystander is
-  // host "join", path "bystander". In Expo Go the host is the computer serving the app, and the
-  // page is all in the path.
-  const own = scheme !== null && !["exp", "exps", "http", "https"].includes(scheme);
-  const path = [own ? hostname : null, rest].filter(Boolean).join("/");
-  if (!path) {
-    return null;
-  }
-  const query = new URLSearchParams(
-    Object.entries(queryParams ?? {}).flatMap(([key, value]) =>
-      typeof value === "string" ? [[key, value]] : [],
-    ),
-  ).toString();
-  return `${SITE_URL}/${path}${query ? `?${query}` : ""}`;
-}
+/** The site's page for a link into the app, or null for one the app doesn't open. */
+const pageFor = (url: string | null) =>
+  linkedPage(url, { siteUrl: SITE_URL, linkHosts: LINK_HOSTS, parse: Linking.parse });
 
 /**
  * Asks for permission, and finds where to send this phone's push notifications. When that can't be
