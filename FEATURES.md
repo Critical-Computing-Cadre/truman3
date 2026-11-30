@@ -1,6 +1,6 @@
 # What Truman 3 does
 
-An inventory of what's in this repository, as of **2026-11-29**. Each line comes from the code, the decision records in [`docs/adr`](docs/adr), and merged pull requests. Nothing here is planned work described as done.
+An inventory of what's in this repository, as of **2026-11-30**, release 3.0.0-beta.2. Each line comes from the code, the decision records in [`docs/adr`](docs/adr), and merged pull requests. Nothing here is planned work described as done.
 
 **Status** says where it runs today:
 
@@ -42,7 +42,7 @@ A study picks a template: a look, a page layout, and a starting set of features.
 | Photo          | A photo feed with stories, places, tags, and an explore page                     | Production | 39, 41     |
 | Short video    | One video fills the screen and plays by itself. Swipe for the next               | Production | 95         |
 | Video platform | A grid of videos, a watch page with Up next, channels, and pre-roll ads          | Production | 96, 97     |
-| Live stream    | A recorded video played as if live, with a chat beside it that the cast talks in | Staging    | 112, 113   |
+| Live stream    | A recorded video played as if live, with a chat beside it that the cast talks in | Production | 112, 113   |
 
 Each template has a light and a dark look (ADR 40, 76), and works on phones and computers.
 
@@ -59,8 +59,8 @@ A platform is built from features that a study turns on or off, for everyone or 
 | Polls, flair, and crossposting                                                                             | Production | 30                 |
 | Reposts, quotes, hashtags, trending, and labeled ads in the feed                                           | Production | 37, 38             |
 | Context notes and labels on posts, such as a misinformation label                                          | Production | 38, 46             |
-| Chat beside a stream: scripted lines at their moment, a participant's own lines, hearts, and viewer counts | Staging    | 113                |
-| Moderation in chat: removed lines, timeouts, a pinned line, and slow mode                                  | Staging    | 114                |
+| Chat beside a stream: scripted lines at their moment, a participant's own lines, hearts, and viewer counts | Production | 113                |
+| Moderation in chat: removed lines, timeouts, a pinned line, and slow mode                                  | Production | 114                |
 | On a phone: bars that hide while scrolling, a reply box at the bottom, an inbox tab, and a settings page   | Production | 104, 105, 106, 107 |
 | Stories, highlights, close friends, places, and tagging                                                    | Production | 39, 41, 42, 47     |
 | Profiles with headers, banners, follower counts, and a replies tab                                         | Production | 43, 49             |
@@ -70,8 +70,8 @@ A platform is built from features that a study turns on or off, for everyone or 
 | An "are you sure?" prompt before posting, set off by rules a study writes                                  | Production | 36, 42             |
 | Video on posts: H.264, up to 10 minutes and 200 MB, with a poster                                          | Production | 94                 |
 | Pre-roll ads on videos: how often, when they can be skipped, and which ads                                 | Production | 97                 |
-| Captions on videos, as WebVTT files                                                                        | Staging    | 101                |
-| Captions on pre-roll ads                                                                                   | Staging    | 101                |
+| Captions on videos, as WebVTT files                                                                        | Production | 101                |
+| Captions on pre-roll ads                                                                                   | Production | 101                |
 
 ## Building a study
 
@@ -85,7 +85,7 @@ A platform is built from features that a study turns on or off, for everyone or 
 | Posts, comments, and the cast from spreadsheets                                      | Production | 45, 48 |
 | Content packs: reusable sets of posts and cast, copied into a study                  | Production | 15, 62 |
 | A cast page for the people participants see, with a picture for each condition       | Production | 11     |
-| Persona cards as a form on the cast page                                             | Staging    | 52     |
+| Persona cards as a form on the cast page                                             | Production | 52     |
 | Consent, instructions, survey links, and debriefing as steps in a flow               | Production | 9      |
 | A preview of the study as a participant in any condition, at any point in study time | Production | —      |
 | Teams own studies, with owners, editors, and viewers                                 | Production | 11     |
@@ -127,8 +127,8 @@ All of this is off unless a study turns it on. A lab uses its own Claude key, or
 | Rehearsed lines: a model drafts lines ahead, a researcher edits them, and they're frozen with the version                       | Production | 54  |
 | Approval before posting, for Wizard of Oz studies: a researcher approves, changes, or skips a line                              | Production | 53  |
 | A community drafted ahead: a model writes days of posts and replies by the cast, for a researcher to read and change            | Production | 99  |
-| A live community: written while the study runs, a day ahead, the same for everyone in a condition, optionally held for approval | Staging    | 102 |
-| A community of each participant's own, where the cast can answer what they post, with a cost cap for each participant           | Staging    | 103 |
+| A live community: written while the study runs, a day ahead, the same for everyone in a condition, optionally held for approval | Production | 102 |
+| A community of each participant's own, where the cast can answer what they post, with a cost cap for each participant           | Production | 103 |
 | Drafting a whole study from a written brief                                                                                     | Production | 65  |
 | Personas: a model plays participants through a study, to read how it feels before paying real people                            | Production | 60  |
 | Every generated line recorded with its prompt, model, check, and cost                                                           | Production | 52  |
@@ -183,7 +183,7 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 | Every download of data recorded: who, when, and what                                                        | Production | 16     |
 | Provenance on content: whether a file, a researcher, a pack, or a model wrote it, and whether it was edited | Production | 12, 99 |
 | Synthetic data from simulated participants, for writing analysis code before a study runs                   | Production | 59, 60 |
-| For a live stream: what was said in chat, and the lines that went by while each participant was there       | Staging    | 115    |
+| For a live stream: what was said in chat, and the lines that went by while each participant was there       | Production | 115    |
 
 ## Testing a study before it runs
 
@@ -196,14 +196,14 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 
 ## Sharing and replication
 
-| Feature                                                                                    | Status              | ADR |
-| ------------------------------------------------------------------------------------------ | ------------------- | --- |
-| A replication bundle: a saved version as files another lab can load and run                | Production          | 91  |
-| A library of studies within a hosted Truman                                                | Production          | 92  |
-| A public library, readable without an account, for studies whose creators allow it         | Production          | 93  |
-| Five example studies in the repository, four of them reference studies with scenario tests | Production          | 63  |
-| Demos of the reference studies that anyone can try from the public site                    | Production          | 78  |
-| A demo of each kind of site, from its sample content, linked from the public site          | Built, not released | 117 |
+| Feature                                                                                    | Status     | ADR |
+| ------------------------------------------------------------------------------------------ | ---------- | --- |
+| A replication bundle: a saved version as files another lab can load and run                | Production | 91  |
+| A library of studies within a hosted Truman                                                | Production | 92  |
+| A public library, readable without an account, for studies whose creators allow it         | Production | 93  |
+| Five example studies in the repository, four of them reference studies with scenario tests | Production | 63  |
+| Demos of the reference studies that anyone can try from the public site                    | Production | 78  |
+| A demo of each kind of site, from its sample content, linked from the public site          | Production | 117 |
 
 ## Participants' privacy and safety
 
@@ -261,7 +261,8 @@ It isn't in the App Store or on Google Play yet. Until it is, participants use a
 | Database changes only add things, so the old version keeps running while a deploy finishes                               | ADR 86                                                 |
 | Backups, and a documented check that a restore works                                                                     | [`docs/guides/restoring.md`](docs/guides/restoring.md) |
 | Each release publishes the API's container with a signed statement of where it was built, and a list of every dependency | ADR 109                                                |
-| A decision record for every choice someone might later question: 117 so far                                              | [`docs/adr`](docs/adr)                                 |
+| Property tests on logic whose inputs are open-ended, with fast-check                                                     | ADR 118                                                |
+| A decision record for every choice someone might later question: 118 so far                                              | [`docs/adr`](docs/adr)                                 |
 
 ## Not built
 

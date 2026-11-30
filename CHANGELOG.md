@@ -2,6 +2,43 @@
 
 What's changed in Truman 3, newest first. Each release's notes are also on [GitHub Releases](https://github.com/Critical-Computing-Cadre/truman3/releases). What Truman 3 does today, in full, is in [FEATURES.md](FEATURES.md).
 
+## 3.0.0-beta.2 (2026-11-30)
+
+Still a beta. Everything merged since 3.0.0-beta.1, pull requests #186 to #226.
+
+### Kinds of site
+
+- A seventh kind, Live stream: a recorded video played as if it were live, with a chat beside it where the cast talks, participants can write, and the viewer count moves (ADR 112, 113).
+- Moderation in a stream's chat, as study material: removed lines, timeouts, a pinned line, and slow mode (ADR 114).
+- A chat editor in the builder, and chat in the export: what was said, and which lines went by while each participant was there (ADR 115).
+- A demo of each kind of site, from its sample content, linked from the public site (ADR 117).
+
+### On a phone
+
+- Every kind of site behaves like an app on a phone: tabs along the bottom, bars that hide while scrolling, a whole screen to write a post, replies from the bottom of the screen, chips to narrow notifications, Forum's Inbox, and a settings page (ADR 104 to 107).
+- The phone app for participants is ready for the stores, and a study's join link opens it when it's installed (ADR 108). It isn't in the stores yet.
+
+### Outside projects and simulated worlds
+
+- A commons grant: a credential for one study, for an outside project that makes its own worlds and seats (ADR 110, 111).
+- Simulated worlds on a separate simulation copy, with a clock the caller moves, for rehearsing a study without real people (ADR 116).
+
+### Security
+
+- Fixes for what the code scanner found: slow patterns on text participants write, and a pasted link.
+- An agent using a researcher's token can't see participants' uploaded photos or decide on a live community's posts. Images from a failed post are removed. Sign-in is rate limited by address as well as by account, and the hosted site sends security headers on every page.
+- Each release publishes the API's container image, with a signed statement of where it was built (ADR 109).
+- The container installs pnpm pinned by its hash.
+- Dependency updates, including every one with a known advisory. The phone app's lockfile is back in step with its package file, with a test that keeps it so.
+- Property tests with fast-check on the logic whose inputs are open-ended: assignment, post text, streams, export cells, and study files (ADR 118).
+- An OpenSSF Best Practices badge, at the passing level.
+
+### Documentation
+
+- A guide for labs coming from Truman 2.0.
+- The public site and the researchers' guide brought up to date with all of the above.
+- 118 decision records in `docs/adr`.
+
 ## 3.0.0-beta.1 (2026-11-26)
 
 The first tagged release. It's a beta: friends of the project are trying it, and no study has been run on it for real yet.

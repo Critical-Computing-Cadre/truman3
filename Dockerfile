@@ -2,7 +2,11 @@
 # The base image is named by its digest as well as its tag, so the same bytes are built on every
 # time. Dependabot proposes a new one when Node has an update.
 FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS install
-RUN npm install --global pnpm@12.16.1
+# pnpm comes through corepack, which checks the download against this hash, as `npm ci` would.
+# The version is the one in package.json's packageManager. The hash is the sha512 of its tarball on
+# npm, from `npm view pnpm@<version> dist.integrity`, written in hex.
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable pnpm && corepack install --global pnpm@12.16.1+sha512.091d1dee7927575661b25dab3c2ae31cafc1c54d6b71ed6a6600cf0c1cb10434a447eae14015f1b23e2e6bedeed79df94a932e2164d2832280dce3fb32f656d1
 WORKDIR /app
 # .dockerignore decides what gets here: only what the API needs, and never .env.
 COPY . .
