@@ -292,4 +292,4 @@ The reply is `{ "error": "<code>", "message": "<why>" }`:
 | 422    | `invalid`                                                       | Input that doesn't fit, such as a condition the version doesn't have, or a world that would outlast the study's days |
 | 429    | `too-many-calls`                                                | More than 600 calls in a minute. Nothing was done, so the same call can be made again later                          |
 
-The doors still closed are a clock the caller moves, civic parts, and scheduled events: `about` says `false` for each.
+Truman follows version 0.3 of the contract. The doors still closed are civic parts (a document on a seat, votes, and motions) and scheduled events: `about` says `false` for each. The clock is open only on a simulation copy, described above.

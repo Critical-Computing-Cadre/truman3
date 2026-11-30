@@ -4,8 +4,12 @@ import { z } from "zod";
 // later seats and a record. These shapes are copied from the Long Commons platform contract, and
 // will be checked against that contract's own test suite when it exists. See ADR 110.
 
-/** The version of the contract these shapes follow. */
-export const COMMONS_CONTRACT = "0.2";
+/**
+ * The version of the contract these shapes follow. 0.3 added the civic door (a document on a
+ * seat, votes, and motions), which Truman doesn't have: `about` says so, and nothing else in 0.3
+ * changes what a platform without it does.
+ */
+export const COMMONS_CONTRACT = "0.3";
 
 /** The most named values a world can carry. */
 export const MAX_WORLD_VALUES = 20;
