@@ -2,6 +2,7 @@
 
 [![DOI](https://zenodo.org/badge/1441943190.svg)](https://doi.org/10.5281/zenodo.24551519)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Critical-Computing-Cadre/truman3/badge)](https://scorecard.dev/viewer/?uri=github.com/Critical-Computing-Cadre/truman3)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17337/badge)](https://www.bestpractices.dev/projects/17337)
 
 Truman is a social media simulation platform for research. A research team builds a realistic social media site, with its own posts, people, and rules, and brings participants into it. Everything a participant sees is under the team's control, everything they do is recorded, and what they see can differ by experimental condition. So questions about social media can be studied with experiments, without needing a company's cooperation or its data.
 
