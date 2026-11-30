@@ -100,6 +100,12 @@ You need an Apple Developer account, a Google Play developer account, and a free
 2. `eas submit --profile testers --platform all`. It asks you to sign in to Apple, and uploads to TestFlight and to Google Play's internal testing track.
 3. Invite people: in App Store Connect under TestFlight, and in Play Console under Testing. To reach people outside your own team, TestFlight needs an external group, which Apple reviews once, and Play needs the build promoted from internal to closed testing.
 
+**What a build uploads.** Expo's servers are sent only this folder. The file `.easignore` at the top of the repository says so, and Expo uses it in place of every `.gitignore`. Without it a build uploads the whole repository, about 300 MB. Something new that a build needs from outside `apps/mobile` has to be let through there. To see what would be uploaded, without building:
+
+```sh
+eas build:inspect --platform android --stage archive --output /tmp/eas-archive
+```
+
 Both stores ask for a link to a privacy policy before outside testers can join. TestFlight builds last 90 days, so a long study may need a new one.
 
 ## Trying it without a phone
@@ -137,6 +143,8 @@ A study's join link, like `https://truman.example.edu/join/bystander?…`, can o
    None of these is a secret: the site serves them to anyone who asks, at `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`.
 
 Phones check when the app is installed or updated, so deploy the site's half first, then install a new build. To see whether it worked on Android: Settings, Apps, the app, "Open by default" lists the addresses as verified.
+
+Which page a link opens is worked out in `links.ts`, and `links.test.ts` says what it does with each kind. The app opens a link as it is only when it's at the site's own address or is a join link at one of its other addresses. Anything else becomes a page of the site, or nothing.
 
 ## How it talks to the site
 
