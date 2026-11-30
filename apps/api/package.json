@@ -33,7 +33,7 @@
     "@truman3/writer": "workspace:*",
     "drizzle-orm": "0.45.4",
     "fflate": "0.8.3",
-    "hono": "4.13.18",
+    "hono": "4.13.19",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },
