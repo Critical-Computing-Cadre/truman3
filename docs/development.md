@@ -26,6 +26,7 @@ A few things about how the tests are written:
 - **Time is under test.** Participant routes ask the API's clock, so a test can move a participant three days into a study.
 - **AI features are tested with a stand-in model,** so tests are repeatable and cost nothing. They have not all been run against a real model. Where that's so, the pull request says it.
 - **Every pull request says what wasn't tested,** as well as what was.
+- **Some pure logic has property tests,** in files named `*.property.test.ts` (ADR 118). fast-check makes up hundreds of inputs and checks something that has to hold for all of them, such as a post's pieces putting its text back together, or each block of participants holding every condition in proportion to its weight. They run with the unit tests.
 - **Browser tests are counted across two sizes.** A test that only needs one size skips the other, which is why 115 of the 166 run.
 
 ## Continuous integration
