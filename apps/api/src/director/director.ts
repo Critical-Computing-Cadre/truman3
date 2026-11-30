@@ -869,7 +869,10 @@ async function decideDue(
     await scheduleTimed(tx, context, now);
   });
   // A run claimed long ago was never finished, because the server stopped while deciding it, so
-  // it's decided again.
+  // it's decided again. In a simulated world everything takes its turn (ADR 116), so a run still
+  // claimed when a catch-up begins was left by one that failed, however little its clock has
+  // moved since. Its clock may never move again, if it's at the world's closing time.
+  const stuckAfter = context.worldSimulated ? 0 : STUCK_AFTER_MS;
   await db
     .update(schema.beatRuns)
     .set({ status: "pending", decidedAt: null, reason: null })
@@ -878,7 +881,7 @@ async function decideDue(
         eq(schema.beatRuns.worldId, context.worldId),
         eq(schema.beatRuns.status, "skipped"),
         eq(schema.beatRuns.reason, BEING_DECIDED),
-        lte(schema.beatRuns.decidedAt, new Date(now.getTime() - STUCK_AFTER_MS)),
+        lte(schema.beatRuns.decidedAt, new Date(now.getTime() - stuckAfter)),
       ),
     );
   await timeOutApprovals(db, context, script, now);

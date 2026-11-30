@@ -599,6 +599,68 @@ beats:
     await body(await move(world, after(world, 8)));
     expect((await cast(call, world.id)).map(({ at }) => at)).toEqual([after(world, 2)]);
   });
+
+  it("decides again a beat that a failed move left half decided, on the next move", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    await body(await move(world, after(world, 1)));
+    // What a move that died while deciding leaves behind: the beat claimed, and never finished.
+    await t.db.insert(schema.beatRuns).values({
+      worldId: world.id,
+      beat: "two",
+      run: 0,
+      trigger: { kind: "time" },
+      triggeredAt: new Date(after(world, 2)),
+      dueAt: new Date(after(world, 2)),
+      status: "skipped",
+      reason: "being decided",
+      decidedAt: new Date(after(world, 2.5)),
+    });
+    await body(await move(world, after(world, 2.6)));
+    expect((await cast(call, world.id)).map(({ at }) => at)).toEqual([after(world, 2)]);
+  });
+
+  it("takes a close sent with a move after the move, at the time it moved to", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    const [moved, closed] = await Promise.all([
+      move(world, after(world, 7)),
+      call("POST", `/worlds/${world.id}/close`),
+    ]);
+    expect(moved.status).toBe(200);
+    expect((await body<World>(closed)).state).toBe("closed");
+    const [row] = await t.db.select().from(schema.worlds).where(eq(schema.worlds.id, world.id));
+    expect(row?.closedAt?.toISOString()).toBe(after(world, 7));
+    expect(await cast(call, world.id)).toHaveLength(3);
+  });
+
+  it("pauses a seat asked to with a move after the move, at the time it moved to", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    const seat = await body<{ id: string }>(
+      await call("POST", `/worlds/${world.id}/seats`, { username: "late_seat", kind: "stand-in" }),
+    );
+    const [, paused] = await Promise.all([
+      move(world, after(world, 3)),
+      call("POST", `/seats/${seat.id}/pause`),
+    ]);
+    expect(paused.status).toBe(200);
+    const [row] = await t.db.select().from(schema.seats).where(eq(schema.seats.id, seat.id));
+    expect(row?.pausedAt?.toISOString()).toBe(after(world, 3));
+  });
+
+  it("refuses an action that waited behind the pause of its seat", async () => {
+    const { call, make, move } = await withBeats();
+    const world = await make();
+    const seat = await seatIn(call, world.id);
+    const [, paused, posted] = await Promise.all([
+      move(world, after(world, 7)),
+      call("POST", `/seats/${seat.id}/pause`),
+      seat.post("too late"),
+    ]);
+    expect(paused.status).toBe(200);
+    await refused(posted, 409, "seat-paused");
+  });
 });
 
 describe("a stand-in", () => {
