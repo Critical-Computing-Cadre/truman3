@@ -18,7 +18,7 @@ afterAll(async () => {
 });
 
 const ABOUT = {
-  contract: "0.2",
+  contract: "0.3",
   platform: "truman3",
   doors: {
     worlds: true,
