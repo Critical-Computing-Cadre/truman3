@@ -76,4 +76,4 @@ Everything is in the download described in [Your data](/guide/data). For a live 
 | `events.csv`        | Hearts (`stream.hearted`), lines a timeout or slow mode refused (`stream.chat_refused`), follows, reports, and blocks |
 | `beat_runs.csv`     | What each beat did for each person, and when                                                                          |
 
-`chat_seen.csv` is worked out from when the page was open and when each line was due. It says what was in chat in front of them, not what they read.
+`chat_seen.csv` is worked out from when the page was open and when each line was due. It says what was in chat in front of them, not what they read. A line that was pinned above the chat while they were there is listed whenever it was said, with when it was pinned.

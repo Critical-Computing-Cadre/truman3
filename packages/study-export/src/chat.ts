@@ -30,6 +30,7 @@ export const CHAT_SEEN_COLUMNS = [
   "author",
   "seconds_in",
   "removed_seconds_in",
+  "pinned_seconds_in",
 ];
 
 export interface ChatRow {
@@ -49,7 +50,7 @@ export interface ChatSpell {
   lastSeenAt: Date;
 }
 
-/** A moderator's removal or timeout in a world (a row of `notifications`). */
+/** A moderator's removal, timeout or pin in a world (a row of `notifications`). */
 export interface ChatNote {
   type: string;
   targetContentId: string | null;
@@ -64,6 +65,8 @@ export interface SeenLine {
   secondsIn: number;
   /** When it was removed, if it had been by the time they left. It can be before it was said. */
   removedSecondsIn: number | null;
+  /** When it was pinned above the chat, if it was up there at some point while they were on. */
+  pinnedSecondsIn: number | null;
 }
 
 /**
@@ -98,7 +101,8 @@ export function removedAt(
  * The lines that went by in one spell of being on a stream: its scripted lines from 30 seconds
  * before they joined until they left, for their condition, and what was said in their world in
  * that time. A line by someone in the cast who was timed out when it was due isn't there, as it
- * wasn't in chat. Blocking isn't taken into account.
+ * wasn't in chat. A line pinned above the chat at some point while they were on is there whenever
+ * it was said, since the pin kept it in front of them. Blocking isn't taken into account.
  */
 export function linesSeen(
   spell: ChatSpell,
@@ -136,12 +140,48 @@ export function linesSeen(
       : [],
   );
 
-  const candidates = [
-    ...scripted
-      .filter(({ conditions }) => conditions.length === 0 || conditions.includes(condition))
-      .map((line) => ({ line, at: (line.offsetMs ?? 0) / 1000 })),
+  const forThem = ({ conditions }: ChatRow) =>
+    conditions.length === 0 || conditions.includes(condition);
+  const everyLine = [
+    ...scripted.map((line) => ({ line, at: (line.offsetMs ?? 0) / 1000 })),
     ...said.flatMap((line) => (line.visibleAt ? [{ line, at: sinceStart(line.visibleAt) }] : [])),
-  ].filter(({ at }) => at >= joined - CHAT_BACK_SECONDS && at <= left);
+  ];
+  /** When a moderator removed a line, if one had by the time they left. */
+  const removalsOf = (line: ChatRow) => [
+    ...(line.removedOffsetMs !== null && line.removedOffsetMs / 1000 <= left
+      ? [line.removedOffsetMs / 1000]
+      : []),
+    ...inForce.flatMap((note) =>
+      note.type === "remove" && note.targetContentId === line.id ? [sinceStart(note.dueAt)] : [],
+    ),
+  ];
+
+  // The newest pin in this chat is the one that's up, until it runs out, another takes its place,
+  // or its line is removed. One on a line for another condition takes the place and shows nothing.
+  const lineById = new Map(everyLine.map(({ line }) => [line.id, line]));
+  const pins = inForce
+    .flatMap((note) => {
+      const line =
+        note.type === "pin" && note.targetContentId && lineById.get(note.targetContentId);
+      return line ? [{ line, from: sinceStart(note.dueAt), amountMs: note.amountMs }] : [];
+    })
+    .sort((a, b) => a.from - b.from);
+  const pinnedAt = new Map<string, number>();
+  pins.forEach(({ line, from, amountMs }, index) => {
+    const until = Math.min(
+      amountMs === null ? Infinity : from + amountMs / 1000,
+      pins[index + 1]?.from ?? Infinity,
+      ...removalsOf(line),
+    );
+    if (forThem(line) && until > from && until > joined && !pinnedAt.has(line.id)) {
+      pinnedAt.set(line.id, from);
+    }
+  });
+
+  const candidates = everyLine.filter(
+    ({ line, at }) =>
+      forThem(line) && ((at >= joined - CHAT_BACK_SECONDS && at <= left) || pinnedAt.has(line.id)),
+  );
 
   return candidates
     .flatMap(({ line, at }) => {
@@ -150,14 +190,7 @@ export function linesSeen(
         return [];
       }
       const removals = [
-        ...(line.removedOffsetMs !== null && line.removedOffsetMs / 1000 <= left
-          ? [line.removedOffsetMs / 1000]
-          : []),
-        ...inForce.flatMap((note) =>
-          note.type === "remove" && note.targetContentId === line.id
-            ? [sinceStart(note.dueAt)]
-            : [],
-        ),
+        ...removalsOf(line),
         ...theirs.flatMap(({ from }) => (at < from ? [from] : [])),
       ];
       return [
@@ -165,6 +198,7 @@ export function linesSeen(
           line,
           secondsIn: seconds(at),
           removedSecondsIn: removals.length > 0 ? seconds(Math.min(...removals)) : null,
+          pinnedSecondsIn: pinnedAt.has(line.id) ? seconds(pinnedAt.get(line.id) as number) : null,
         },
       ];
     })

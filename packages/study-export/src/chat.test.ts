@@ -145,6 +145,104 @@ describe("the lines that went by in a spell", () => {
     ).toEqual([["mine", 110, null]]);
   });
 
+  describe("a pinned line", () => {
+    const pinned = (given: Parameters<typeof seen>[0]) =>
+      linesSeen(spell, {
+        startMs: start,
+        scripted: given.scripted ?? [],
+        said: given.said ?? [],
+        notes: given.notes ?? [],
+        condition: given.condition ?? "control",
+      }).map(({ line, secondsIn, pinnedSecondsIn }) => [line.id, secondsIn, pinnedSecondsIn]);
+    const pin = (targetContentId: string, secondsIn: number, lastsSeconds: number | null = null) =>
+      note({
+        type: "pin",
+        targetContentId,
+        dueAt: at(secondsIn),
+        amountMs: lastsSeconds === null ? null : lastsSeconds * 1000,
+      });
+
+    it("is there though it was said long before they joined, as it was still pinned", () => {
+      expect(pinned({ scripted: [scripted("rules", 10)], notes: [pin("rules", 40)] })).toEqual([
+        ["rules", 10, 40],
+      ]);
+      expect(pinned({ said: [saidLine("mod", 10, "cast-2")], notes: [pin("mod", 40)] })).toEqual([
+        ["mod", 10, 40],
+      ]);
+    });
+
+    it("says when a line they saw go by was pinned, and nothing for one that wasn't", () => {
+      expect(
+        pinned({
+          scripted: [scripted("plain", 120), scripted("kept", 130)],
+          notes: [pin("kept", 150)],
+        }),
+      ).toEqual([
+        ["plain", 120, null],
+        ["kept", 130, 150],
+      ]);
+    });
+
+    it("isn't there if its pin had run out before they joined, or came after they left", () => {
+      expect(
+        pinned({
+          scripted: [scripted("ran-out", 10), scripted("later", 20)],
+          notes: [pin("ran-out", 40, 60), pin("later", 201)],
+        }),
+      ).toEqual([]);
+      // One that runs out while they're there was up when they joined.
+      expect(pinned({ scripted: [scripted("rules", 10)], notes: [pin("rules", 40, 61)] })).toEqual([
+        ["rules", 10, 40],
+      ]);
+    });
+
+    it("isn't there if another line took its place before they joined", () => {
+      expect(
+        pinned({
+          scripted: [scripted("first", 10), scripted("second", 20)],
+          notes: [pin("first", 40), pin("second", 90)],
+        }),
+      ).toEqual([["second", 20, 90]]);
+      // Replaced while they were there, both were up.
+      expect(
+        pinned({
+          scripted: [scripted("first", 10), scripted("second", 20)],
+          notes: [pin("first", 40), pin("second", 150)],
+        }),
+      ).toEqual([
+        ["first", 10, 40],
+        ["second", 20, 150],
+      ]);
+    });
+
+    it("isn't there if it had been removed before they joined", () => {
+      expect(
+        pinned({
+          scripted: [scripted("gone", 10), scripted("cut", 20, { removedOffsetMs: 50_000 })],
+          notes: [
+            pin("gone", 40),
+            note({ type: "remove", targetContentId: "gone", dueAt: at(60) }),
+          ],
+        }),
+      ).toEqual([]);
+      expect(
+        pinned({
+          scripted: [scripted("cut", 20, { removedOffsetMs: 50_000 })],
+          notes: [pin("cut", 40)],
+        }),
+      ).toEqual([]);
+    });
+
+    it("isn't there if it's a line for another condition, or one from another stream", () => {
+      expect(
+        pinned({
+          scripted: [scripted("theirs", 10, { conditions: ["treatment"] })],
+          notes: [pin("theirs", 40), pin("elsewhere", 50)],
+        }),
+      ).toEqual([]);
+    });
+  });
+
   it("is empty for a spell with nothing said in it", () => {
     expect(seen({ scripted: [scripted("early", 5)], said: [saidLine("late", 400)] })).toEqual([]);
   });
