@@ -84,6 +84,7 @@ export async function describeSeat(db: Database | Transaction, seat: SeatRow): P
     kind: seat.kind as SeatKind,
     ...(seat.ownerActorId ? { owner: owner?.participantId ?? seat.ownerActorId } : {}),
     paused: seat.pausedAt !== null,
+    ...(seat.document ? { document: seat.document } : {}),
   };
 }
 
