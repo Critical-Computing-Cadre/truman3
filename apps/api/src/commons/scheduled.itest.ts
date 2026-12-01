@@ -132,6 +132,22 @@ describe("placing and scheduling", () => {
     expect(await items()).toHaveLength(1);
   });
 
+  it("refuses a batch too big to be a study's schedule, and an id too long", async () => {
+    const { call, world } = await setUp();
+    const at = hoursAfter(world.opensAt, 1);
+    const many = Array.from({ length: 1001 }, () => ({ id: "v-post", at }));
+    await refused(
+      await call("POST", `/worlds/${world.id}/scheduled`, { items: many }),
+      422,
+      "invalid",
+    );
+    await refused(
+      await call("POST", `/worlds/${world.id}/scheduled`, { items: [{ id: "x".repeat(101), at }] }),
+      422,
+      "invalid",
+    );
+  });
+
   it("is 404 to another study's grant, and for a removed seat", async () => {
     const { call, world, seat } = await setUp();
     const other = await setUp();

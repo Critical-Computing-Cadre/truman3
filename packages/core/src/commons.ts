@@ -171,7 +171,8 @@ export type Placed = z.infer<typeof Placed>;
 
 /** Items of the study's own script to run in a world, each at a set time. */
 export const Scheduled = z.object({
-  items: z.array(z.object({ id: z.string().min(1), at: z.iso.datetime() })),
+  /** At most a thousand in one call, far more than a study's schedule for one world. */
+  items: z.array(z.object({ id: z.string().min(1).max(100), at: z.iso.datetime() })).max(1000),
 });
 export type Scheduled = z.infer<typeof Scheduled>;
 

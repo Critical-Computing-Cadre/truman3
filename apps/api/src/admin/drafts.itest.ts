@@ -1192,6 +1192,44 @@ describe("a moderator's decisions in the builder", () => {
     expect((await info(team, draftId)).removals).toEqual([]);
   });
 
+  it("removes a watched item that's a comment on a post with its post", async () => {
+    const team = await lab();
+    const { draftId } = await open(team);
+    const before = await info(team, draftId);
+    const post = before.posts[0] as { id: string };
+    const actorId = before.actors[0]?.id as string;
+    await database.db.insert(schema.draftItems).values([
+      {
+        draftId,
+        kind: "watched",
+        position: 0,
+        provenance: { origin: "file" },
+        data: { ref: "v01", actorId, body: "On it", targetId: post.id },
+      },
+      {
+        draftId,
+        kind: "watched",
+        position: 1,
+        provenance: { origin: "file" },
+        data: { ref: "v02", actorId, body: "A post of its own" },
+      },
+    ]);
+
+    await call(team.cookie, "DELETE", `/admin/drafts/${draftId}/items/${post.id}`);
+
+    const left = await database.db
+      .select({ data: schema.draftItems.data })
+      .from(schema.draftItems)
+      .where(
+        and(
+          eq(schema.draftItems.draftId, draftId),
+          eq(schema.draftItems.kind, "watched"),
+          isNull(schema.draftItems.deletedAt),
+        ),
+      );
+    expect(left.map(({ data }) => (data as { ref: string }).ref)).toEqual(["v02"]);
+  });
+
   it("writes a response, and a warning with no text can't be saved as a version", async () => {
     const team = await lab();
     const { draftId } = await open(team);
