@@ -280,6 +280,8 @@ export const worlds = pgTable(
     pausedAt: time("paused_at"),
     /** Named values the study's beats can test, beside its condition. */
     values: jsonb().$type<Record<string, string>>().notNull().default({}),
+    /** What members may raise, such as a recall, as the Long Commons last set it (ADR 122). */
+    motions: jsonb().$type<{ id: string; title: string; about?: string; only?: string[] }[]>(),
     madeByGrantId: uuid("made_by_grant_id").references(() => commonsGrants.id, {
       onDelete: "set null",
     }),
@@ -476,6 +478,8 @@ export const seats = pgTable(
     pausedAt: time("paused_at"),
     /** Set once it's removed for good. Its actor and what it wrote stay. */
     removedAt: time("removed_at"),
+    /** A document on it, such as its mandate, shown on its profile (ADR 122). */
+    document: jsonb().$type<{ title: string; text: string; only?: string[] }>(),
     madeByGrantId: uuid("made_by_grant_id").references(() => commonsGrants.id, {
       onDelete: "set null",
     }),
@@ -828,6 +832,46 @@ export const scriptedRemovals = pgTable(
     class: text(),
   },
   (table) => [index("scripted_removals_version").on(table.studyVersionId)],
+);
+
+/** A vote opened in a made world for its people (ADR 122). Its state is worked out when read. */
+export const worldVotes = pgTable(
+  "world_votes",
+  {
+    id: id(),
+    worldId: uuid("world_id")
+      .notNull()
+      .references(() => worlds.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    about: text(),
+    items: jsonb()
+      .$type<{ id: string; text: string; choices: { id: string; text: string }[] }[]>()
+      .notNull(),
+    only: text().array(),
+    needed: integer(),
+    closesAt: time("closes_at").notNull(),
+    /** When it was closed by a call, before its time. */
+    closedAt: time("closed_at"),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("world_votes_world").on(table.worldId)],
+);
+
+/** Each member's latest choice in each item of a vote. Choosing again replaces it. */
+export const voteChoices = pgTable(
+  "vote_choices",
+  {
+    voteId: uuid("vote_id")
+      .notNull()
+      .references(() => worldVotes.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    itemId: text("item_id").notNull(),
+    choiceId: text("choice_id").notNull(),
+    chosenAt: time("chosen_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.voteId, table.actorId, table.itemId] })],
 );
 
 /**

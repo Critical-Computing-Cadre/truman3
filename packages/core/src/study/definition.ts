@@ -311,6 +311,13 @@ export const studySettingsSchema = z.strictObject({
          * set time, and run the items in watched.csv in a world. Leave out for no.
          */
         scheduled: z.boolean().optional(),
+        /**
+         * The civic door (ADR 122): the Long Commons can put a document on a seat, open votes, and
+         * say which motions members may raise. Leave out for no.
+         */
+        civic: z.boolean().optional(),
+        /** What the page for votes and residents is called. Leave out for "Community". */
+        communityPage: z.string().min(1).max(30).optional(),
       }),
     ])
     .optional(),
@@ -791,6 +798,16 @@ export const madeOnRequest = (settings: Pick<StudySettings, "worlds">): boolean 
 /** Whether a study turns on the scheduled door (ADR 120). Only worlds made on request can. */
 export const scheduledOn = (settings: Pick<StudySettings, "worlds">): boolean =>
   settings.worlds !== undefined && "made" in settings.worlds && settings.worlds.scheduled === true;
+
+/** Whether a study turns on the civic door (ADR 122). Only worlds made on request can. */
+export const civicOn = (settings: Pick<StudySettings, "worlds">): boolean =>
+  settings.worlds !== undefined && "made" in settings.worlds && settings.worlds.civic === true;
+
+/** What a study calls the page for votes and residents (ADR 122). */
+export const communityPageName = (settings: Pick<StudySettings, "worlds">): string =>
+  (settings.worlds !== undefined && "made" in settings.worlds
+    ? settings.worlds.communityPage
+    : undefined) ?? "Community";
 
 /** A study's size and wait for worlds that fill as people arrive (ADR 67), if that's how it works. */
 export const worldsOnArrival = (settings: Pick<StudySettings, "worlds">) =>

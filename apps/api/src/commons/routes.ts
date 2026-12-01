@@ -8,14 +8,18 @@ import {
   JoinLink,
   LookRequest,
   LookResult,
+  Motions,
   NewJoinLink,
   NewSeat,
+  NewVote,
   NewWorld,
   Placed,
   RecordPage,
   Refusal,
   Scheduled,
   Seat,
+  SeatDocument,
+  Vote,
   World,
 } from "@truman3/core";
 import { schema } from "@truman3/db";
@@ -27,6 +31,15 @@ import { loadSeatContext, realClock } from "../participants/session.ts";
 import { createRateLimiter } from "../rate-limit.ts";
 import { act, alreadyDone, look, type Site, whyNot } from "./act.ts";
 import { catalogFor } from "./catalog.ts";
+import {
+  civicOpenForStudy,
+  closeVote,
+  describeVote,
+  findVote,
+  openVote,
+  setDocument,
+  setMotions,
+} from "./civic.ts";
 import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
 import { readRecord } from "./record.ts";
@@ -186,6 +199,69 @@ const removeSeatRoute = createRoute({
   security: [{ grant: [] }],
   request: { params: seatParams },
   responses: seatReply,
+});
+
+const voteParams = z.object({ worldId: z.string(), voteId: z.string() });
+const voteReply = {
+  200: { description: "The vote", content: { "application/json": { schema: Vote } } },
+  ...refusals,
+};
+
+const documentRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/seats/{seatId}/document",
+  summary: "Put a document on a seat, such as its mandate, replacing any there",
+  security: [{ grant: [] }],
+  request: {
+    params: seatParams,
+    body: { required: true, content: { "application/json": { schema: SeatDocument } } },
+  },
+  responses: seatReply,
+});
+
+const openVoteRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/worlds/{worldId}/votes",
+  summary: "Open a vote for a world's people",
+  security: [{ grant: [] }],
+  request: {
+    params: worldParams,
+    body: { required: true, content: { "application/json": { schema: NewVote } } },
+  },
+  responses: voteReply,
+});
+
+const readVoteRoute = createRoute({
+  method: "get",
+  path: "/commons/v0/worlds/{worldId}/votes/{voteId}",
+  summary: "A vote, with its state and each member's latest choice counted",
+  security: [{ grant: [] }],
+  request: { params: voteParams },
+  responses: voteReply,
+});
+
+const closeVoteRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/worlds/{worldId}/votes/{voteId}/close",
+  summary: "Close a vote before its time",
+  security: [{ grant: [] }],
+  request: { params: voteParams },
+  responses: voteReply,
+});
+
+const motionsRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/worlds/{worldId}/motions",
+  summary: "Say what a world's members may raise, replacing what was there",
+  security: [{ grant: [] }],
+  request: {
+    params: worldParams,
+    body: { required: true, content: { "application/json": { schema: Motions } } },
+  },
+  responses: {
+    200: { description: "The motions", content: { "application/json": { schema: Motions } } },
+    ...refusals,
+  },
 });
 
 const placeRoute = createRoute({
@@ -351,7 +427,7 @@ export function createCommonsRoutes(
           seats: true,
           record: true,
           clock: simulation,
-          civic: false,
+          civic: await civicOpenForStudy(db, c.get("grant").studyId),
           scheduled: await doorOpenForStudy(db, c.get("grant").studyId),
         },
       },
@@ -495,6 +571,70 @@ export function createCommonsRoutes(
   app.openapi(changeSeatRoute("resume", "Let a paused seat act again"), seatChange("resume"));
   app.openapi(removeSeatRoute, seatChange("remove"));
 
+  app.openapi(documentRoute, async (c) => {
+    const grant = c.get("grant");
+    const seat = await findSeat(db, grant, c.req.valid("param").seatId);
+    const world = seat && seat !== "removed" ? await findMadeWorld(db, grant, seat.worldId) : null;
+    if (!seat || seat === "removed" || !world) {
+      return refuse(c, 404, "not-found", NO_SUCH_SEAT);
+    }
+    const refused = await setDocument(db, world, seat.id, c.req.valid("json"));
+    if (refused) {
+      return refuse(c, 422, "invalid", refused.problem);
+    }
+    const found = await findSeat(db, grant, seat.id);
+    return c.json(await describeSeat(db, found && found !== "removed" ? found : seat), 200);
+  });
+
+  app.openapi(openVoteRoute, async (c) => {
+    const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
+    if (!world) {
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
+    }
+    const opened = await asItStands(world, (current) =>
+      openVote(db, current, c.req.valid("json"), timeIn(current, clock())),
+    );
+    if ("problem" in opened) {
+      return refuse(c, 422, "invalid", opened.problem);
+    }
+    return c.json(opened, 200);
+  });
+
+  app.openapi(readVoteRoute, async (c) => {
+    const { worldId, voteId } = c.req.valid("param");
+    const world = await findMadeWorld(db, c.get("grant"), worldId);
+    const vote = world ? await findVote(db, world.id, voteId) : null;
+    if (!world || !vote) {
+      return refuse(c, 404, "not-found", "There's no such vote.");
+    }
+    return c.json(await describeVote(db, vote, world, timeIn(world, clock())), 200);
+  });
+
+  app.openapi(closeVoteRoute, async (c) => {
+    const { worldId, voteId } = c.req.valid("param");
+    const world = await findMadeWorld(db, c.get("grant"), worldId);
+    const vote = world ? await findVote(db, world.id, voteId) : null;
+    if (!world || !vote) {
+      return refuse(c, 404, "not-found", "There's no such vote.");
+    }
+    return c.json(
+      await asItStands(world, (current) => closeVote(db, current, vote, timeIn(current, clock()))),
+      200,
+    );
+  });
+
+  app.openapi(motionsRoute, async (c) => {
+    const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
+    if (!world) {
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
+    }
+    const set = await setMotions(db, world, c.req.valid("json").motions);
+    if ("problem" in set) {
+      return refuse(c, 422, "invalid", set.problem);
+    }
+    return c.json(set, 200);
+  });
+
   app.openapi(placeRoute, async (c) => {
     const grant = c.get("grant");
     const seat = await findSeat(db, grant, c.req.valid("param").seatId);
@@ -536,7 +676,12 @@ export function createCommonsRoutes(
     if (!world || !context) {
       return { refusal: refuse(c, 404, "not-found", NO_SUCH_SEAT) };
     }
-    return { seat, world, context, catalog: catalogFor(context.settings, context.conditionKey) };
+    return {
+      seat,
+      world,
+      context,
+      catalog: catalogFor(context.settings, context.conditionKey, context.seat?.kind),
+    };
   }
 
   app.openapi(catalogRoute, async (c) => {

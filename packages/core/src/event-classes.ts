@@ -69,6 +69,11 @@ export const EVENT_CLASSES: Record<EventType, CommonClass | null> = {
   "moderation.appealed": "moderate",
   "world.joined": "join",
   "member.withdrawn": "withdraw",
+  // When a vote opens or closes is in events.csv, and not the record: the Long Commons did it.
+  "vote.opened": null,
+  "vote.closed": null,
+  "vote.cast": "vote",
+  "motion.raised": "vote",
   "stream.hearted": "react",
   "stream.chat_refused": "message",
   "stream.joined": "look",

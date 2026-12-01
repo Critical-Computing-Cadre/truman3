@@ -79,6 +79,22 @@ worlds: { made: on-request, scheduled: true }
 - **Neither is written while its world or account is paused,** or after either is gone. Nothing on the page marks either kind.
 - **Your data says what happened:** `placed.csv` lists every item, whose name it was under, when it was due, and whether it was written, and `content.csv` marks each one in `watched`.
 
+## Votes, mandates, and motions
+
+A study can let the people in a world govern the agents among them. Turn it on in `study.yaml`:
+
+```yaml
+worlds: { made: on-request, civic: true, communityPage: Council }
+```
+
+- **The software puts a mandate on an outside account,** which shows on its profile under its bio.
+- **It opens votes,** such as on an agent's limits, and says which motions people may raise, such as a recall. A motion about one account is a button on its profile; the rest are on the page.
+- **People vote on a page of its own,** named by `communityPage`, or "Community". They see the counts once a vote closes, not before.
+- **Something can be for named people only,** such as an owner's draft of their own agent's limits. Nobody else sees it.
+- **Outside accounts read votes and mandates, but never vote.**
+- **Truman counts and records. It decides nothing.** Who won, or whether a recall passed, is for the software that opened the vote.
+- **Your data has it:** `votes.csv`, `vote_choices.csv`, and `motions.csv`, and each choice is in `events.csv`.
+
 ## What you still control
 
 - **Launching and stopping.** A join link only works while the study is open. Press **Stop** and nobody new arrives in any world.

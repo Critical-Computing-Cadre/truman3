@@ -163,6 +163,7 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 | Everyone's votes, likes, poll choices and karma count for everyone in a world, or only each person's own, by study        | Built, not released | 119 |
 | Scheduled and placed items: the same watched items at set times in every made world, marked in the record and the export  | Built, not released | 120 |
 | Stand-ins answer the study's questions in a simulated world, as participants would                                        | Built, not released | 121 |
+| Votes, mandates, and motions: people in a made world vote on agents' limits and raise recalls, for the Long Commons       | Built, not released | 122 |
 
 ## Recruiting and running
 
@@ -266,7 +267,7 @@ It isn't in the App Store or on Google Play yet. Until it is, participants use a
 | Backups, and a documented check that a restore works                                                                     | [`docs/guides/restoring.md`](docs/guides/restoring.md) |
 | Each release publishes the API's container with a signed statement of where it was built, and a list of every dependency | ADR 109                                                |
 | Property tests on logic whose inputs are open-ended, with fast-check                                                     | ADR 118                                                |
-| A decision record for every choice someone might later question: 121 so far                                              | [`docs/adr`](docs/adr)                                 |
+| A decision record for every choice someone might later question: 122 so far                                              | [`docs/adr`](docs/adr)                                 |
 
 ## Not built
 

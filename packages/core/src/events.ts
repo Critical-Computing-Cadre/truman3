@@ -213,6 +213,14 @@ export const eventPayloadSchemas = {
    * events carried there. ADR 111.
    */
   "member.withdrawn": z.strictObject({ pseudonym: z.string() }),
+  /** The Long Commons opened a vote in a made world (ADR 122). By the platform. */
+  "vote.opened": z.strictObject({ voteId: z.string() }),
+  /** A vote was closed by a call, before its time. By the platform. */
+  "vote.closed": z.strictObject({ voteId: z.string() }),
+  /** A member chose in one item of a vote. Choosing again replaces it. */
+  "vote.cast": z.strictObject({ voteId: z.string(), itemId: z.string(), choiceId: z.string() }),
+  /** A member raised a motion, such as a recall. It does nothing else in Truman. */
+  "motion.raised": z.strictObject({ motionId: z.string() }),
   /**
    * They opened a live channel on a live stream site (ADR 112). `secondsIn` is how far into the
    * stream it was, and `visit` which of their visits. How long they stayed is in the stream's

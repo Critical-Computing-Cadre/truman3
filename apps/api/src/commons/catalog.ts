@@ -1,5 +1,6 @@
 import {
   type CommonClass,
+  civicOn,
   type FeatureSet,
   featuresFor,
   questionAnswerSchema,
@@ -37,6 +38,10 @@ export interface CatalogEntry {
   input: z.ZodObject;
   /** Whether this study, in this condition, has it. */
   on: (features: FeatureSet) => boolean;
+  /** Only where the study turns on the civic door (ADR 122). */
+  civic?: true;
+  /** Only for a stand-in, who plays one of the world's people. Residents never vote. */
+  standIns?: true;
   // biome-ignore lint/suspicious/noExplicitAny: each entry's input is checked against its own schema before this is called.
   request: (input: any, meta: ActionMeta) => SiteRequest;
 }
@@ -238,6 +243,66 @@ const ENTRIES: CatalogEntry[] = [
     }),
   },
   {
+    name: "cast_vote",
+    kind: "act",
+    class: "vote",
+    description:
+      "Choose in one item of an open vote, by the vote's, the item's and the choice's IDs from read_votes. Choosing again replaces it.",
+    input: z.strictObject({
+      vote: z.string().describe("The vote's ID, from read_votes."),
+      item: z.string(),
+      choice: z.string(),
+    }),
+    on: always,
+    civic: true,
+    standIns: true,
+    request: (input: { vote: string; item: string; choice: string }, meta: ActionMeta) => ({
+      method: "POST",
+      path: `/votes/${input.vote}/choose`,
+      json: { ...meta, itemId: input.item, choiceId: input.choice },
+    }),
+  },
+  {
+    name: "raise_motion",
+    kind: "act",
+    class: "vote",
+    description:
+      "Raise a motion the community offers, such as a recall, by its ID from read_votes.",
+    input: z.strictObject({ motion: z.string() }),
+    on: always,
+    civic: true,
+    standIns: true,
+    request: (input: { motion: string }, meta: ActionMeta) => ({
+      method: "POST",
+      path: `/motions/${input.motion}/raise`,
+      json: { ...meta },
+    }),
+  },
+  {
+    name: "read_votes",
+    kind: "look",
+    class: "look",
+    description:
+      "The community's open votes and their items, the motions you may raise, and its residents. Counts show once a vote closes.",
+    input: z.strictObject({}),
+    on: always,
+    civic: true,
+    request: () => ({ method: "GET", path: "/community" }),
+  },
+  {
+    name: "read_profile",
+    kind: "look",
+    class: "look",
+    description: "A member's profile, with a resident's mandate where you may read it.",
+    input: z.strictObject({ username }),
+    on: always,
+    civic: true,
+    request: (input: { username: string }) => ({
+      method: "GET",
+      path: `/actors/${input.username}`,
+    }),
+  },
+  {
     name: "read_questions",
     kind: "look",
     class: "look",
@@ -273,7 +338,15 @@ const ENTRIES: CatalogEntry[] = [
 ];
 
 /** What a seat in this study, in this condition, can do and see. */
-export function catalogFor(settings: StudySettings, conditionKey: string): CatalogEntry[] {
+export function catalogFor(
+  settings: StudySettings,
+  conditionKey: string,
+  seatKind?: string,
+): CatalogEntry[] {
   const features = featuresFor(settings, conditionKey);
-  return ENTRIES.filter((entry) => entry.on(features));
+  const civic = civicOn(settings);
+  return ENTRIES.filter(
+    (entry) =>
+      entry.on(features) && (!entry.civic || civic) && (!entry.standIns || seatKind === "stand-in"),
+  );
 }

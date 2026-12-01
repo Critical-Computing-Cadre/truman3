@@ -40,6 +40,10 @@ export async function deleteParticipant(
     .orderBy(asc(schema.worlds.id));
 
   const row = await db.transaction(async (tx) => {
+    // Their choices in votes go with them, so counts already shown may go down (ADR 122).
+    await tx.execute(
+      sql`delete from vote_choices where actor_id in (select id from actors where participant_id = ${participantId})`,
+    );
     const [deleted] = await tx.execute<{ deleted: number }>(
       sql`select delete_participant_data(${participantId}, ${reason}, ${requestedBy}) as deleted`,
     );

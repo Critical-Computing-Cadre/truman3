@@ -121,11 +121,23 @@ const newSeatFields = z.object({
 export const NewSeat = newSeatFields;
 export type NewSeat = z.infer<typeof NewSeat>;
 
+/** Who something is for, by pseudonym. Nobody else sees it, votes in it, or raises it. */
+const only = z.array(z.string()).min(1).optional();
+
+/** A document on a seat, such as a resident's mandate, shown on its profile (ADR 122). */
+export const SeatDocument = z.object({
+  title: z.string().min(1).max(200),
+  text: z.string().max(20000),
+  only,
+});
+export type SeatDocument = z.infer<typeof SeatDocument>;
+
 export const Seat = newSeatFields.extend({
   id: z.string(),
   worldId: z.string(),
   pseudonym: z.string(),
   paused: z.boolean(),
+  document: SeatDocument.optional(),
 });
 export type Seat = z.infer<typeof Seat>;
 
@@ -176,6 +188,52 @@ export const Scheduled = z.object({
 });
 export type Scheduled = z.infer<typeof Scheduled>;
 
+/** A vote the Long Commons opens in a world, for its people to choose in (ADR 122). */
+export const NewVote = z.object({
+  title: z.string().min(1).max(200),
+  /** Who it's about, by pseudonym. */
+  about: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        text: z.string().min(1),
+        choices: z.array(z.object({ id: z.string().min(1), text: z.string().min(1) })).min(2),
+      }),
+    )
+    .min(1),
+  only,
+  /** How many voters it takes, for the page to say. Truman decides nothing from it. */
+  needed: z.int().min(1).optional(),
+  closesAt: z.iso.datetime({ offset: true }),
+});
+export type NewVote = z.infer<typeof NewVote>;
+
+export const Vote = z.strictObject({
+  ...NewVote.shape,
+  id: z.string(),
+  worldId: z.string(),
+  state: z.enum(["open", "closed"]),
+  /** How many members have chosen in at least one item. */
+  voters: z.int().min(0),
+  /** For each item, how many chose each choice, by each member's latest choice. */
+  counts: z.record(z.string(), z.record(z.string(), z.int().min(0))),
+});
+export type Vote = z.infer<typeof Vote>;
+
+/** Something members may raise, such as a recall. Raising one is an event and nothing more. */
+export const Motion = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(200),
+  /** Who it's about, by pseudonym. On that member's profile, as a button. */
+  about: z.string().optional(),
+  only,
+});
+export type Motion = z.infer<typeof Motion>;
+
+export const Motions = z.object({ motions: z.array(Motion) });
+export type Motions = z.infer<typeof Motions>;
+
 export const RecordEvent = z.object({
   id: z.string(),
   /** Pass the last one back as `after` to read on from there. */
@@ -215,6 +273,8 @@ export const RefusalCode = z.enum([
   "rule",
   /** Asked too often. Nothing was done, and the same call can be made again later. */
   "too-many-calls",
+  /** The vote has closed. */
+  "vote-closed",
 ]);
 export type RefusalCode = z.infer<typeof RefusalCode>;
 

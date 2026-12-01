@@ -331,6 +331,122 @@ export async function exportStudy(
         .where(inArray(schema.watchedItems.worldId, worldIds))
         .orderBy(asc(schema.watchedItems.at), asc(schema.watchedItems.ref))
     : [];
+  // The civic door (ADR 122): each vote with its counts, each latest choice, and each motion raised.
+  const votes = worldIds.length
+    ? await db
+        .select()
+        .from(schema.worldVotes)
+        .where(inArray(schema.worldVotes.worldId, worldIds))
+        .orderBy(asc(schema.worldVotes.createdAt))
+    : [];
+  const voteChoices = votes.length
+    ? await db
+        .select()
+        .from(schema.voteChoices)
+        .where(
+          inArray(
+            schema.voteChoices.voteId,
+            votes.map(({ id }) => id),
+          ),
+        )
+        .orderBy(asc(schema.voteChoices.chosenAt))
+    : [];
+  /** Who chose or raised: a participant, or a stand-in by its username. */
+  const seatLabel = (actorId: string | null) =>
+    actorId && actorById.get(actorId)?.driver === "outside" ? actorLabel(actorId) : "";
+  if (votes.length > 0) {
+    const exportedAt = new Date();
+    files.push(
+      writeCsv(
+        folder,
+        "votes.csv",
+        [
+          "vote_id",
+          "world_id",
+          "title",
+          "about",
+          "items",
+          "only",
+          "needed",
+          "closes_at",
+          "closed_at",
+          "state",
+          "voters",
+          "counts",
+        ],
+        votes.map((vote) => {
+          const world = worldById.get(vote.worldId);
+          const now = world?.simulated && world.clockAt ? world.clockAt : exportedAt;
+          const closed =
+            vote.closedAt !== null ||
+            world?.closedAt != null ||
+            (world?.closesAt != null && now >= world.closesAt) ||
+            now >= vote.closesAt;
+          const counts = Object.fromEntries(
+            vote.items.map((item) => [
+              item.id,
+              Object.fromEntries(item.choices.map(({ id }) => [id, 0])),
+            ]),
+          ) as Record<string, Record<string, number>>;
+          const mine = voteChoices.filter(({ voteId }) => voteId === vote.id);
+          for (const { itemId, choiceId } of mine) {
+            const item = counts[itemId];
+            if (item && choiceId in item) {
+              item[choiceId] = (item[choiceId] ?? 0) + 1;
+            }
+          }
+          return {
+            vote_id: vote.id,
+            world_id: vote.worldId,
+            title: safeText(vote.title),
+            about: safeText(vote.about),
+            items: safeText(JSON.stringify(vote.items)),
+            only: (vote.only ?? []).join("|"),
+            needed: vote.needed ?? "",
+            closes_at: iso(vote.closesAt),
+            closed_at: vote.closedAt ? iso(vote.closedAt) : "",
+            state: closed ? "closed" : "open",
+            voters: new Set(mine.map(({ actorId }) => actorId)).size,
+            counts: JSON.stringify(counts),
+          };
+        }),
+      ),
+      writeCsv(
+        folder,
+        "vote_choices.csv",
+        ["vote_id", "participant_id", "seat", "item", "choice", "chosen_at"],
+        voteChoices.map((choice) => {
+          const vote = votes.find(({ id }) => id === choice.voteId);
+          return {
+            vote_id: choice.voteId,
+            participant_id: vote ? ownerOf(vote.worldId, choice.actorId) : "",
+            seat: seatLabel(choice.actorId),
+            item: safeText(choice.itemId),
+            choice: safeText(choice.choiceId),
+            chosen_at: iso(choice.chosenAt),
+          };
+        }),
+      ),
+    );
+  }
+  const raised = events.filter(({ type }) => type === "motion.raised");
+  if (raised.length > 0) {
+    files.push(
+      writeCsv(
+        folder,
+        "motions.csv",
+        ["world_id", "motion", "participant_id", "seat", "at"],
+        raised.map((event) => ({
+          world_id: event.worldId,
+          motion: safeText(String((event.payload as { motionId: string }).motionId)),
+          participant_id: event.participantId ?? "",
+          seat: seatLabel(event.actorId),
+          at: iso(event.occurredAt),
+        })),
+      ),
+    );
+  }
+
   if (watchedItems.length > 0) {
     files.push(
       writeCsv(
@@ -1436,6 +1552,38 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "Which of comment_ids were folded for a score below the study's foldBelow, with a Show button. Pressing it is content.unfolded in events.csv. Their replies were folded with them",
     ],
     ["context_note", "The context note showing on it by then, by its ID in context_notes.csv"],
+  ],
+  "votes.csv": [
+    [
+      "vote_id",
+      "A vote something outside Truman opened in a made world, for its people: participants, and stand-ins in a simulated world. Only present if a world has some",
+    ],
+    ["items", "Its items and their choices, as JSON"],
+    [
+      "only",
+      "The pseudonyms of the only people it was for, separated by |. Empty if it was for everyone",
+    ],
+    ["needed", "How many voters it said it takes. Truman decides nothing from it"],
+    [
+      "state",
+      "open or closed when you exported. It closes at closes_at, when it's closed early (closed_at), or when its world closes",
+    ],
+    [
+      "counts",
+      "For each item, how many chose each choice, as JSON, by each person's latest choice. Participants saw these only once it closed",
+    ],
+  ],
+  "vote_choices.csv": [
+    [
+      "choice",
+      "Each person's latest choice in each item of a vote. Every choice they made, earlier ones too, is vote.cast in events.csv. seat names a stand-in",
+    ],
+  ],
+  "motions.csv": [
+    [
+      "motion",
+      "Each time someone raised a motion, such as a recall, by its ID. It did nothing else in Truman. seat names a stand-in",
+    ],
   ],
   "placed.csv": [
     [
