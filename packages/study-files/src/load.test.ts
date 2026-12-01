@@ -321,6 +321,38 @@ describe("removals.csv", () => {
   });
 });
 
+describe("watched.csv", () => {
+  it("reads the study's own watched items, with a title and a post to comment on if given", () => {
+    const { definition } = loadStudyFolder(
+      folder({
+        ...base,
+        "watched.csv":
+          "id,actor,body,title,on\nv01,ann,Something rude,,1\nv02,ann,A rude post,Rude,\n",
+      }),
+    );
+    expect(definition?.watched).toEqual([
+      {
+        id: "v01",
+        actor: "ann",
+        body: "Something rude",
+        on: "1",
+        source: { file: "watched.csv", row: 2 },
+      },
+      {
+        id: "v02",
+        actor: "ann",
+        body: "A rude post",
+        title: "Rude",
+        source: { file: "watched.csv", row: 3 },
+      },
+    ]);
+  });
+
+  it("is optional", () => {
+    expect(loadStudyFolder(folder(base)).definition?.watched).toEqual([]);
+  });
+});
+
 describe("flag-answers.csv", () => {
   it("reads an answer to any flag, and one naming a post", () => {
     const dir = folder({

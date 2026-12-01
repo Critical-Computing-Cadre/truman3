@@ -9,6 +9,7 @@ import {
   madeOnRequest,
   PARTICIPANT_TAG,
   type StudyDefinition,
+  scheduledOn,
   worldsOnArrival,
 } from "./definition.ts";
 import { LINK_PLACEHOLDERS } from "./links.ts";
@@ -1527,6 +1528,30 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
       ...study.beats,
     ].flatMap((item) => item.conditions),
   );
+  // The study's own watched items (ADR 120).
+  const watchedIds = new Set<string>();
+  for (const item of study.watched) {
+    if (watchedIds.has(item.id)) {
+      error(`Two watched items are called "${item.id}". Each needs its own id.`, item.source);
+    }
+    watchedIds.add(item.id);
+    if (!usernames.has(item.actor)) {
+      error(
+        `Watched item "${item.id}" is said by "${item.actor}", who isn't in the list of actors.`,
+        item.source,
+      );
+    }
+    if (item.on !== undefined && !study.posts.some(({ ref }) => ref === item.on)) {
+      error(
+        `Watched item "${item.id}" is on post "${item.on}", which isn't in posts.csv.`,
+        item.source,
+      );
+    }
+  }
+  if (study.watched.length > 0 && !scheduledOn(settings)) {
+    warning("watched.csv does nothing unless worlds has scheduled: true.");
+  }
+
   const hasOverrides = settings.conditions.arms.some((arm) => arm.feed);
   if (settings.conditions.arms.length > 1 && !hasOverrides) {
     for (const arm of settings.conditions.arms) {

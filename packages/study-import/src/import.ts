@@ -662,6 +662,19 @@ export async function freezeStudy(
       );
     }
 
+    for (const batch of chunks(study.watched, INSERT_BATCH_SIZE)) {
+      await tx.insert(schema.watchedScripts).values(
+        batch.map((item) => ({
+          studyVersionId,
+          ref: item.id,
+          actorId: actorId(item.actor),
+          title: item.title ?? null,
+          body: item.body,
+          onContentId: item.on === undefined ? null : (postIds.get(item.on) as string),
+        })),
+      );
+    }
+
     for (const batch of chunks(study.labels, INSERT_BATCH_SIZE)) {
       await tx.insert(schema.scriptedLabels).values(
         batch.map((labeling) => ({

@@ -67,12 +67,14 @@ export {
   type StoryDefinition,
   type StudyDefinition,
   type StudySettings,
+  scheduledOn,
   storyDefinitionSchema,
   studyDefinitionSchema,
   studySettingsSchema,
   type TrendingItem,
   trendingItemSchema,
   VIDEO_SOUNDS,
+  type WatchedDefinition,
   worldsOnArrival,
 } from "./definition.ts";
 export { fillLinkTemplate, LINK_PLACEHOLDERS } from "./links.ts";

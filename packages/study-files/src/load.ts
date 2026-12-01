@@ -35,6 +35,7 @@ import {
   studyDefinitionSchema,
   studySettingsSchema,
   validateStudy,
+  type WatchedDefinition,
 } from "@truman3/core";
 import { parse as parseYaml } from "yaml";
 import { parseBeats } from "./beats.ts";
@@ -174,6 +175,11 @@ export const CONTEXT_NOTES: CsvSpec = {
 export const REMOVALS: CsvSpec = {
   required: ["on", "target", "actor", "time"],
   optional: ["reason", "condition", "class"],
+};
+/** The study's own watched items, which a world runs only when it schedules them (ADR 120). */
+export const WATCHED: CsvSpec = {
+  required: ["id", "actor", "body"],
+  optional: ["title", "on"],
 };
 export const LABELS: CsvSpec = {
   required: ["on", "target", "actor", "time", "label"],
@@ -720,6 +726,18 @@ export function readStudyTables(
     });
   }
 
+  const watched: WatchedDefinition[] = [];
+  for (const { row, cells } of readTable("watched.csv", WATCHED, false)) {
+    watched.push({
+      id: cells.id || `(row ${row})`,
+      actor: cells.actor || `(row ${row})`,
+      body: cells.body ?? "",
+      ...optional("title", cells.title || undefined),
+      ...optional("on", cells.on || undefined),
+      source: { file: "watched.csv", row },
+    });
+  }
+
   const labels: LabelDefinition[] = [];
   for (const { row, cells } of readTable("labels.csv", LABELS, false)) {
     const file = "labels.csv";
@@ -1014,6 +1032,7 @@ export function readStudyTables(
       comments,
       reactions,
       removals,
+      watched,
       labels,
       flagAnswers,
       bans,

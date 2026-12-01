@@ -610,6 +610,13 @@
       "when": 1796089451443,
       "tag": "0086_impressions_record_whose_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796097667351,
+      "tag": "0087_watched_scripts",
+      "breakpoints": true
     }
   ]
 }

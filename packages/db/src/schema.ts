@@ -825,6 +825,32 @@ export const scriptedRemovals = pgTable(
   (table) => [index("scripted_removals_version").on(table.studyVersionId)],
 );
 
+/**
+ * A study's own watched items, from watched.csv (ADR 120): words a cast member says when a world
+ * schedules them. Nothing is written from these until a world does.
+ */
+export const watchedScripts = pgTable(
+  "watched_scripts",
+  {
+    id: id(),
+    studyVersionId: uuid("study_version_id")
+      .notNull()
+      .references(() => studyVersions.id, { onDelete: "cascade" }),
+    /** The id the study gave it, which a world schedules it by. */
+    ref: text().notNull(),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    title: text(),
+    body: text().notNull(),
+    /** A post the study wrote, for an item that's a comment on it. */
+    onContentId: uuid("on_content_id").references(() => content.id, {
+      onDelete: "cascade",
+    }),
+  },
+  (table) => [uniqueIndex("watched_scripts_ref").on(table.studyVersionId, table.ref)],
+);
+
 /** A moderator labeling something the study wrote, such as "Spam", at a set time after someone starts. */
 export const scriptedLabels = pgTable(
   "scripted_labels",
