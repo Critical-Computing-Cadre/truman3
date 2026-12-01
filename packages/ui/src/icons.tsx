@@ -164,6 +164,7 @@ export function LinkIcon({
       // A heart on a photo app, where most of what's new is likes. A bell everywhere else.
       return layout === "photo" ? <HeartIcon {...props} /> : <BellIcon {...props} />;
     case "spaces":
+    case "community":
       return <PeopleIcon {...props} />;
     case "rules":
       return <PageIcon {...props} />;

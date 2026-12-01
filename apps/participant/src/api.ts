@@ -11,7 +11,8 @@ export class ApiError extends Error {
   }
 }
 
-/** Every action carries these, so retries count once and timing can be analyzed. */
+/** Every action carries these, so retries count once and timing can be analyzed. */ import type { CommunityVote } from "@truman3/ui";
+
 export function actionMeta() {
   return { clientEventId: crypto.randomUUID(), occurredAt: new Date().toISOString() };
 }
@@ -105,6 +106,8 @@ export interface FlowState {
     hasRules: boolean;
     hasTerms: boolean;
     hasPrivacy: boolean;
+    /** What the page for votes and residents is called, where the civic door is on (ADR 122). */
+    community: string | null;
   };
 }
 
@@ -149,9 +152,10 @@ export interface NotificationItem {
     | "restore"
     | "repost"
     | "follow"
-    | "tag";
+    | "tag"
+    | "vote";
   actors: { username: string; name: string; pictureUrl: string | null }[];
-  targetKind: "post" | "comment" | "story" | "person";
+  targetKind: "post" | "comment" | "story" | "person" | "vote";
   targetName: string;
   targetIsTheirs: boolean;
   postId: string | null;
@@ -170,3 +174,17 @@ export interface NotificationItem {
 export type Written =
   | { id: string; confirm?: undefined }
   | { id?: undefined; confirm: { rule: string; message: string; by: string } };
+
+/** The Community page: residents, and the votes and motions open to this person (ADR 122). */
+export interface CommunityView {
+  name: string;
+  residents: { username: string; name: string }[];
+  votes: CommunityVote[];
+  motions: { id: string; title: string }[];
+}
+
+/** Everything on the Community page, kept fresh, for the page and the feed's banner. */
+export const communityQuery = {
+  queryKey: ["community"],
+  queryFn: () => get<CommunityView>("/community"),
+};

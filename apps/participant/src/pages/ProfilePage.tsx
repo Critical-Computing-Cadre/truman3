@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import type { FeedPost, FeedResponse, Highlight } from "@truman3/core";
-import { KarmaBadge, ProfileHeader, useFeature } from "@truman3/ui";
+import { KarmaBadge, Mandate, MotionButton, ProfileHeader, useFeature } from "@truman3/ui";
 import { useRef, useState } from "react";
 import { get, post as send } from "../api.ts";
 import { PostCard } from "../components/PostCard.tsx";
@@ -28,6 +28,10 @@ interface ActorPage {
   bans: { by: string; reason?: string; space?: string }[];
   bannerUrl: string | null;
   karma?: number;
+  /** A resident's mandate, where the civic door is on and it's for this person (ADR 122). */
+  document?: { title: string; text: string };
+  /** Motions about them this person may raise, such as a recall. */
+  motions?: { id: string; title: string }[];
   posts: FeedPost[];
 }
 
@@ -228,6 +232,16 @@ export function ProfilePage() {
                 {actor.badge}
               </p>
             )}
+            {actor.document && <Mandate document={actor.document} />}
+            {actor.motions?.map((motion) => (
+              <MotionButton
+                key={motion.id}
+                motion={motion}
+                onRaise={(id) => {
+                  send(`/motions/${id}/raise`).catch(() => {});
+                }}
+              />
+            ))}
             {actor.bans.map(({ by, reason, space }) => (
               <p
                 key={space ?? "everywhere"}

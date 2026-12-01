@@ -252,6 +252,19 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
           },
         ]
       : []),
+    ...(flow.site.community
+      ? [
+          {
+            key: "community",
+            label: flow.site.community,
+            render: (className: string) => (
+              <Link to="/community" className={className}>
+                {flow.site.community}
+              </Link>
+            ),
+          },
+        ]
+      : []),
     ...(flow.site.hasRules
       ? [
           {
