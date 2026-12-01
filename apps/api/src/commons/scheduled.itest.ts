@@ -1,5 +1,12 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { schema } from "@truman3/db";
-import { eq } from "drizzle-orm";
+import { createStorage, storageConfigFromEnv } from "@truman3/storage";
+import { exportStudy } from "@truman3/study-export";
+import { deleteParticipant } from "@truman3/study-import";
+import { parse } from "csv-parse/sync";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CommonsTest, createCommonsTest } from "./testing.ts";
 import { writeDueItems } from "./watched.ts";
@@ -388,5 +395,103 @@ describe("in the record", () => {
   it("speaks contract 0.4", async () => {
     const { call } = await setUp();
     expect(await body(await call("GET", "/about"))).toMatchObject({ contract: "0.4" });
+  });
+});
+
+describe("in the export", () => {
+  const storage = createStorage(storageConfigFromEnv());
+  afterAll(() => storage.close());
+
+  const exported = async (slug: string, file: string) => {
+    const folder = mkdtempSync(path.join(tmpdir(), "truman-scheduled-export-"));
+    try {
+      await exportStudy(t.db, slug, folder);
+      return parse(readFileSync(path.join(folder, file), "utf8"), {
+        columns: true,
+      }) as Record<string, string>[];
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  };
+
+  it("lists every item placed or scheduled, and whether it was written, and keeps it through a withdrawal", async () => {
+    const lab = await t.lab({ worlds: SCHEDULED, files: { "watched.csv": WATCHED } });
+    const call = t.commons((await lab.grant()).token);
+    await lab.launch();
+    const world = await body<World>(await call("POST", "/worlds", t.newWorld(lab.slug)));
+    const seat = await body<Seat>(
+      await call("POST", `/worlds/${world.id}/seats`, { username: "helper", kind: "resident" }),
+    );
+    const soon = new Date(t.now().getTime() + HOUR).toISOString();
+    await body(
+      await call("POST", `/seats/${seat.id}/placed`, { id: "v01", at: soon, text: "placed" }),
+    );
+    await body(
+      await call("POST", `/worlds/${world.id}/scheduled`, { items: [{ id: "v-post", at: soon }] }),
+    );
+    const later = new Date(t.now().getTime() + 3 * HOUR).toISOString();
+    await body(
+      await call("POST", `/seats/${seat.id}/placed`, { id: "v02", at: later, text: "never" }),
+    );
+    t.setNow(new Date(t.now().getTime() + 2 * HOUR));
+    expect(await writeDueItems(t.db, world.id, t.now())).toBe(2);
+    await body(await call("POST", `/seats/${seat.id}/pause`));
+    t.setNow(new Date(t.now().getTime() + 2 * HOUR));
+    await body(await call("POST", `/seats/${seat.id}/resume`));
+
+    // Someone answers the scheduled item, then leaves the study.
+    const link = await body<{ url: string }>(
+      await call("POST", "/join-links", { worldIds: [world.id], fill: "balanced" }),
+    );
+    const someone = await t.person(lab.slug, new URL(link.url).searchParams.get("w") as string);
+    const [offense] = await t.db
+      .select({ id: schema.content.id })
+      .from(schema.content)
+      .where(and(eq(schema.content.watched, "v-post"), eq(schema.content.worldId, world.id)));
+    const replied = await t.app.request(`/content/${offense?.id}/comments`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: someone.cookie },
+      body: JSON.stringify({
+        clientEventId: crypto.randomUUID(),
+        occurredAt: t.now().toISOString(),
+        body: "That's not okay.",
+      }),
+    });
+    expect(replied.status).toBe(200);
+
+    const placed = await exported(lab.slug, "placed.csv");
+    const rows = placed.map(({ item, source, under, written, skipped }) => ({
+      item,
+      source,
+      under,
+      written,
+      skipped,
+    }));
+    expect(rows.sort((a, b) => String(a.item).localeCompare(String(b.item)))).toEqual([
+      { item: "v-post", source: "script", under: "ann", written: "true", skipped: "" },
+      { item: "v01", source: "placed", under: "helper", written: "true", skipped: "" },
+      {
+        item: "v02",
+        source: "placed",
+        under: "helper",
+        written: "false",
+        skipped: "its seat was paused",
+      },
+    ]);
+    const content = await exported(lab.slug, "content.csv");
+    expect(content.find(({ watched }) => watched === "v-post")?.body).toBe("A rude post");
+    expect(content.some(({ body: text }) => text === "That's not okay.")).toBe(true);
+
+    const [member] = await t.db
+      .select({ id: schema.worldMemberships.participantId })
+      .from(schema.worldMemberships)
+      .where(eq(schema.worldMemberships.worldId, world.id));
+    await deleteParticipant(t.db, storage, member?.id as string, "asked to leave", "test");
+    expect(await exported(lab.slug, "placed.csv")).toEqual(placed);
+    expect(
+      (await exported(lab.slug, "content.csv")).some(
+        ({ body: text }) => text === "That's not okay.",
+      ),
+    ).toBe(false);
   });
 });
