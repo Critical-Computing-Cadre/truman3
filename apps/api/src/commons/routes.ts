@@ -27,6 +27,7 @@ import { loadSeatContext, realClock } from "../participants/session.ts";
 import { createRateLimiter } from "../rate-limit.ts";
 import { act, alreadyDone, look, type Site, whyNot } from "./act.ts";
 import { catalogFor } from "./catalog.ts";
+import { civicOpenForStudy } from "./civic.ts";
 import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
 import { readRecord } from "./record.ts";
@@ -351,7 +352,7 @@ export function createCommonsRoutes(
           seats: true,
           record: true,
           clock: simulation,
-          civic: false,
+          civic: await civicOpenForStudy(db, c.get("grant").studyId),
           scheduled: await doorOpenForStudy(db, c.get("grant").studyId),
         },
       },

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { LAYOUT_THEMES, TEMPLATES } from "../features/templates.ts";
 import { beatSchema } from "./beats.ts";
-import { madeOnRequest, type StudyDefinition, studyDefinitionSchema } from "./definition.ts";
+import {
+  civicOn,
+  communityPageName,
+  madeOnRequest,
+  type StudyDefinition,
+  studyDefinitionSchema,
+} from "./definition.ts";
 import { hasErrors, validateStudy } from "./validate.ts";
 
 const HOUR = 3_600_000;
@@ -1460,5 +1466,33 @@ describe("watched items and the scheduled door", () => {
     expect(messages(study({ settings: settings({ worlds: made }), watched: [item()] }))).toContain(
       "watched.csv does nothing unless worlds has scheduled: true.",
     );
+  });
+});
+
+describe("the civic door", () => {
+  const parse = (worlds: Record<string, unknown>) =>
+    studyDefinitionSchema.safeParse({ settings: settings({ worlds }), actors: [], posts: [] });
+
+  it("turns on only for worlds made on request, with the page's name if the study gives one", () => {
+    expect(parse({ made: "on-request", civic: true }).success).toBe(true);
+    expect(parse({ made: "on-request", civic: true, communityPage: "Council" }).success).toBe(true);
+    expect(parse({ size: 2, waitMinutes: 5, civic: true }).success).toBe(false);
+  });
+
+  it("refuses a page name that's empty or too long", () => {
+    expect(parse({ made: "on-request", civic: true, communityPage: "" }).success).toBe(false);
+    expect(parse({ made: "on-request", civic: true, communityPage: "x".repeat(31) }).success).toBe(
+      false,
+    );
+  });
+
+  it("calls the page Community unless the study names it", () => {
+    const named = (worlds: Record<string, unknown>) =>
+      communityPageName(study({ settings: settings({ worlds }) }).settings);
+    expect(named({ made: "on-request", civic: true })).toBe("Community");
+    expect(named({ made: "on-request", civic: true, communityPage: "Council" })).toBe("Council");
+    expect(
+      civicOn(study({ settings: settings({ worlds: { made: "on-request" } }) }).settings),
+    ).toBe(false);
   });
 });
