@@ -15,6 +15,13 @@ export {
   useDecorShown,
 } from "./chrome.tsx";
 export { FeedPostView } from "./FeedPostView.tsx";
+export {
+  type CommunityVote,
+  CommunityVotes,
+  Mandate,
+  MotionButton,
+  VoteBanner,
+} from "./features/civic.tsx";
 export { KarmaBadge } from "./features/karma.tsx";
 export { type TextLinks, TextLinksContext } from "./features/post-text.tsx";
 export {
