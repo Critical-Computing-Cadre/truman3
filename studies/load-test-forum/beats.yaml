@@ -1,0 +1,6 @@
+beats:
+  # Once for each participant: Dan answers their first post.
+  - id: dan-answers
+    when: { participant: post, nth: 0 }
+    delay: { min: "0:00", max: "0:01" }
+    do: { action: comment, actor: dan, on: trigger, text: Interesting! }
