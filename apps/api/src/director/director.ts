@@ -16,6 +16,7 @@ import { type Database, recordEvent, schema, type Transaction } from "@truman3/d
 import { parseBeats } from "@truman3/study-files";
 import type { Writer } from "@truman3/writer";
 import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { writeDueItems } from "../commons/watched.ts";
 import {
   isNobody,
   isPerson,
@@ -857,6 +858,11 @@ async function decideDue(
   // `now` is the moment this began. Waiting on a model can take a while, so what's made afterwards
   // is stamped with how much later it really is.
   const began = Date.now();
+  // In a world made on request, what the study placed or scheduled is written as it comes due
+  // (ADR 120), whether or not the study has any beats.
+  if (context.worldClosesAt) {
+    await writeDueItems(db, context.worldId, now);
+  }
   const script = await scriptFor(db, context.studyVersionId);
   const cues = cuesOf(script);
   if (cues.length === 0) {

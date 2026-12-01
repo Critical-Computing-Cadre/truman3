@@ -1,6 +1,6 @@
 import { type Placed, type Scheduled, type StudySettings, scheduledOn } from "@truman3/core";
-import { type Database, schema } from "@truman3/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { type Database, recordEvent, schema } from "@truman3/db";
+import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
 import type { SeatRow } from "./seats.ts";
 import type { MadeWorldRow } from "./worlds.ts";
 
@@ -118,4 +118,160 @@ export async function scheduleItems(
       .onConflictDoNothing({ target: [schema.watchedItems.worldId, schema.watchedItems.ref] });
   }
   return { items };
+}
+
+/** What a row says while one catch-up writes it, so no other can. Never seen outside its transaction. */
+const BEING_WRITTEN = "being written";
+
+type WorldTimes = Pick<
+  typeof schema.worlds.$inferSelect,
+  "opensAt" | "closesAt" | "closedAt" | "pausedAt" | "studyVersionId" | "conditionId"
+>;
+type SeatTimes = { pausedAt: Date | null; removedAt: Date | null };
+
+/** Why an item due at `at` is never written, or null if it should be. */
+function whyNot(world: WorldTimes, seat: SeatTimes | undefined, at: Date): string | null {
+  if (world.closedAt && world.closedAt <= at) {
+    return "its world was closed";
+  }
+  if (world.closesAt && world.closesAt < at) {
+    return "its world had closed";
+  }
+  if (world.pausedAt && world.pausedAt <= at) {
+    return "its world was paused";
+  }
+  if (seat?.removedAt && seat.removedAt <= at) {
+    return "its seat was removed";
+  }
+  if (seat?.pausedAt && seat.pausedAt <= at) {
+    return "its seat was paused";
+  }
+  return null;
+}
+
+/**
+ * Writes every watched item in a world that has come due by `now`, by the world's clock: as content
+ * by its seat or cast member, stamped at its own time, with an event marked `watched` in the record
+ * through the content. An item whose seat or world was paused or gone when it came due is marked
+ * skipped and never written. Each is written once, however many catch-ups run at the same time.
+ * Returns how many it wrote.
+ */
+export async function writeDueItems(db: Database, worldId: string, now: Date): Promise<number> {
+  const [world] = await db.select().from(schema.worlds).where(eq(schema.worlds.id, worldId));
+  if (!world?.opensAt || now < world.opensAt) {
+    return 0;
+  }
+  const due = await db
+    .select()
+    .from(schema.watchedItems)
+    .where(
+      and(
+        eq(schema.watchedItems.worldId, worldId),
+        isNull(schema.watchedItems.contentId),
+        isNull(schema.watchedItems.skipped),
+        lte(schema.watchedItems.at, now),
+      ),
+    )
+    .orderBy(asc(schema.watchedItems.at), asc(schema.watchedItems.id));
+  if (due.length === 0) {
+    return 0;
+  }
+  const seats = await db
+    .select({
+      actorId: schema.seats.actorId,
+      pausedAt: schema.seats.pausedAt,
+      removedAt: schema.seats.removedAt,
+    })
+    .from(schema.seats)
+    .where(eq(schema.seats.worldId, worldId));
+  const seatOf = new Map(seats.map((seat) => [seat.actorId, seat]));
+
+  let wrote = 0;
+  for (const item of due) {
+    const reason = whyNot(
+      world,
+      item.source === "placed" ? seatOf.get(item.actorId) : undefined,
+      item.at,
+    );
+    const done = await db.transaction(async (tx) => {
+      // Claiming the row waits for any other catch-up writing it, and finds it taken after.
+      const [claimed] = await tx
+        .update(schema.watchedItems)
+        .set({ skipped: reason ?? BEING_WRITTEN })
+        .where(
+          and(
+            eq(schema.watchedItems.id, item.id),
+            isNull(schema.watchedItems.contentId),
+            isNull(schema.watchedItems.skipped),
+          ),
+        )
+        .returning({ id: schema.watchedItems.id });
+      if (!claimed || reason) {
+        return false;
+      }
+      const kind = item.parentContentId ? "comment" : "post";
+      const [made] = await tx
+        .insert(schema.content)
+        .values({
+          studyVersionId: world.studyVersionId,
+          worldId,
+          authorActorId: item.actorId,
+          kind,
+          body: item.body,
+          ...(item.title ? { title: item.title } : {}),
+          ...(item.parentContentId ? { parentId: item.parentContentId } : {}),
+          visibleAt: item.at,
+          watched: item.ref,
+        })
+        .returning({ id: schema.content.id });
+      if (!made) {
+        throw new Error(`Watched item ${item.ref} wasn't written.`);
+      }
+      await recordEvent(tx, {
+        type: "content.created",
+        payload: { kind },
+        worldId,
+        studyVersionId: world.studyVersionId,
+        conditionId: world.conditionId,
+        actorId: item.actorId,
+        targetContentId: made.id,
+        source: item.source === "placed" ? "researcher" : "script",
+        occurredAt: item.at,
+      });
+      await tx
+        .update(schema.watchedItems)
+        .set({ contentId: made.id, skipped: null })
+        .where(eq(schema.watchedItems.id, item.id));
+      return true;
+    });
+    if (done) {
+      wrote++;
+    }
+  }
+  return wrote;
+}
+
+/**
+ * Marks items that came due by `now` and weren't written as never to be, with why. Resuming a seat
+ * or world does this first, so what came due while it was paused stays unwritten, even if no
+ * catch-up ran during the pause.
+ */
+export async function skipDueItems(
+  db: Database,
+  where: { worldId: string; actorId?: string },
+  now: Date,
+  reason: string,
+): Promise<void> {
+  await db
+    .update(schema.watchedItems)
+    .set({ skipped: reason })
+    .where(
+      and(
+        eq(schema.watchedItems.worldId, where.worldId),
+        ...(where.actorId ? [eq(schema.watchedItems.actorId, where.actorId)] : []),
+        isNull(schema.watchedItems.contentId),
+        isNull(schema.watchedItems.skipped),
+        lte(schema.watchedItems.at, now),
+      ),
+    );
 }

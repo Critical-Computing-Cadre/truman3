@@ -672,6 +672,11 @@ export const content = pgTable(
     crosspostOf: uuid("crosspost_of").references((): AnyPgColumn => content.id),
     /** The post this passes along, which can be another repost. */
     repostOf: uuid("repost_of").references((): AnyPgColumn => content.id),
+    /**
+     * For something the measures watch, placed under a seat's name or from the study's watched.csv:
+     * the id it was given (ADR 120). Nothing on a participant's page shows this.
+     */
+    watched: text(),
     /** The post this quotes. */
     quoteOf: uuid("quote_of").references((): AnyPgColumn => content.id),
     /** How long a story lasts. Null is a day. */

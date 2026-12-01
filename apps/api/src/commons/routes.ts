@@ -31,7 +31,13 @@ import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
 import { readRecord } from "./record.ts";
 import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
-import { doorOpenForStudy, placeItem, scheduleItems } from "./watched.ts";
+import {
+  doorOpenForStudy,
+  placeItem,
+  scheduleItems,
+  skipDueItems,
+  writeDueItems,
+} from "./watched.ts";
 import { atWorldTime } from "./world-clock.ts";
 import {
   changeWorld,
@@ -378,6 +384,24 @@ export function createCommonsRoutes(
   });
 
   /**
+   * Before a world or a seat in it is paused, closed, or removed, what came due before then is
+   * written. Before one is resumed, what came due while it was paused is marked never to be, even if
+   * nothing caught up during the pause (ADR 120).
+   */
+  async function settleWatched(
+    worldId: string,
+    resumedFrom: string | null,
+    now: Date,
+    actorId?: string,
+  ) {
+    if (resumedFrom) {
+      await skipDueItems(db, { worldId, ...(actorId ? { actorId } : {}) }, now, resumedFrom);
+    } else {
+      await writeDueItems(db, worldId, now);
+    }
+  }
+
+  /**
    * Changes a world, or a seat in it, with the world as it stands. A simulated world's changes
    * wait their turn behind a move of its clock or a seat acting (ADR 116), so they're made at the
    * time the world has got to, and a move never passes a change it didn't see.
@@ -402,9 +426,11 @@ export function createCommonsRoutes(
       if (!found) {
         return refuse(c, 404, "not-found", NO_SUCH_WORLD);
       }
-      const changed = await asItStands(found, (world) =>
-        changeWorld(db, world, action, timeIn(world, clock())),
-      );
+      const changed = await asItStands(found, async (world) => {
+        const now = timeIn(world, clock());
+        await settleWatched(world.id, action === "resume" ? "its world was paused" : null, now);
+        return changeWorld(db, world, action, now);
+      });
       if (changed === "closed") {
         return refuse(c, 409, "world-closed", "This world has closed, and can't be opened again.");
       }
@@ -469,9 +495,16 @@ export function createCommonsRoutes(
     if (!world) {
       return refuse(c, 404, "not-found", NO_SUCH_SEAT);
     }
-    const changed = await asItStands(world, (current) =>
-      changeSeat(db, seat, action, timeIn(current, clock())),
-    );
+    const changed = await asItStands(world, async (current) => {
+      const now = timeIn(current, clock());
+      await settleWatched(
+        current.id,
+        action === "resume" ? "its seat was paused" : null,
+        now,
+        seat.actorId,
+      );
+      return changeSeat(db, seat, action, now);
+    });
     return c.json(await describeSeat(db, changed), 200);
   };
   app.openapi(
