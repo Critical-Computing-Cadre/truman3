@@ -1,7 +1,9 @@
 /**
  * A load test of a shared world (ADR 68): many made-up participants use a running Truman at once,
  * through its public address, as browsers would. They join one world, listen for live updates, and
- * look at the feed, post, comment, and like for a while. It reports how long pages took, and how
+ * look at the feed, post, comment, and like for a while. On a site with votes they also open posts'
+ * own pages and vote on posts and comments, up, down, and taking a vote back, so a shared world
+ * that counts everyone's votes (ADR 119) is tested too. It reports how long pages took, and how
  * long it took for what one person posted to reach the others: first as the "New posts" button,
  * then on their screen once they pressed it, a few seconds later, as a person would (ADR 69).
  *
@@ -55,8 +57,11 @@ function record(kind: string, ms: number, ok: boolean) {
 interface FeedPost {
   id: string;
   author: { isViewer: boolean };
-  comments: unknown[];
+  comments: { id: string }[];
 }
+
+/** What a vote can be set to: mostly up, sometimes down, sometimes taken back. */
+const VOTES = ["up", "up", "down", null] as const;
 
 class Participant {
   cookie = "";
@@ -67,6 +72,8 @@ class Participant {
   /** Whether the "New posts" button is showing, waiting to be pressed. */
   buttonShowing = false;
   stopped = false;
+  /** What the study turned on for them, from their flow. */
+  features: { titles?: boolean; votes?: boolean; likes?: boolean } = {};
 
   readonly n: number;
 
@@ -132,6 +139,7 @@ class Participant {
         continue;
       }
       if (flow.ok && step === "feed" && !waiting) {
+        this.features = (flow.json.features ?? {}) as Participant["features"];
         return;
       }
       if (!flow.ok || (step !== "feed" && step !== undefined)) {
@@ -227,6 +235,23 @@ class Participant {
     }
   }
 
+  /** Votes on a post or comment: up, down, or taking a vote back. */
+  async vote(id: string) {
+    await this.call("vote", "POST", `/content/${id}/vote`, { ...meta(), value: pick(VOTES) });
+  }
+
+  /**
+   * Opens a post's own page, as someone reading its comments would, and now and then votes on one
+   * of them. On a forum this is where comments are, ordered by their scores.
+   */
+  async openPost(posts: readonly FeedPost[]) {
+    const page = await this.call("post page", "GET", `/feed?surface=post&post=${pick(posts).id}`);
+    const comments = ((page.json.posts ?? []) as FeedPost[])[0]?.comments ?? [];
+    if (this.features.votes && comments.length > 0 && Math.random() < 0.5) {
+      await this.vote(pick(comments).id);
+    }
+  }
+
   /** Visits every 10 to 40 seconds until time is up, doing something now and then. */
   async use(until: number) {
     while (Date.now() < until) {
@@ -237,6 +262,7 @@ class Participant {
         const form = new FormData();
         for (const [key, value] of Object.entries({
           ...meta(),
+          ...(this.features.titles ? { title: `Load test ${this.n}` } : {}),
           body: `Load test post ${this.n} at ${new Date().toISOString()}`,
         })) {
           form.set(key, value);
@@ -251,10 +277,17 @@ class Participant {
           body: "Load test comment",
         });
       } else if (roll < 0.45 && posts.length > 0) {
-        await this.call("like", "POST", `/content/${pick(posts).id}/like`, {
-          ...meta(),
-          active: true,
-        });
+        if (this.features.votes) {
+          await this.vote(pick(posts).id);
+        } else {
+          await this.call("like", "POST", `/content/${pick(posts).id}/like`, {
+            ...meta(),
+            active: true,
+          });
+        }
+      }
+      if (posts.length > 0 && Math.random() < 0.4) {
+        await this.openPost(posts);
       }
       await sleep(10_000 + Math.random() * 30_000);
     }
