@@ -31,13 +31,7 @@ import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
 import { readRecord } from "./record.ts";
 import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
-import {
-  doorOpenForStudy,
-  placeItem,
-  scheduleItems,
-  skipDueItems,
-  writeDueItems,
-} from "./watched.ts";
+import { doorOpenForStudy, placeItem, scheduleItems, writeDueItems } from "./watched.ts";
 import { atWorldTime } from "./world-clock.ts";
 import {
   changeWorld,
@@ -384,21 +378,13 @@ export function createCommonsRoutes(
   });
 
   /**
-   * Before a world or a seat in it is paused, closed, or removed, what came due before then is
-   * written. Before one is resumed, what came due while it was paused is marked never to be, even if
-   * nothing caught up during the pause (ADR 120).
+   * Before a world or a seat in it changes, what came due is settled, as it stands then (ADR 120).
+   * Before a pause or a close, what came due is written. Before a resume, the pause is still set, so
+   * what came due during it is marked never to be, and anything else due is written, even if
+   * nothing caught up during the pause.
    */
-  async function settleWatched(
-    worldId: string,
-    resumedFrom: string | null,
-    now: Date,
-    actorId?: string,
-  ) {
-    if (resumedFrom) {
-      await skipDueItems(db, { worldId, ...(actorId ? { actorId } : {}) }, now, resumedFrom);
-    } else {
-      await writeDueItems(db, worldId, now);
-    }
+  async function settleWatched(worldId: string, now: Date) {
+    await writeDueItems(db, worldId, now);
   }
 
   /**
@@ -428,7 +414,7 @@ export function createCommonsRoutes(
       }
       const changed = await asItStands(found, async (world) => {
         const now = timeIn(world, clock());
-        await settleWatched(world.id, action === "resume" ? "its world was paused" : null, now);
+        await settleWatched(world.id, now);
         return changeWorld(db, world, action, now);
       });
       if (changed === "closed") {
@@ -497,12 +483,7 @@ export function createCommonsRoutes(
     }
     const changed = await asItStands(world, async (current) => {
       const now = timeIn(current, clock());
-      await settleWatched(
-        current.id,
-        action === "resume" ? "its seat was paused" : null,
-        now,
-        seat.actorId,
-      );
+      await settleWatched(current.id, now);
       return changeSeat(db, seat, action, now);
     });
     return c.json(await describeSeat(db, changed), 200);

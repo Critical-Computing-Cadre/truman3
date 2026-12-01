@@ -250,28 +250,3 @@ export async function writeDueItems(db: Database, worldId: string, now: Date): P
   }
   return wrote;
 }
-
-/**
- * Marks items that came due by `now` and weren't written as never to be, with why. Resuming a seat
- * or world does this first, so what came due while it was paused stays unwritten, even if no
- * catch-up ran during the pause.
- */
-export async function skipDueItems(
-  db: Database,
-  where: { worldId: string; actorId?: string },
-  now: Date,
-  reason: string,
-): Promise<void> {
-  await db
-    .update(schema.watchedItems)
-    .set({ skipped: reason })
-    .where(
-      and(
-        eq(schema.watchedItems.worldId, where.worldId),
-        ...(where.actorId ? [eq(schema.watchedItems.actorId, where.actorId)] : []),
-        isNull(schema.watchedItems.contentId),
-        isNull(schema.watchedItems.skipped),
-        lte(schema.watchedItems.at, now),
-      ),
-    );
-}

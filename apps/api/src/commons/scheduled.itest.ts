@@ -6,7 +6,7 @@ import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { exportStudy } from "@truman3/study-export";
 import { deleteParticipant } from "@truman3/study-import";
 import { parse } from "csv-parse/sync";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CommonsTest, createCommonsTest } from "./testing.ts";
 import { writeDueItems } from "./watched.ts";
@@ -478,6 +478,12 @@ describe("in the export", () => {
         skipped: "its seat was paused",
       },
     ]);
+    // The codebook doesn't claim an unwritten item never will be: one may only be waiting.
+    const folder = mkdtempSync(path.join(tmpdir(), "truman-scheduled-codebook-"));
+    await exportStudy(t.db, lab.slug, folder);
+    const codebook = readFileSync(path.join(folder, "codebook.md"), "utf8");
+    rmSync(folder, { recursive: true, force: true });
+    expect(codebook).toContain("hadn't been written yet");
     const content = await exported(lab.slug, "content.csv");
     expect(content.find(({ watched }) => watched === "v-post")?.body).toBe("A rude post");
     expect(content.some(({ body: text }) => text === "That's not okay.")).toBe(true);
@@ -493,5 +499,101 @@ describe("in the export", () => {
         ({ body: text }) => text === "That's not okay.",
       ),
     ).toBe(false);
+  });
+});
+
+describe("resuming, on the real time", () => {
+  /** A world on the real time, with a seat, whose items come due an hour from now. */
+  async function realTime() {
+    const lab = await t.lab({ worlds: SCHEDULED, files: { "watched.csv": WATCHED } });
+    const call = t.commons((await lab.grant()).token);
+    await lab.launch();
+    const world = await body<World>(await call("POST", "/worlds", t.newWorld(lab.slug)));
+    const seat = await body<Seat>(
+      await call("POST", `/worlds/${world.id}/seats`, { username: "helper", kind: "resident" }),
+    );
+    const inAnHour = new Date(t.now().getTime() + HOUR).toISOString();
+    const rows = () =>
+      t.db.select().from(schema.watchedItems).where(eq(schema.watchedItems.worldId, world.id));
+    return { lab, call, world, seat, inAnHour, rows };
+  }
+
+  it("never writes what came due while its world was paused, though nobody looked then", async () => {
+    const { call, world, seat, inAnHour, rows } = await realTime();
+    await body(
+      await call("POST", `/seats/${seat.id}/placed`, { id: "v01", at: inAnHour, text: "hi" }),
+    );
+    await body(await call("POST", `/worlds/${world.id}/pause`));
+    t.setNow(new Date(t.now().getTime() + 2 * HOUR));
+    await body(await call("POST", `/worlds/${world.id}/resume`));
+    expect(await writeDueItems(t.db, world.id, t.now())).toBe(0);
+    expect(await rows()).toMatchObject([{ contentId: null, skipped: "its world was paused" }]);
+  });
+
+  it("writes what came due when resuming a world or seat that wasn't paused", async () => {
+    const { call, world, seat, inAnHour, rows } = await realTime();
+    await body(
+      await call("POST", `/seats/${seat.id}/placed`, { id: "v01", at: inAnHour, text: "hi" }),
+    );
+    await body(
+      await call("POST", `/worlds/${world.id}/scheduled`, {
+        items: [{ id: "v-post", at: inAnHour }],
+      }),
+    );
+    t.setNow(new Date(t.now().getTime() + 2 * HOUR));
+    await body(await call("POST", `/seats/${seat.id}/resume`));
+    await body(await call("POST", `/worlds/${world.id}/resume`));
+    const settled = await rows();
+    expect(settled.map(({ skipped }) => skipped)).toEqual([null, null]);
+    expect(settled.every(({ contentId }) => contentId !== null)).toBe(true);
+  });
+
+  it("writes an item placed during a pause for a time before it", async () => {
+    const { call, world, seat, rows } = await realTime();
+    await body(await call("POST", `/worlds/${world.id}/pause`));
+    const before = new Date(t.now().getTime() - HOUR).toISOString();
+    await body(
+      await call("POST", `/seats/${seat.id}/placed`, { id: "v01", at: before, text: "hi" }),
+    );
+    await body(await call("POST", `/worlds/${world.id}/resume`));
+    expect(await rows()).toMatchObject([{ skipped: null }]);
+    expect((await rows())[0]?.contentId).not.toBeNull();
+  });
+});
+
+describe("deleting a study", () => {
+  it("takes its watched items with it", async () => {
+    const lab = await t.lab({ worlds: SCHEDULED, files: { "watched.csv": WATCHED } });
+    const call = t.commons((await lab.grant()).token);
+    await lab.launch();
+    const world = await body<World>(await call("POST", "/worlds", t.newWorld(lab.slug)));
+    const seat = await body<Seat>(
+      await call("POST", `/worlds/${world.id}/seats`, { username: "helper", kind: "resident" }),
+    );
+    const at = new Date(t.now().getTime() - 1000).toISOString();
+    await body(await call("POST", `/seats/${seat.id}/placed`, { id: "v01", at, text: "hi" }));
+    await body(
+      await call("POST", `/worlds/${world.id}/scheduled`, { items: [{ id: "v-post", at }] }),
+    );
+    expect(await writeDueItems(t.db, world.id, t.now())).toBe(2);
+    await lab.stop();
+    expect(
+      (await lab.admin("PUT", `/admin/studies/${lab.studyId}/archived`, { archived: true })).status,
+    ).toBe(200);
+
+    await t.db.execute(sql`select delete_study(${lab.studyId}, 'test')`);
+
+    expect(
+      await t.db
+        .select()
+        .from(schema.watchedItems)
+        .where(eq(schema.watchedItems.worldId, world.id)),
+    ).toEqual([]);
+    expect(
+      await t.db
+        .select()
+        .from(schema.watchedScripts)
+        .where(eq(schema.watchedScripts.studyVersionId, lab.versionId)),
+    ).toEqual([]);
   });
 });

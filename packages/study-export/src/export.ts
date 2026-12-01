@@ -1441,7 +1441,7 @@ const FILE_DOCS: Record<string, [string, string][]> = {
     ["at", "When it was due, by the world's clock. What was written is stamped with this time"],
     [
       "written",
-      "true once it was written, as content_id. false if it never will be, and skipped says why: its seat or world was paused or gone when it came due",
+      "true once it was written, as content_id. false if it hadn't been written yet when you exported: skipped says why when it never will be, because its seat or world was paused or gone when it came due. An item is written the next time someone in its world loads a page after its time, so one with skipped empty was due but nothing had caught up yet",
     ],
   ],
   "context_notes.csv": [
