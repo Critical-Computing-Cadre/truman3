@@ -9,7 +9,7 @@ import { z } from "zod";
  * seat, votes, and motions), which Truman doesn't have: `about` says so, and nothing else in 0.3
  * changes what a platform without it does.
  */
-export const COMMONS_CONTRACT = "0.3";
+export const COMMONS_CONTRACT = "0.4";
 
 /** The most named values a world can carry. */
 export const MAX_WORLD_VALUES = 20;
@@ -186,6 +186,10 @@ export const RecordEvent = z.object({
   action: z.string(),
   class: CommonClass,
   target: z.object({ type: z.string(), id: z.string() }).optional(),
+  /** For a reply: what it replies to. */
+  inReplyTo: z.object({ type: z.string(), id: z.string() }).optional(),
+  /** Set on a placed or scheduled item the measures watch: the id it was given (ADR 120). */
+  watched: z.string().optional(),
   payload: z.record(z.string(), z.unknown()),
   /** What it made has since been withdrawn or removed, so its words aren't here. */
   wiped: z.boolean(),

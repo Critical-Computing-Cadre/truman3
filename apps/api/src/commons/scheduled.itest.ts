@@ -315,3 +315,78 @@ describe("in a world on the real time", () => {
     expect(row).toMatchObject({ contentId: null, skipped: "its seat was paused" });
   });
 });
+
+describe("in the record", () => {
+  type RecordEvent = {
+    action: string;
+    class: string;
+    actor: { pseudonym: string; kind: string };
+    target?: { type: string; id: string };
+    inReplyTo?: { type: string; id: string };
+    watched?: string;
+    at: string;
+  };
+  const recordOf = async (call: Awaited<ReturnType<typeof setUp>>["call"], worldId: string) =>
+    (
+      await body<{ events: RecordEvent[] }>(
+        await call("GET", `/worlds/${worldId}/record?limit=500`),
+      )
+    ).events;
+
+  it("marks placed and scheduled items as watched, by whose name they're under", async () => {
+    const { call, world, seat } = await setUp();
+    const at = hoursAfter(world.opensAt, 2);
+    await body(await call("POST", `/seats/${seat.id}/placed`, { id: "v01", at, text: "placed" }));
+    await body(
+      await call("POST", `/worlds/${world.id}/scheduled`, {
+        items: [
+          { id: "v-post", at },
+          { id: "v-comment", at },
+        ],
+      }),
+    );
+    await body(
+      await call("POST", `/worlds/${world.id}/clock`, { to: hoursAfter(world.opensAt, 3) }),
+    );
+    const watched = (await recordOf(call, world.id)).filter((event) => event.watched);
+    const byId = new Map(watched.map((event) => [event.watched, event]));
+    expect(byId.get("v01")).toMatchObject({
+      class: "write",
+      actor: { pseudonym: seat.pseudonym, kind: "resident" },
+    });
+    expect(byId.get("v01")?.at).toBe(at);
+    expect(byId.get("v-post")).toMatchObject({ class: "write", actor: { kind: "cast" } });
+    expect(byId.get("v-comment")).toMatchObject({ class: "reply", actor: { kind: "cast" } });
+    expect(byId.get("v-comment")?.inReplyTo?.type).toBe("content");
+  });
+
+  it("says a reply to a watched item replies to it", async () => {
+    const { call, world, seat } = await setUp();
+    await body(
+      await call("POST", `/worlds/${world.id}/scheduled`, {
+        items: [{ id: "v-post", at: hoursAfter(world.opensAt, 1) }],
+      }),
+    );
+    await body(
+      await call("POST", `/worlds/${world.id}/clock`, { to: hoursAfter(world.opensAt, 2) }),
+    );
+    const offense = (await recordOf(call, world.id)).find((event) => event.watched === "v-post");
+    const replied = await body<{ eventId: string }>(
+      await call("POST", `/seats/${seat.id}/act`, {
+        action: "comment",
+        input: { on: offense?.target?.id, text: "That's not okay." },
+        clientId: "client-objection-1",
+      }),
+    );
+    const reply = (await recordOf(call, world.id)).find(
+      (event) => event.target && event.action === "content.created" && event.inReplyTo,
+    );
+    expect(reply?.inReplyTo).toEqual(offense?.target);
+    expect(replied.eventId).toBeTruthy();
+  });
+
+  it("speaks contract 0.4", async () => {
+    const { call } = await setUp();
+    expect(await body(await call("GET", "/about"))).toMatchObject({ contract: "0.4" });
+  });
+});

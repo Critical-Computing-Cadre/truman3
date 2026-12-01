@@ -87,6 +87,22 @@ const simulatedWorld = (slug: string, opensIn = 24 * 365, more: Record<string, u
   t.newWorld(slug, { simulated: true, ...more }, opensIn);
 
 describe("a simulated world", () => {
+  it("lets a stand-in own a seat, named by its pseudonym", async () => {
+    const { lab, call } = await setUp();
+    const world = await body<World>(await call("POST", "/worlds", simulatedWorld(lab.slug)));
+    const person = await body<{ pseudonym: string }>(
+      await call("POST", `/worlds/${world.id}/seats`, { username: "neighbour", kind: "stand-in" }),
+    );
+    const delegate = await body<{ owner?: string }>(
+      await call("POST", `/worlds/${world.id}/seats`, {
+        username: "delegate",
+        kind: "resident",
+        owner: person.pseudonym,
+      }),
+    );
+    expect(delegate.owner).toBe(person.pseudonym);
+  });
+
   it("starts at its opening time, open, and stays there whatever the real time does", async () => {
     const { lab, call } = await setUp();
     const asked = simulatedWorld(lab.slug);
