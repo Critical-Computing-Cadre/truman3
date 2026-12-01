@@ -43,6 +43,36 @@ describe("studySettingsSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  it("takes whose reactions count and a score to fold comments below, study-wide and per condition", () => {
+    const { feed, conditions } = study({
+      settings: settings({
+        feed: { ranker: "chronological", reactions: "own", foldBelow: -3 },
+        conditions: {
+          assignment: { method: "uniform" },
+          arms: [{ key: "a", feed: { reactions: "everyone", foldBelow: 0 } }],
+        },
+      }),
+    }).settings;
+
+    expect(feed.reactions).toBe("own");
+    expect(feed.foldBelow).toBe(-3);
+    expect(conditions.arms[0]?.feed).toEqual({ reactions: "everyone", foldBelow: 0 });
+  });
+
+  it("refuses an unknown choice of whose reactions count, and a fold line that isn't whole", () => {
+    for (const feed of [
+      { ranker: "chronological", reactions: "maybe" },
+      { ranker: "chronological", foldBelow: 1.5 },
+    ]) {
+      const result = studyDefinitionSchema.safeParse({
+        settings: settings({ feed }),
+        actors: [],
+        posts: [],
+      });
+      expect(result.success).toBe(false);
+    }
+  });
+
   it("requires the researcher to choose an assignment method", () => {
     const result = studyDefinitionSchema.safeParse({
       settings: settings({ conditions: { arms: [{ key: "a" }] } }),
