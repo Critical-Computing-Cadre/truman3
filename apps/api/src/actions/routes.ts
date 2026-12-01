@@ -31,7 +31,6 @@ import { and, count, eq, inArray, isNull, lte, or } from "drizzle-orm";
 import { catchUp, nthOf, onParticipantAct } from "../director/director.ts";
 import {
   buildFeed,
-  castKarma,
   contentTimeMs,
   hiddenByBan,
   loadBans,
@@ -40,8 +39,8 @@ import {
   loadRemovals,
   loadSpacesFor,
   mediaUrl,
-  participantKarma,
   pictureUrlOf,
+  profileKarma,
 } from "../feed/build.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import {
@@ -2422,16 +2421,7 @@ export function createActionRoutes({
     const karma = isOff(context, "karma")
       ? {}
       : {
-          karma:
-            actor.id === context.actorId
-              ? await participantKarma(db, context, clock())
-              : castKarma(
-                  context.settings,
-                  context.conditionKey,
-                  actor.username,
-                  profile.karma,
-                  clock().getTime() - context.worldStartedAt.getTime(),
-                ),
+          karma: await profileKarma(db, context, clock(), actor),
         };
     return c.json(
       {

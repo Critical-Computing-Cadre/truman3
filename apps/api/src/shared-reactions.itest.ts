@@ -50,6 +50,7 @@ interface StudyOptions {
   worlds?: string;
   feed?: string;
   features?: string;
+  template?: string;
   /** More platform settings, each starting with a newline and two spaces. */
   platform?: string;
   extra?: Record<string, string>;
@@ -61,6 +62,7 @@ async function study({
   feed = "",
   features = "",
   platform = "",
+  template = "forum",
   extra = {},
 }: StudyOptions = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "truman-reactions-"));
@@ -80,7 +82,7 @@ conditions:
 ${worlds}
 platform:
   style: text
-  template: forum
+  template: ${template}
   features: { votes: true, likes: true, spaces: false${features} }${platform}
 feed: { ranker: top${feed.includes("commentOrder") ? "" : ", commentOrder: top"}${feed} }
 flow: [{ step: feed }, { step: exit }]
@@ -167,6 +169,9 @@ async function join(slug: string) {
     commentOn: async (id: string, body: string) =>
       ((await (await ok("POST", `/content/${id}/comments`, { body })).json()) as { id: string }).id,
     unfold: (id: string) => call("POST", `/content/${id}/unfold`, meta()),
+    profile: (username: string) =>
+      json<{ karma?: number; posts: Post[] }>("GET", `/actors/${username}`),
+    username: async () => (await json<{ username: string }>("GET", "/me")).username,
     karma: async () => (await json<{ karma?: number }>("GET", "/me")).karma,
     write: async (title: string, body: string) => {
       const form = new FormData();
@@ -455,5 +460,41 @@ describe("folding comments below a score", () => {
     const slug = await study({ worlds: "" });
     await (await join(slug)).feed();
     expect((await impressionsOf(slug)).every((row) => row.reactions === "")).toBe(true);
+  });
+});
+
+describe("a profile page", () => {
+  it("counts reactions by the study's setting, as the feed does", async () => {
+    const own = await pair({ feed: ", reactions: own" });
+    const ownPost = await own.ann.byBody("first post");
+    await own.cal.vote(ownPost.id, "up");
+    const ownProfile = await own.ann.profile("bob");
+    expect(ownProfile.posts.find(({ id }) => id === ownPost.id)?.ups).toBe(5);
+
+    const everyone = await pair();
+    const post = await everyone.ann.byBody("first post");
+    await everyone.cal.vote(post.id, "up");
+    const profile = await everyone.ann.profile("bob");
+    expect(profile.posts.find(({ id }) => id === post.id)?.ups).toBe(6);
+  });
+
+  it("shows another member's karma as their comments do", async () => {
+    const { ann, cal } = await pair({ platform: "\n  startingKarma: 10" });
+    const p1 = await ann.byBody("first post");
+    const mine = await ann.commentOn(p1.id, "Ann's comment");
+    await cal.vote(mine, "up");
+
+    expect((await cal.profile(await ann.username())).karma).toBe(11);
+  });
+});
+
+describe("folding outside Forum", () => {
+  it("marks nothing folded where the layout doesn't fold", async () => {
+    const slug = await study({ worlds: "", template: "classic", feed: ", foldBelow: 5" });
+    const ann = await join(slug);
+
+    const p1 = await ann.byBody("first post");
+    expect(p1.comments.length).toBeGreaterThan(0);
+    expect(p1.comments.every(({ folded }) => folded === undefined)).toBe(true);
   });
 });

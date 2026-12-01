@@ -16,6 +16,7 @@ import {
   featuresFor,
   hasHashtag,
   isFolded,
+  layoutFor,
   linkDomain,
   type PostTag,
   type StudySettings,
@@ -324,6 +325,14 @@ export async function participantKarma(
   return participantKarmaBase(context, now) + (votes.get(context.actorId) ?? 0);
 }
 
+/**
+ * Whether everyone's reactions count for this person, from the study and their condition. Not from
+ * a page's own feed settings, such as a profile's, which leave this out.
+ */
+export function everyoneCounts(context: ParticipantContext): boolean {
+  return countsEveryone(context.worldMode, feedSettingsFor(context.settings, context.conditionKey));
+}
+
 /** How to work out the karma shown beside each author in a feed. */
 async function karmaFor(db: Database, context: ParticipantContext, now: Date, everyone: boolean) {
   const votes = await karmaVotes(db, context, now);
@@ -341,6 +350,35 @@ async function karmaFor(db: Database, context: ParticipantContext, now: Date, ev
 /** Whether an actor is a member of a world rather than its cast: a participant or a seat. */
 function isMember(driver: string | undefined): boolean {
   return (MEMBER_DRIVERS as readonly (string | undefined)[]).includes(driver);
+}
+
+/** Someone's karma, worked out the same beside what they wrote and on their profile. */
+function karmaOf(
+  karma: {
+    viewer: number;
+    cast: (username: string, written?: number) => number;
+    member?: ((actorId: string) => number) | undefined;
+  },
+  actor: FeedActor,
+  viewerActorId: string,
+): number {
+  if (actor.id === viewerActorId) {
+    return karma.viewer;
+  }
+  if (karma.member && isMember(actor.driver)) {
+    return karma.member(actor.id);
+  }
+  return karma.cast(actor.username, (actor.profile as ActorProfile).karma);
+}
+
+/** The karma shown for someone on their profile, the same as beside what they wrote. */
+export async function profileKarma(
+  db: Database,
+  context: ParticipantContext,
+  now: Date,
+  actor: FeedActor,
+): Promise<number> {
+  return karmaOf(await karmaFor(db, context, now, everyoneCounts(context)), actor, context.actorId);
 }
 
 /** Someone in the cast's karma: what the study wrote, plus scripted changes so far. */
@@ -1008,12 +1046,7 @@ export async function shapeFeedPosts({
       ...(flair ? { flair } : {}),
       ...(karma
         ? {
-            karma:
-              actor.id === viewerActorId
-                ? karma.viewer
-                : karma.member && isMember(actor.driver)
-                  ? karma.member(actor.id)
-                  : karma.cast(actor.username, profile.karma),
+            karma: karmaOf(karma, actor, viewerActorId),
           }
         : {}),
     };
@@ -1548,7 +1581,9 @@ export async function buildFeed(
   }
   // In a shared world, everyone else's votes and likes count too (ADR 119). This person's own come
   // from their state below. Someone banned stops counting.
-  const everyone = countsEveryone(context.worldMode, conditionSettings);
+  // From the study and condition, since a page's own settings (a profile's) leave these out.
+  const everyone = everyoneCounts(context);
+  const studyFeed = feedSettingsFor(context.settings, context.conditionKey);
   const memberReactions: MemberReactions = everyone
     ? await loadMemberReactions(db, context.worldId, context.actorId)
     : { rows: [] };
@@ -1636,7 +1671,8 @@ export async function buildFeed(
     mutedThreadIds: features.threadMuting ? state.mutedThreadIds : new Set(),
     pollChoices: state.pollChoices,
     memberPolls: memberPollCounts(memberReactions, memberCounts),
-    foldBelow: conditionSettings.foldBelow,
+    // Only Forum draws a fold, so only Forum folds, and the record says so (ADR 119).
+    foldBelow: layoutFor(context.settings) === "forum" ? studyFeed.foldBelow : undefined,
     viewerFlair: new Map(spaces.flatMap(({ id, flair }) => (flair ? [[id, flair]] : []))),
     canSeeOriginal: (row) => {
       const inVisibleSpace = !spacesOn || !row.spaceId || visibleSpaces.has(row.spaceId);
