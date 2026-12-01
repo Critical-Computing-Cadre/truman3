@@ -1,0 +1,295 @@
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createTestDatabase } from "@truman3/db/testing";
+import { createStorage, storageConfigFromEnv } from "@truman3/storage";
+import { importStudyFolder, withdrawParticipant } from "@truman3/study-import";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "./app.ts";
+
+/**
+ * Everyone's reactions count in a shared world (ADR 119): what one member does to a post or
+ * comment moves what the others see.
+ */
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let app: ReturnType<typeof createApp>;
+const storage = createStorage(storageConfigFromEnv());
+const dirs: string[] = [];
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+  await storage.ensureBucket();
+  app = createApp({
+    pingDatabase: database.ping,
+    db: database.db,
+    storage,
+    mediaPublicUrl: "http://media.test",
+    getClientIp: () => undefined,
+    secureCookies: false,
+  });
+});
+
+afterAll(async () => {
+  for (const dir of dirs) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  storage.close();
+  await database.destroy();
+});
+
+const meta = () => ({ clientEventId: randomUUID(), occurredAt: new Date().toISOString() });
+
+interface StudyOptions {
+  /** Leave out for a world per person. */
+  worlds?: string;
+  feed?: string;
+  features?: string;
+  extra?: Record<string, string>;
+}
+
+/** A Forum study with two posts and, on the first, two comments, each pair scored alike. */
+async function study({
+  worlds = "worlds: { size: 2, waitMinutes: 10 }",
+  feed = "",
+  features = "",
+  extra = {},
+}: StudyOptions = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), "truman-reactions-"));
+  dirs.push(dir);
+  const slug = `reactions-${randomUUID().slice(0, 8)}`;
+  const files: Record<string, string> = {
+    "study.yaml": `
+schemaVersion: 1
+slug: ${slug}
+title: Reactions
+site: { name: Commons }
+length: { days: 1 }
+entry: { idParam: PID, idLabel: ID, source: test }
+conditions:
+  assignment: { method: uniform }
+  arms: [{ key: a }]
+${worlds}
+platform:
+  style: text
+  template: forum
+  features: { votes: true, likes: true, spaces: false${features} }
+feed: { ranker: top${feed.includes("commentOrder") ? "" : ", commentOrder: top"}${feed} }
+flow: [{ step: feed }, { step: exit }]
+`,
+    "actors.csv": "username,name\nbob,Bob\n",
+    "posts.csv":
+      "id,title,body,actor,likes,ups,downs,time\np1,First,first post,bob,3,5,0,-2:00\np2,Second,second post,bob,3,5,0,-1:00\n",
+    "comments.csv":
+      "id,body,actor,postID,ups,downs,time\nc1,first comment,bob,p1,2,0,-0:50\nc2,second comment,bob,p1,2,0,-0:40\n",
+    ...extra,
+  };
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(path.join(dir, name), text);
+  }
+  const imported = await importStudyFolder(database.db, storage, dir, { launch: true });
+  if (imported.status === "failed") {
+    throw new Error(imported.issues.map((issue) => issue.message).join("\n"));
+  }
+  return slug;
+}
+
+interface Votable {
+  id: string;
+  body: string;
+  ups: number;
+  downs: number;
+  likes: number;
+  vote: string | null;
+}
+type Post = Votable & { repostedBy?: { isViewer: boolean }; comments: Votable[] };
+
+async function join(slug: string) {
+  const externalId = randomUUID();
+  const response = await app.request(`/studies/${slug}/enter`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ externalId }),
+  });
+  const cookie = (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+  const call = (method: string, url: string, body?: object) =>
+    app.request(url, {
+      method,
+      headers: { "content-type": "application/json", cookie },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const json = async <T>(method: string, url: string, body?: object) =>
+    (await (await call(method, url, body)).json()) as T;
+  const feed = async (query = "") => (await json<{ posts: Post[] }>("GET", `/feed${query}`)).posts;
+  const byBody = async (body: string) => {
+    const found = (await feed()).find((post) => post.body === body);
+    if (!found) throw new Error(`No post "${body}"`);
+    return found;
+  };
+  /** A post's own page, where its comments are. */
+  const page = async (postId: string) => {
+    const [found] = await feed(`?surface=post&post=${postId}`);
+    if (!found) throw new Error(`No page for ${postId}`);
+    return found;
+  };
+  const ok = async (method: string, url: string, body: object) => {
+    const response = await call(method, url, { ...meta(), ...body });
+    expect(response.status, `${method} ${url}`).toBe(200);
+    return response;
+  };
+  return {
+    externalId,
+    json,
+    feed,
+    byBody,
+    page,
+    vote: (id: string, value: "up" | "down" | null) => ok("POST", `/content/${id}/vote`, { value }),
+    like: (id: string, active: boolean) => ok("POST", `/content/${id}/like`, { active }),
+    write: async (title: string, body: string) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ ...meta(), title, body })) {
+        form.set(key, value);
+      }
+      const made = await app.request("/posts", { method: "POST", headers: { cookie }, body: form });
+      expect(made.status).toBe(200);
+      return ((await made.json()) as { id: string }).id;
+    },
+  };
+}
+
+/** Two people in one world. */
+async function pair(options: StudyOptions = {}) {
+  const slug = await study(options);
+  const ann = await join(slug);
+  const cal = await join(slug);
+  return { slug, ann, cal };
+}
+
+const comment = (post: Post, body: string) => {
+  const found = post.comments.find((item) => item.body === body);
+  if (!found) throw new Error(`No comment "${body}"`);
+  return found;
+};
+
+describe("everyone's votes and likes in a shared world", () => {
+  it("one person's downvote moves a comment for the other", async () => {
+    for (const order of ["top", "best"]) {
+      const { ann, cal } = await pair({ feed: `, commentOrder: ${order}` });
+      const p1 = await ann.byBody("first post");
+      const c1 = comment(await ann.page(p1.id), "first comment");
+
+      await cal.vote(c1.id, "down");
+
+      const seen = await ann.page(p1.id);
+      expect(comment(seen, "first comment").downs, order).toBe(1);
+      expect(
+        seen.comments.map(({ body }) => body),
+        order,
+      ).toEqual(["second comment", "first comment"]);
+    }
+  });
+
+  it("one person's upvote moves a post up for the other under top", async () => {
+    const { ann, cal } = await pair();
+    const p2 = await cal.byBody("second post");
+
+    await cal.vote(p2.id, "up");
+
+    const seen = await ann.feed();
+    expect(seen.find(({ id }) => id === p2.id)?.ups).toBe(6);
+    expect(seen.map(({ body }) => body).slice(0, 2)).toEqual(["second post", "first post"]);
+  });
+
+  it("a vote taken back or switched changes the other's count at once", async () => {
+    const { ann, cal } = await pair();
+    const p1 = await cal.byBody("first post");
+
+    await cal.vote(p1.id, "up");
+    expect(await ann.byBody("first post")).toMatchObject({ ups: 6, downs: 0, vote: null });
+    await cal.vote(p1.id, "down");
+    expect(await ann.byBody("first post")).toMatchObject({ ups: 5, downs: 1 });
+    await cal.vote(p1.id, null);
+    expect(await ann.byBody("first post")).toMatchObject({ ups: 5, downs: 0 });
+  });
+
+  it("a like counts once for everyone, and an unlike takes it back", async () => {
+    const { ann, cal } = await pair();
+    const mine = await ann.write("Mine", "Ann's post");
+
+    await cal.like(mine, true);
+    expect((await ann.byBody("Ann's post")).likes).toBe(1);
+    expect((await cal.byBody("Ann's post")).likes).toBe(1);
+
+    await cal.like(mine, false);
+    expect((await ann.byBody("Ann's post")).likes).toBe(0);
+    expect((await cal.byBody("Ann's post")).likes).toBe(0);
+  });
+
+  it("a like on the cast's post counts for the other too", async () => {
+    const { ann, cal } = await pair();
+    const p1 = await cal.byBody("first post");
+
+    await cal.like(p1.id, true);
+
+    expect((await ann.byBody("first post")).likes).toBe(4);
+    expect((await cal.byBody("first post")).likes).toBe(4);
+  });
+
+  it("a repost ranks by the votes on what it passes along", async () => {
+    const { ann, cal } = await pair({ features: ", reposts: true" });
+    const p1 = await ann.byBody("first post");
+    await ann.json("POST", `/content/${p1.id}/repost`, { ...meta(), active: true });
+
+    await cal.vote(p1.id, "up");
+
+    const seen = await ann.feed();
+    const repost = seen.findIndex((post) => post.repostedBy?.isViewer);
+    expect(seen[repost]?.ups).toBe(6);
+    // It ranks above the post Cal didn't vote on.
+    expect(repost).toBeLessThan(seen.findIndex(({ body }) => body === "second post"));
+  });
+
+  it("with reactions: own, nobody else's reactions show", async () => {
+    const { ann, cal } = await pair({ feed: ", reactions: own" });
+    const p1 = await ann.byBody("first post");
+    const c1 = comment(await ann.page(p1.id), "first comment");
+
+    await cal.vote(c1.id, "down");
+    await cal.vote(p1.id, "up");
+    await cal.like(p1.id, true);
+
+    expect(comment(await ann.page(p1.id), "first comment").downs).toBe(0);
+    expect(await ann.byBody("first post")).toMatchObject({ ups: 5, likes: 3 });
+    // Their own still shows for them.
+    expect(await cal.byBody("first post")).toMatchObject({ ups: 6, likes: 4 });
+  });
+
+  it("someone who withdraws takes their votes with them", async () => {
+    const { slug, ann, cal } = await pair();
+    const p1 = await ann.byBody("first post");
+    await cal.vote(p1.id, "down");
+    expect((await ann.byBody("first post")).downs).toBe(1);
+
+    const result = await withdrawParticipant(database.db, storage, {
+      slug,
+      externalId: cal.externalId,
+      reason: "asked to",
+      requestedBy: "test",
+    });
+    expect(result.status).toBe("withdrawn");
+
+    expect((await ann.byBody("first post")).downs).toBe(0);
+  });
+
+  it("a world of one behaves as before", async () => {
+    const slug = await study({ worlds: "" });
+    const ann = await join(slug);
+    const p1 = await ann.byBody("first post");
+
+    await ann.vote(p1.id, "up");
+    await ann.like(p1.id, true);
+
+    expect(await ann.byBody("first post")).toMatchObject({ ups: 6, likes: 4, vote: "up" });
+  });
+});

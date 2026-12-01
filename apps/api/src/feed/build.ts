@@ -1,6 +1,7 @@
 import {
   type Attachment,
   type CommentSort,
+  countsEveryone,
   type FeatureSet,
   type FeedAttachment,
   type FeedAuthor,
@@ -30,8 +31,14 @@ import {
   feedSettingsFor,
   placeAds,
 } from "@truman3/feed";
-import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { type ParticipantContext, theirEvents } from "../participants/session.ts";
+import {
+  addMemberCounts,
+  loadMemberReactions,
+  MEMBER_NOTIFIER_DRIVERS,
+  type MemberReactions,
+} from "./member-reactions.ts";
 
 type ContentRow = typeof schema.content.$inferSelect;
 
@@ -1440,11 +1447,14 @@ export async function buildFeed(
       dueAt: schema.notifications.dueAt,
     })
     .from(schema.notifications)
+    .innerJoin(schema.actors, eq(schema.actors.id, schema.notifications.actorId))
     .where(
       and(
         eq(schema.notifications.worldId, context.worldId),
         inArray(schema.notifications.type, ["like", "up", "down"]),
         lte(schema.notifications.dueAt, now),
+        // What a member did only tells its author. Their reactions are counted from what's stored.
+        notInArray(schema.actors.driver, [...MEMBER_NOTIFIER_DRIVERS]),
       ),
     );
   const scriptedCounts = new Map<string, number>();
@@ -1457,8 +1467,18 @@ export async function buildFeed(
     const key = `${type}:${contentId}`;
     scriptedCounts.set(key, (scriptedCounts.get(key) ?? 0) + 1);
   }
+  // In a shared world, everyone else's votes and likes count too (ADR 119). This person's own come
+  // from their state below. Someone banned stops counting.
+  const everyone = countsEveryone(context.worldMode, conditionSettings);
+  const memberReactions: MemberReactions = everyone
+    ? await loadMemberReactions(db, context.worldId, context.actorId)
+    : { rows: [] };
+  addMemberCounts(scriptedCounts, memberReactions, (actorId, contentId) => {
+    const target = rowsById.get(contentId);
+    return !(target && bannedAt(bans, actorId, postOf(target).spaceId, now.getTime()));
+  });
 
-  /** Scripted votes so far and this person's own, on top of what the study wrote. */
+  /** Scripted votes so far, other members' and this person's own, on top of what the study wrote. */
   const votesOf = (written: ContentRow) => {
     // A repost ranks by the post it passes along.
     const row = rootOf(written);
