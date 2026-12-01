@@ -111,6 +111,7 @@ export type FileTables = Pick<
   | "comments"
   | "reactions"
   | "removals"
+  | "watched"
   | "labels"
   | "stories"
   | "chat"
@@ -221,6 +222,16 @@ export function itemsFromTables(
       kind: "story" as const,
       provenanceKey: null,
       data: { ...withoutSource(story), actorId: actorId(actor) },
+    })),
+    ...tables.watched.map(({ actor, on, id, ...item }) => ({
+      kind: "watched" as const,
+      provenanceKey: null,
+      data: {
+        ...withoutSource(item),
+        ref: id,
+        actorId: actorId(actor),
+        ...(on ? { targetId: ids.posts.get(on) as string } : {}),
+      },
     })),
     ...tables.contextNotes.map(({ post, ...note }) => ({
       kind: "contextNote" as const,

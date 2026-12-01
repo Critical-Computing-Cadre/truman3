@@ -1808,6 +1808,7 @@ export const draftItems = pgTable(
         "comment",
         "reaction",
         "removal",
+        "watched",
         "label",
         "flagAnswer",
         "ban",

@@ -319,6 +319,29 @@ describe("sheets for a draft", () => {
     });
   });
 
+  it("adds the study's own watched items, by who says them and the post one is on", async () => {
+    const team = await lab();
+    const draftId = await team.draft("photo");
+    const response = await team.send(`/admin/drafts/${draftId}/sheets`, {
+      "actors.csv": PLAIN_ACTORS,
+      "posts.csv": "id,actor,time,body\np1,ann,-2:00,Up the lake trail\n",
+      "watched.csv": "id,actor,body,on\nv01,bob,A rude comment,p1\nv02,ann,A rude post,\n",
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ added: { watched: 2 } });
+    const actors = await itemsOf(draftId, "actor");
+    const idOf = (username: string) =>
+      actors.find(({ data }) => (data as { username: string }).username === username)?.id;
+    const [post] = await itemsOf(draftId, "post");
+    const watched = (await itemsOf(draftId, "watched")).map(({ data }) => data);
+    expect(watched).toEqual(
+      expect.arrayContaining([
+        { ref: "v01", actorId: idOf("bob"), body: "A rude comment", targetId: post?.id },
+        { ref: "v02", actorId: idOf("ann"), body: "A rude post" },
+      ]),
+    );
+  });
+
   it("adds stories with their pictures", async () => {
     const team = await lab();
     const draftId = await team.draft("photo");

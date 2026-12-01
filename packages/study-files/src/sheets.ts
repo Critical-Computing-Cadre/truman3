@@ -5,6 +5,7 @@ import {
   type LayoutKey,
   layoutFor,
   type StudySettings,
+  scheduledOn,
 } from "@truman3/core";
 import { stringify } from "csv-stringify/sync";
 
@@ -19,6 +20,7 @@ export const UPLOAD_SHEETS = [
   "stories.csv",
   "context-notes.csv",
   "removals.csv",
+  "watched.csv",
   "labels.csv",
   "flag-answers.csv",
   "report-answers.csv",
@@ -42,6 +44,8 @@ interface Sheet {
   for?: readonly FeatureKey[];
   /** The kinds of site that have it. Without these, every kind does. */
   layouts?: readonly LayoutKey[];
+  /** Only for a study that turns on the scheduled door (ADR 120). */
+  scheduled?: true;
   columns: readonly Column[];
   /** Rows that show what goes where. Together, they make a small study that checks out. */
   examples: readonly Record<string, string>[];
@@ -295,6 +299,19 @@ const SHEETS: Record<UploadSheet, Sheet> = {
     ],
     examples: [{ on: "comment", target: "c1", actor: "mods", time: "1:00", reason: "Off topic" }],
   },
+  "watched.csv": {
+    about:
+      "The study's own watched items: words someone in the cast says when a world schedules them, and never otherwise. on makes one a comment on a post.",
+    scheduled: true,
+    columns: [
+      { name: "id" },
+      { name: "actor" },
+      { name: "body" },
+      { name: "title", for: ["titles"] },
+      { name: "on" },
+    ],
+    examples: [{ id: "v01", actor: "ann", body: "Nobody asked you.", on: "p1" }],
+  },
   "labels.csv": {
     about: "A moderator labeling a post or comment, such as Spam. hides covers it until Show.",
     for: ["labels"],
@@ -414,6 +431,8 @@ const SHEETS: Record<UploadSheet, Sheet> = {
 export interface SheetPlatform {
   features: FeatureSet;
   layout: LayoutKey;
+  /** Whether the study turns on the scheduled door (ADR 120). */
+  scheduled?: boolean;
 }
 
 /** What's on anywhere in the study, in any condition, and its layout. */
@@ -426,7 +445,7 @@ export function sheetPlatform(settings: StudySettings): SheetPlatform {
   const features = Object.fromEntries(
     Object.keys(first).map((key) => [key, [first, ...rest].some((set) => set[key as FeatureKey])]),
   ) as FeatureSet;
-  return { features, layout: layoutFor(settings) };
+  return { features, layout: layoutFor(settings), scheduled: scheduledOn(settings) };
 }
 
 const on = (keys: readonly FeatureKey[] | undefined, { features }: SheetPlatform) =>
@@ -443,6 +462,7 @@ export function sheetsFor(platform: SheetPlatform): UploadSheet[] {
   return UPLOAD_SHEETS.filter(
     (sheet) =>
       on(SHEETS[sheet].for, platform) &&
+      (!SHEETS[sheet].scheduled || platform.scheduled === true) &&
       (!SHEETS[sheet].layouts || SHEETS[sheet].layouts.includes(platform.layout)),
   );
 }

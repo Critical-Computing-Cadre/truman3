@@ -228,6 +228,15 @@ export const itemDataSchemas = {
     ask: z.string().min(1).max(200).optional(),
     ...targeting,
   }),
+  /** One of the study's own watched items, from watched.csv (ADR 120). */
+  watched: z.strictObject({
+    ref: z.string().min(1).max(100),
+    actorId: z.uuid(),
+    body: z.string().min(1).max(5000),
+    title: z.string().min(1).optional(),
+    /** A post to make it a comment on. */
+    targetId: z.uuid().optional(),
+  }),
   removal: z.strictObject({
     on: z.enum(["post", "comment"]),
     targetId: z.uuid(),
@@ -245,6 +254,7 @@ export type PostData = z.infer<typeof itemDataSchemas.post>;
 export type CommentData = z.infer<typeof itemDataSchemas.comment>;
 export type ReactionData = z.infer<typeof itemDataSchemas.reaction>;
 export type RemovalData = z.infer<typeof itemDataSchemas.removal>;
+export type WatchedData = z.infer<typeof itemDataSchemas.watched>;
 export type LabelData = z.infer<typeof itemDataSchemas.label>;
 export type FlagAnswerData = z.infer<typeof itemDataSchemas.flagAnswer>;
 export type BanData = z.infer<typeof itemDataSchemas.ban>;
