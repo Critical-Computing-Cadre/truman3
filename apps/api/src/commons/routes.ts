@@ -676,7 +676,12 @@ export function createCommonsRoutes(
     if (!world || !context) {
       return { refusal: refuse(c, 404, "not-found", NO_SUCH_SEAT) };
     }
-    return { seat, world, context, catalog: catalogFor(context.settings, context.conditionKey) };
+    return {
+      seat,
+      world,
+      context,
+      catalog: catalogFor(context.settings, context.conditionKey, context.seat?.kind),
+    };
   }
 
   app.openapi(catalogRoute, async (c) => {

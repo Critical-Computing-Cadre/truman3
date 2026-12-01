@@ -1,5 +1,7 @@
 import { schema } from "@truman3/db";
-import { eq } from "drizzle-orm";
+import { createStorage, storageConfigFromEnv } from "@truman3/storage";
+import { deleteParticipant } from "@truman3/study-import";
+import { desc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CommonsTest, createCommonsTest } from "./testing.ts";
 
@@ -9,10 +11,12 @@ import { type CommonsTest, createCommonsTest } from "./testing.ts";
  */
 
 let t: CommonsTest;
+const storage = createStorage(storageConfigFromEnv());
 beforeAll(async () => {
   t = await createCommonsTest();
 });
 afterAll(async () => {
+  storage.close();
   await t.destroy();
 });
 
@@ -30,6 +34,13 @@ type Vote = {
   voters: number;
   counts: Record<string, Record<string, number>>;
   only?: string[];
+};
+
+type CommunityView = {
+  name: string;
+  residents: { username: string }[];
+  votes: { id: string; state: string; mine: Record<string, string>; counts?: object }[];
+  motions: { id: string }[];
 };
 
 const refused = async (response: Response, status: number, error: string) => {
@@ -75,19 +86,42 @@ async function setUp(worlds = CIVIC) {
     await call("POST", "/join-links", { worldIds: [world.id], fill: "balanced" }),
   );
   const code = new URL(link.url).searchParams.get("w") as string;
-  /** Someone who joins the world, with their pseudonym. */
+  /** Someone who joins the world, with their pseudonym, and a way to call the site as them. */
   const person = async () => {
     const someone = await t.person(lab.slug, code);
-    const [membership] = await t.db
+    const [newest] = await t.db
       .select({ participantId: schema.worldMemberships.participantId })
       .from(schema.worldMemberships)
       .where(eq(schema.worldMemberships.worldId, world.id))
-      .orderBy(schema.worldMemberships.joinedAt);
-    const all = await t.db
-      .select({ participantId: schema.worldMemberships.participantId })
-      .from(schema.worldMemberships)
-      .where(eq(schema.worldMemberships.worldId, world.id));
-    return { ...someone, pseudonym: (all.at(-1) ?? membership)?.participantId as string };
+      .orderBy(desc(schema.worldMemberships.joinedAt))
+      .limit(1);
+    const send = (method: string, url: string, payload?: object) =>
+      t.app.request(url, {
+        method,
+        headers: { "content-type": "application/json", cookie: someone.cookie },
+        ...(payload
+          ? {
+              body: JSON.stringify({
+                clientEventId: crypto.randomUUID(),
+                occurredAt: t.now().toISOString(),
+                ...payload,
+              }),
+            }
+          : {}),
+      });
+    const choose = (voteId: string, itemId: string, choiceId: string) =>
+      send("POST", `/votes/${voteId}/choose`, { itemId, choiceId });
+    const raise = (motionId: string) => send("POST", `/motions/${motionId}/raise`, {});
+    const community = async () =>
+      (await body<CommunityView>(await send("GET", "/community"))) as CommunityView;
+    return {
+      ...someone,
+      pseudonym: newest?.participantId as string,
+      send,
+      choose,
+      raise,
+      community,
+    };
   };
   return { lab, call, world, seat, person };
 }
@@ -267,6 +301,253 @@ describe("a study without the civic door", () => {
       await call("POST", `/worlds/${world.id}/motions`, { motions: [] }),
     ]) {
       await refused(response, 422, "invalid");
+    }
+  });
+});
+
+describe("people voting and raising motions", () => {
+  type Event = {
+    action: string;
+    class: string;
+    actor: { pseudonym: string; kind: string };
+    target?: { type: string; id: string };
+    payload: Record<string, unknown>;
+  };
+  const recordOf = async (call: Awaited<ReturnType<typeof setUp>>["call"], worldId: string) =>
+    (await body<{ events: Event[] }>(await call("GET", `/worlds/${worldId}/record?limit=500`)))
+      .events;
+  const readVote = async (
+    call: Awaited<ReturnType<typeof setUp>>["call"],
+    worldId: string,
+    id: string,
+  ) => body<Vote>(await call("GET", `/worlds/${worldId}/votes/${id}`));
+
+  it("counts each person's latest choice, and records each choice", async () => {
+    const { call, world, person } = await setUp();
+    const vote = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    const a = await person();
+    const b = await person();
+    expect((await a.choose(vote.id, "rate", "one")).status).toBe(200);
+    expect((await a.choose(vote.id, "tag", "yes")).status).toBe(200);
+    expect((await b.choose(vote.id, "rate", "one")).status).toBe(200);
+    let read = await readVote(call, world.id, vote.id);
+    expect(read.voters).toBe(2);
+    expect(read.counts).toEqual({ rate: { two: 0, one: 2 }, tag: { no: 0, yes: 1 } });
+    expect((await b.choose(vote.id, "rate", "two")).status).toBe(200);
+    read = await readVote(call, world.id, vote.id);
+    expect(read.voters).toBe(2);
+    expect(read.counts.rate).toEqual({ two: 1, one: 1 });
+
+    const cast = (await recordOf(call, world.id)).filter((event) => event.class === "vote");
+    expect(cast[0]).toMatchObject({
+      action: "vote.cast",
+      actor: { pseudonym: a.pseudonym, kind: "participant" },
+      target: { type: "vote", id: vote.id },
+      payload: { voteId: vote.id, itemId: "rate", choiceId: "one" },
+    });
+  });
+
+  it("refuses a choice or item the vote doesn't have, and counts nothing", async () => {
+    const { call, world, person } = await setUp();
+    const vote = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    const a = await person();
+    expect((await a.choose(vote.id, "rate", "ten")).status).toBe(422);
+    expect((await a.choose(vote.id, "colour", "one")).status).toBe(422);
+    expect((await readVote(call, world.id, vote.id)).voters).toBe(0);
+  });
+
+  it("never lets a resident vote or raise a motion", async () => {
+    const { call, world, seat } = await setUp();
+    const vote = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    await body(
+      await call("POST", `/worlds/${world.id}/motions`, { motions: [{ id: "m", title: "M" }] }),
+    );
+    const catalog = await body<{ kind: string; class: string; name: string }[]>(
+      await call("GET", `/seats/${seat.id}/catalog`),
+    );
+    expect(catalog.filter((entry) => entry.kind === "act" && entry.class === "vote")).toEqual([]);
+    expect(catalog.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["read_votes", "read_profile"]),
+    );
+    for (const [action, input] of [
+      ["cast_vote", { vote: vote.id, item: "rate", choice: "one" }],
+      ["raise_motion", { motion: "m" }],
+    ] as const) {
+      const acted = await call("POST", `/seats/${seat.id}/act`, {
+        action,
+        input,
+        clientId: `client-civic-${action}`,
+      });
+      expect(acted.status).toBeGreaterThanOrEqual(400);
+    }
+    expect((await readVote(call, world.id, vote.id)).voters).toBe(0);
+  });
+
+  it("refuses a choice once the vote is closed, by a call or by the clock, and then shows its counts", async () => {
+    const { call, world, person } = await setUp();
+    const a = await person();
+    const byCall = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    expect((await a.choose(byCall.id, "rate", "one")).status).toBe(200);
+    await body(await call("POST", `/worlds/${world.id}/votes/${byCall.id}/close`));
+    expect((await a.choose(byCall.id, "rate", "two")).status).toBe(409);
+    expect(await readVote(call, world.id, byCall.id)).toMatchObject({ state: "closed", voters: 1 });
+
+    const byClock = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 1))),
+    );
+    expect((await a.community()).votes.find(({ id }) => id === byClock.id)?.counts).toBeUndefined();
+    t.setNow(new Date(Date.parse(world.opensAt) + 2 * HOUR));
+    expect((await a.choose(byClock.id, "rate", "one")).status).toBe(409);
+    const seen = (await a.community()).votes.find(({ id }) => id === byClock.id);
+    expect(seen?.state).toBe("closed");
+    expect(seen?.counts).toEqual({ rate: { two: 0, one: 0 }, tag: { no: 0, yes: 0 } });
+  });
+
+  it("raises a motion once on the list, and records it, and refuses one that isn't", async () => {
+    const { call, world, person } = await setUp();
+    const a = await person();
+    await body(
+      await call("POST", `/worlds/${world.id}/motions`, {
+        motions: [{ id: "recall-helper", title: "Recall helper" }],
+      }),
+    );
+    expect((await a.raise("recall-helper")).status).toBe(200);
+    const raised = (await recordOf(call, world.id)).filter(({ payload }) => payload.motionId);
+    expect(raised).toHaveLength(1);
+    expect(raised[0]).toMatchObject({
+      class: "vote",
+      actor: { pseudonym: a.pseudonym, kind: "participant" },
+      payload: { motionId: "recall-helper" },
+      target: { type: "motion", id: "recall-helper" },
+    });
+    await body(await call("POST", `/worlds/${world.id}/motions`, { motions: [] }));
+    expect((await a.raise("recall-helper")).status).toBe(404);
+  });
+
+  it("keeps a vote or a motion with only to the people named, and shows nothing of it to others", async () => {
+    const { call, world, person } = await setUp();
+    const owner = await person();
+    const other = await person();
+    const vote = await body<Vote>(
+      await call(
+        "POST",
+        `/worlds/${world.id}/votes`,
+        limits(hoursAfter(world.opensAt, 24), { only: [owner.pseudonym] }),
+      ),
+    );
+    expect((await other.choose(vote.id, "rate", "one")).status).toBe(404);
+    expect((await other.community()).votes).toEqual([]);
+    expect((await owner.choose(vote.id, "rate", "one")).status).toBe(200);
+    expect((await readVote(call, world.id, vote.id)).counts.rate).toEqual({ two: 0, one: 1 });
+
+    await body(
+      await call("POST", `/worlds/${world.id}/motions`, {
+        motions: [{ id: "stop-helper", title: "Stop your helper", only: [owner.pseudonym] }],
+      }),
+    );
+    expect((await other.community()).motions).toEqual([]);
+    expect((await other.raise("stop-helper")).status).toBe(404);
+    expect((await owner.raise("stop-helper")).status).toBe(200);
+    const raised = (await recordOf(call, world.id)).filter(
+      ({ target }) => target?.type === "motion",
+    );
+    expect(raised.map(({ actor }) => actor.pseudonym)).toEqual([owner.pseudonym]);
+  });
+
+  it("takes a withdrawn person's choices out of the counts, even after the vote has closed", async () => {
+    const { call, world, person } = await setUp();
+    const vote = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    const a = await person();
+    const b = await person();
+    await a.choose(vote.id, "rate", "one");
+    await b.choose(vote.id, "rate", "one");
+    await body(await call("POST", `/worlds/${world.id}/votes/${vote.id}/close`));
+    await deleteParticipant(t.db, storage, a.pseudonym, "asked to leave", "test");
+    expect(await readVote(call, world.id, vote.id)).toMatchObject({
+      voters: 1,
+      counts: { rate: { two: 0, one: 1 }, tag: { no: 0, yes: 0 } },
+    });
+  });
+
+  it("keeps one choice when the same person chooses twice at once", async () => {
+    const { call, world, person } = await setUp();
+    const vote = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    const a = await person();
+    await Promise.all([a.choose(vote.id, "rate", "one"), a.choose(vote.id, "rate", "two")]);
+    const read = await readVote(call, world.id, vote.id);
+    expect(read.voters).toBe(1);
+    expect((read.counts.rate?.one ?? 0) + (read.counts.rate?.two ?? 0)).toBe(1);
+  });
+
+  it("lists the open votes, the residents, and the study's name for the page", async () => {
+    const { call, world, person } = await setUp();
+    const vote = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    const a = await person();
+    await a.choose(vote.id, "rate", "one");
+    const page = await a.community();
+    expect(page.name).toBe("Community");
+    expect(page.residents.map(({ username }) => username)).toEqual(["helper"]);
+    expect(page.votes).toMatchObject([{ id: vote.id, state: "open", mine: { rate: "one" } }]);
+    expect(page.votes[0]?.counts).toBeUndefined();
+  });
+});
+
+describe("stand-ins, in a simulated world", () => {
+  it("vote through their seats, and are refused once the vote has closed", async () => {
+    const sim = await createCommonsTest({ simulation: true });
+    try {
+      const lab = await sim.lab({ worlds: CIVIC });
+      const call = sim.commons((await lab.grant()).token);
+      await lab.launch();
+      const world = await body<World>(
+        await call("POST", "/worlds", sim.newWorld(lab.slug, { simulated: true }, 24 * 365)),
+      );
+      const standIn = await body<Seat>(
+        await call("POST", `/worlds/${world.id}/seats`, {
+          username: "neighbour",
+          kind: "stand-in",
+        }),
+      );
+      const catalog = await body<{ kind: string; class: string }[]>(
+        await call("GET", `/seats/${standIn.id}/catalog`),
+      );
+      expect(catalog.some((entry) => entry.kind === "act" && entry.class === "vote")).toBe(true);
+      const vote = await body<Vote>(
+        await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+      );
+      const act = (clientId: string) =>
+        call("POST", `/seats/${standIn.id}/act`, {
+          action: "cast_vote",
+          input: { vote: vote.id, item: "rate", choice: "one" },
+          clientId,
+        });
+      expect((await act("client-9002")).status).toBe(200);
+      expect(
+        (await body<Vote>(await call("GET", `/worlds/${world.id}/votes/${vote.id}`))).counts.rate,
+      ).toEqual({ two: 0, one: 1 });
+      await body(
+        await call("POST", `/worlds/${world.id}/clock`, { to: hoursAfter(world.opensAt, 24) }),
+      );
+      expect(
+        (await body<Vote>(await call("GET", `/worlds/${world.id}/votes/${vote.id}`))).state,
+      ).toBe("closed");
+      await refused(await act("client-9003"), 409, "vote-closed");
+    } finally {
+      await sim.destroy();
     }
   });
 });

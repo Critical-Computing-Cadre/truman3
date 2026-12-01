@@ -144,11 +144,20 @@ export async function readRecord(
       : driver === "outside"
         ? ((seatKind as ActorKind | null) ?? "resident")
         : (KIND_OF_DRIVER[driver ?? ""] ?? "cast");
-    const target = event.targetContentId
-      ? { type: "content", id: event.targetContentId }
-      : event.targetActorId
-        ? { type: "member", id: pseudonymOf.get(event.targetActorId) ?? event.targetActorId }
-        : undefined;
+    // A choice in a vote, and a motion raised, are about the vote or motion they name (ADR 122).
+    const civicTarget =
+      type === "vote.cast"
+        ? { type: "vote", id: String((event.payload as { voteId: string }).voteId) }
+        : type === "motion.raised"
+          ? { type: "motion", id: String((event.payload as { motionId: string }).motionId) }
+          : undefined;
+    const target = civicTarget
+      ? civicTarget
+      : event.targetContentId
+        ? { type: "content", id: event.targetContentId }
+        : event.targetActorId
+          ? { type: "member", id: pseudonymOf.get(event.targetActorId) ?? event.targetActorId }
+          : undefined;
     return {
       id: String(event.id),
       cursor: String(event.recordSeq),

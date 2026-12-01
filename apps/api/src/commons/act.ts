@@ -90,6 +90,9 @@ export function refusedBySite(status: number, result: Record<string, unknown>): 
   if (status === 401) {
     return { status: 404, error: "not-found", message: "That seat has been removed." };
   }
+  if (status === 409 && result.code === "vote-closed") {
+    return { status: 409, error: "vote-closed", message: said ?? "This vote has closed." };
+  }
   return status === 400 || status === 404 || status === 422
     ? { status: 422, error: "invalid", message: said ?? "That input doesn't fit." }
     : { status: 409, error: "rule", message: said ?? "The site didn't allow that." };
