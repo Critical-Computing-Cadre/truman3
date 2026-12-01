@@ -101,6 +101,7 @@ export {
 } from "./post-extras.ts";
 export { hasHashtag, type TextPiece, textPieces } from "./post-text.ts";
 export { createRandom, pickFrom, shuffled } from "./random.ts";
+export { countsEveryone, isFolded } from "./reactions.ts";
 export {
   CHAT_BACK_SECONDS,
   type ChatModeration,

@@ -31,7 +31,6 @@ import { and, count, eq, inArray, isNull, lte, or } from "drizzle-orm";
 import { catchUp, nthOf, onParticipantAct } from "../director/director.ts";
 import {
   buildFeed,
-  castKarma,
   contentTimeMs,
   hiddenByBan,
   loadBans,
@@ -40,8 +39,8 @@ import {
   loadRemovals,
   loadSpacesFor,
   mediaUrl,
-  participantKarma,
   pictureUrlOf,
+  profileKarma,
 } from "../feed/build.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import {
@@ -273,6 +272,19 @@ const labelShownRoute = createRoute({
     401: notSignedIn,
     403: errorResponse("That feature is off in this condition"),
     404: errorResponse("Nothing this participant can see that a label covers"),
+  },
+});
+
+const unfoldRoute = createRoute({
+  method: "post",
+  path: "/content/{id}/unfold",
+  summary: "Record that someone pressed Show on a comment folded for its score",
+  request: { params: contentParams, ...jsonBody(actionMetaSchema) },
+  responses: {
+    200: okResponse("Recorded"),
+    401: notSignedIn,
+    403: errorResponse("That feature is off in this condition"),
+    404: errorResponse("No comment this participant can see"),
   },
 });
 
@@ -2409,16 +2421,7 @@ export function createActionRoutes({
     const karma = isOff(context, "karma")
       ? {}
       : {
-          karma:
-            actor.id === context.actorId
-              ? await participantKarma(db, context, clock())
-              : castKarma(
-                  context.settings,
-                  context.conditionKey,
-                  actor.username,
-                  profile.karma,
-                  clock().getTime() - context.worldStartedAt.getTime(),
-                ),
+          karma: await profileKarma(db, context, clock(), actor),
         };
     return c.json(
       {
@@ -2827,6 +2830,30 @@ export function createActionRoutes({
       ...participantEvent(context, body.occurredAt, body.clientEventId),
       type: "content.label_shown",
       payload: { label: body.label },
+      targetContentId: id,
+    });
+    return c.json({ ok: true as const }, 200);
+  });
+
+  app.openapi(unfoldRoute, async (c) => {
+    const context = await participantFromRequest(c, db, clock());
+    if (!context) {
+      return c.json(pleaseSignIn, 401);
+    }
+    if (isOff(context, "votes")) {
+      return c.json(featureOff, 403);
+    }
+    const now = clock();
+    const { id } = c.req.valid("param");
+    const body = c.req.valid("json");
+    const item = await findVisibleContent(db, context, id, now);
+    if (!item?.parentId) {
+      return c.json(notAvailable, 404);
+    }
+    await recordEvent(db, {
+      ...participantEvent(context, body.occurredAt, body.clientEventId),
+      type: "content.unfolded",
+      payload: {},
       targetContentId: id,
     });
     return c.json({ ok: true as const }, 200);

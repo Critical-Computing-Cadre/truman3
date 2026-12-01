@@ -52,6 +52,9 @@ export const trendingItemSchema = z.strictObject({
 });
 export type TrendingItem = z.infer<typeof trendingItemSchema>;
 
+const reactionsSchema = z.enum(["everyone", "own"]);
+const foldBelowSchema = z.number().int().min(-1000).max(1000);
+
 const feedSettingsSchema = z.strictObject({
   ranker: rankerSchema.default("chronological"),
   /** With the shuffle ranker: a new order each visit, instead of one order per participant. */
@@ -79,6 +82,17 @@ const feedSettingsSchema = z.strictObject({
   commentOrder: commentOrderSchema.optional(),
   /** Whether participants can choose top or new for comments themselves. Leave out for no. */
   participantsCanSortComments: z.boolean().optional(),
+  /**
+   * In a shared world, whose votes, likes, poll choices and karma count for everyone: `everyone`'s
+   * in the world, or only each person's `own` (ADR 119). Leave out for everyone's. In a world of
+   * one the two are the same.
+   */
+  reactions: reactionsSchema.optional(),
+  /**
+   * Fold comments whose score (ups minus downs) is below this, for everyone, with a button to
+   * show them. Needs votes. Leave out to fold nothing.
+   */
+  foldBelow: foldBelowSchema.optional(),
 });
 
 /** What a condition can change. No defaults here, or leaving something out would reset it. */
@@ -98,6 +112,8 @@ const feedOverridesSchema = z.strictObject({
   participantsCanSort: z.boolean().optional(),
   commentOrder: commentOrderSchema.optional(),
   participantsCanSortComments: z.boolean().optional(),
+  reactions: reactionsSchema.optional(),
+  foldBelow: foldBelowSchema.optional(),
 });
 
 /**

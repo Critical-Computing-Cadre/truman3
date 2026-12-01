@@ -1522,6 +1522,11 @@ export const feedImpressions = pgTable(
     items: jsonb().notNull(),
     /** On a platform with karma, the number shown for each author. The participant is "viewer". */
     karmaShown: jsonb("karma_shown").$type<Record<string, number>>(),
+    /**
+     * In a shared world, whose reactions the counts shown included: `everyone` or `own` (ADR 119).
+     * Null in a world of one.
+     */
+    reactions: text(),
     fallbackUsed: boolean("fallback_used").notNull().default(false),
     shownAt: time("shown_at").notNull().defaultNow(),
   },

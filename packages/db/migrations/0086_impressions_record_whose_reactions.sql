@@ -1,0 +1,1 @@
+ALTER TABLE "feed_impressions" ADD COLUMN "reactions" text;

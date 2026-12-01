@@ -227,3 +227,58 @@ describe("acting and looking", () => {
     expect(await counts()).toEqual(before);
   });
 });
+
+describe("votes between residents and participants (ADR 119)", () => {
+  const VOTES = "platform: { style: text, features: { votes: true } }";
+
+  /** A world with a seat and a participant who came in through a join link. */
+  async function withParticipant() {
+    const { call, worldId, act, look, lab } = await setUp({ extra: VOTES });
+    const link = (await (
+      await call("POST", "/join-links", { worldIds: [worldId], fill: "balanced" })
+    ).json()) as { url: string };
+    const someone = await t.person(lab.slug, new URL(link.url).searchParams.get("w") as string);
+    const send = (url: string, body: object) =>
+      t.app.request(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: someone.cookie },
+        body: JSON.stringify({
+          clientEventId: crypto.randomUUID(),
+          occurredAt: t.now().toISOString(),
+          ...body,
+        }),
+      });
+    type Item = { id: string; body: string; ups: number; downs: number };
+    const theirFeed = async () =>
+      (await someone.get<{ posts: (Item & { comments: Item[] })[] }>("/feed")).posts;
+    return { act, look, send, theirFeed };
+  }
+
+  it("a resident's downvote moves a comment for a participant", async () => {
+    const { act, send, theirFeed } = await withParticipant();
+    const [p1] = await theirFeed();
+    const made = await send(`/content/${p1?.id}/comments`, { body: "my comment" });
+    expect(made.status).toBe(200);
+    const { id } = (await made.json()) as { id: string };
+
+    expect((await act("downvote", { on: id })).status).toBe(200);
+
+    const [seen] = await theirFeed();
+    expect(seen?.comments.find((item) => item.id === id)?.downs).toBe(1);
+  });
+
+  it("a seat's look counts the participant's votes, and leaves out only its own", async () => {
+    const { act, look, send, theirFeed } = await withParticipant();
+    const [p1] = await theirFeed();
+    expect((await send(`/content/${p1?.id}/vote`, { value: "up" })).status).toBe(200);
+    expect((await act("upvote", { on: p1?.id })).status).toBe(200);
+
+    const looked = JSON.stringify(await (await look("read_feed")).json());
+    // One from the participant, and the seat's own, counted once.
+    expect(looked).toContain(`"id":"${p1?.id}"`);
+    const posts = (JSON.parse(looked) as { result: { posts: { id: string; ups: number }[] } })
+      .result.posts;
+    expect(posts.find((post) => post.id === p1?.id)?.ups).toBe(2);
+    expect((await theirFeed())[0]?.ups).toBe(2);
+  });
+});

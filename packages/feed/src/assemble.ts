@@ -37,6 +37,8 @@ export function feedSettingsFor(settings: StudySettings, conditionKey: string): 
         ?.commentOrder,
     participantsCanSortComments:
       changes?.participantsCanSortComments ?? base.participantsCanSortComments,
+    reactions: changes?.reactions ?? base.reactions,
+    foldBelow: changes?.foldBelow ?? base.foldBelow,
   };
 }
 

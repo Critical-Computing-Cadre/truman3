@@ -18,6 +18,8 @@ export interface PostActions {
   onReveal?: (contentId: string) => void;
   /** Records pressing Show on what a moderator's label covered, by what the label says. */
   onLabelShown?: (contentId: string, label: string) => void;
+  /** Records pressing Show on a comment folded for its score (ADR 119). */
+  onUnfold?: (contentId: string) => void;
   /** Answers the yes-or-no question on a moderator's label. */
   onLabelAnswered?: (contentId: string, label: string, agree: boolean) => void;
   /** Opens the study's community rules. Only given when the study has them. */

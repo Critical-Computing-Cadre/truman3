@@ -22,6 +22,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import { type DraftSections, type DraftSettings, get, send } from "../api.ts";
 import { PrerollAds } from "../components/PrerollAds.tsx";
+import { foldBelowFrom, REACTION_CHOICES, sharesWorlds } from "../reactions-settings.ts";
 import { RecentChanges, useDraftPresence } from "./DraftPage.tsx";
 
 type Others = ReturnType<typeof useDraftPresence>;
@@ -900,6 +901,23 @@ function ArmDifferences({ arm, set }: { arm: EditingArm; set: (arm: EditingArm) 
           onChange={(value) => change("feed", "participantsCanSortComments", yesNo(value))}
         />
         <SelectField
+          label="Whose reactions count"
+          value={(feed.reactions as string) ?? ""}
+          options={[...REACTION_CHOICES]}
+          onChange={(value) => change("feed", "reactions", choice(value))}
+        />
+        <label className={labelClass}>
+          Fold comments with a score below
+          <input
+            type="number"
+            step="1"
+            value={(feed.foldBelow as number | undefined) ?? ""}
+            placeholder="Same as the study"
+            onChange={(event) => change("feed", "foldBelow", foldBelowFrom(event.target.value))}
+            className={input}
+          />
+        </label>
+        <SelectField
           label="People can join and leave spaces"
           value={platform.canJoinSpaces === undefined ? "" : String(platform.canJoinSpaces)}
           options={YES_NO}
@@ -1405,9 +1423,12 @@ function FeedForm({
   defaultCommentOrder,
   followingFeedOn,
   adsOn,
+  sharedWorlds,
 }: {
   value: DraftSections["feed"];
   set: (value: DraftSections["feed"]) => void;
+  /** Whether the study shares or makes worlds, where whose reactions count matters (ADR 119). */
+  sharedWorlds: boolean;
   /** Whether any condition has spaces, so whether a space's own order means anything. */
   spacesOn: boolean;
   /** Whether any condition has a following feed. */
@@ -1539,6 +1560,30 @@ function FeedForm({
         />
         Let people pick how comments are sorted{" "}
         <Hint>Off by default, and each change is recorded.</Hint>
+      </label>
+      {sharedWorlds && (
+        <Choice
+          legend="Whose reactions count"
+          value={feed.reactions ?? "everyone"}
+          onChange={(reactions) =>
+            setFeed({ reactions: reactions === "everyone" ? undefined : reactions })
+          }
+          options={[...REACTION_CHOICES]}
+        />
+      )}
+      <label className={labelClass}>
+        Fold comments with a score below
+        <input
+          type="number"
+          step="1"
+          value={feed.foldBelow ?? ""}
+          onChange={(event) => setFeed({ foldBelow: foldBelowFrom(event.target.value) })}
+          className={`${input} w-24`}
+        />
+        <Hint>
+          On a platform with votes, comments below this are folded for everyone, with a button to
+          show them. Leave empty to fold nothing.
+        </Hint>
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input
@@ -2108,6 +2153,9 @@ export function SettingsPage() {
             <FeedForm
               value={value}
               set={set}
+              sharedWorlds={sharesWorlds(
+                (data.sections.conditions.value as { worlds?: unknown }).worlds,
+              )}
               defaultCommentOrder={
                 (
                   TEMPLATES[

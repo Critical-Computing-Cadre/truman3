@@ -1091,6 +1091,7 @@ export async function exportStudy(
         "fallback_used",
         "shown_at",
         "karma_shown",
+        "reactions",
         "position",
         "content_id",
         "content_ref",
@@ -1100,6 +1101,7 @@ export async function exportStudy(
         "removed_comment_ids",
         "labels",
         "labeled_comment_ids",
+        "folded_comment_ids",
         "context_note",
       ],
       impressions.flatMap((impression) =>
@@ -1113,6 +1115,7 @@ export async function exportStudy(
             removedCommentIds?: string[];
             labels?: string[];
             labeledCommentIds?: string[];
+            foldedCommentIds?: string[];
             contextNote?: string;
           }[]
         ).map((item) => ({
@@ -1131,6 +1134,7 @@ export async function exportStudy(
           fallback_used: impression.fallbackUsed,
           shown_at: iso(impression.shownAt),
           karma_shown: impression.karmaShown ? JSON.stringify(impression.karmaShown) : "",
+          reactions: impression.reactions ?? "",
           position: item.position,
           content_id: item.contentId,
           content_ref: contentById.get(item.contentId)?.sourceRef ?? "",
@@ -1140,6 +1144,7 @@ export async function exportStudy(
           removed_comment_ids: (item.removedCommentIds ?? []).join("|"),
           labels: safeText((item.labels ?? []).join("|")),
           labeled_comment_ids: (item.labeledCommentIds ?? []).join("|"),
+          folded_comment_ids: (item.foldedCommentIds ?? []).join("|"),
           context_note: item.contextNote ?? "",
         })),
       ),
@@ -1368,6 +1373,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "karma_shown",
       "On a platform with karma, the number shown for each author, as JSON, by username. The participant is viewer",
     ],
+    [
+      "reactions",
+      "In a shared world, whose votes, likes, poll choices and karma the counts shown included: everyone in the world, or only the participant's own (with the study's numbers and scripted reactions either way). Empty in a world of one, where they're the same",
+    ],
     ["comment_sort", "An order for comments the participant chose. Empty means the study's own"],
     ["seed", "The random seed used, so a shuffled order can be reproduced"],
     ["position", "Its place in the list, from 0. Being listed doesn't mean it was looked at"],
@@ -1385,6 +1394,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "The labels a moderator had put on this post by then, separated by |. Whether one covered it, and whether the participant pressed Show, are in labels.csv and events.csv",
     ],
     ["labeled_comment_ids", "Which of comment_ids had a label by then"],
+    [
+      "folded_comment_ids",
+      "Which of comment_ids were folded for a score below the study's foldBelow, with a Show button. Pressing it is content.unfolded in events.csv. Their replies were folded with them",
+    ],
     ["context_note", "The context note showing on it by then, by its ID in context_notes.csv"],
   ],
   "context_notes.csv": [

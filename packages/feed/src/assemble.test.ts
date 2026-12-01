@@ -305,6 +305,22 @@ describe("feedSettingsFor", () => {
       removeFlagged: true,
     });
   });
+
+  it("takes whose reactions count and the fold line from the study, and a condition's over them", () => {
+    const folding: StudySettings = {
+      ...study,
+      feed: { ...study.feed, reactions: "own", foldBelow: -2 },
+      conditions: {
+        ...study.conditions,
+        arms: [
+          { key: "a", factors: {}, weight: 1 },
+          { key: "b", factors: {}, weight: 1, feed: { reactions: "everyone", foldBelow: 0 } },
+        ],
+      },
+    };
+    expect(feedSettingsFor(folding, "a")).toMatchObject({ reactions: "own", foldBelow: -2 });
+    expect(feedSettingsFor(folding, "b")).toMatchObject({ reactions: "everyone", foldBelow: 0 });
+  });
 });
 
 describe("replies to replies", () => {
