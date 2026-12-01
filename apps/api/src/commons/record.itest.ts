@@ -80,6 +80,39 @@ const participantOf = async (worldId: string) => {
 };
 
 describe("the record", () => {
+  it("leaves a participant's answers to the study's questions out", async () => {
+    const lab = await t.lab({
+      beats: `
+beats:
+  - { id: daily, per: participant, when: { time: "0:00" }, do: { action: ask, questions: [{ id: norm, text: How many object?, type: scale }] } }
+`,
+    });
+    const call = t.commons((await lab.grant()).token);
+    await lab.launch();
+    const world = (await (await call("POST", "/worlds", t.newWorld(lab.slug))).json()) as {
+      id: string;
+    };
+    const link = (await (
+      await call("POST", "/join-links", { worldIds: [world.id], fill: "balanced" })
+    ).json()) as { url: string };
+    const someone = await t.person(lab.slug, new URL(link.url).searchParams.get("w") as string);
+    const { questions } = await someone.get<{ questions: { id: string }[] }>("/questions");
+    const answered = await t.app.request(`/questions/${questions[0]?.id}/answer`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: someone.cookie },
+      body: JSON.stringify({
+        clientEventId: crypto.randomUUID(),
+        occurredAt: t.now().toISOString(),
+        answers: { norm: 2 },
+      }),
+    });
+    expect(answered.status).toBe(200);
+    const page = (await (await call("GET", `/worlds/${world.id}/record?limit=500`)).json()) as Page;
+    const event = page.events.find(({ action }) => action === "question.answered");
+    expect(event?.class).toBe("answer");
+    expect(event?.payload.answers).toBeUndefined();
+  });
+
   it("says what a reply replies to, and nothing for a post", async () => {
     const { act, record } = await setUp();
     const wrote = (await (await act("post", { text: "a post" })).json()) as { eventId: string };

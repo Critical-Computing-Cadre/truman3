@@ -100,6 +100,7 @@ The software can rehearse your study before anyone real joins: it runs worlds wi
 - **This happens on a separate copy of Truman,** with its own database, that no participant is sent to. Your Truman's own data isn't touched, and nothing from a rehearsal is in your study's files.
 - **No real person can be in a simulated world.** A join link can't lead to one.
 - **It rehearses the community and the cast,** not what your study does to each participant: consent, surveys, and beats that happen once for each person aren't part of it. A line that would wait for your approval is posted as written.
+- **The one exception is your study's questions.** A question asked once for each participant is asked of each stand-in too, so a measure you take by asking is taken the same way for both. Stand-ins' answers are in `answers.csv`, named in its `seat` column.
 - **Hosted Truman doesn't run them.** Whoever runs the software sets up the copy. [API and agents](/developers/api-and-agents#simulated-worlds-a-clock-you-move) has the steps.
 
 ## Your data

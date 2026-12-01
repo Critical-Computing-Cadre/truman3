@@ -20,6 +20,7 @@ import { writeDueItems } from "../commons/watched.ts";
 import {
   isNobody,
   isPerson,
+  loadSeatContext,
   loadWorldContext,
   type ParticipantContext,
   theirEvents,
@@ -126,6 +127,46 @@ export function scriptFor(db: Db, studyVersionId: string): Promise<Script> {
   return loading;
 }
 
+/**
+ * Whether a beat for each participant is asked of this seat anyway: a question, to a stand-in, in
+ * a simulated world, where stand-ins play the participants (ADR 121).
+ */
+export function asksStandIn(context: ParticipantContext, beat: Cue): boolean {
+  return (
+    context.seat?.kind === "stand-in" &&
+    context.worldSimulated === true &&
+    "do" in beat &&
+    beat.do.action === "ask"
+  );
+}
+
+/**
+ * Whose context a run for one person is decided in: a participant in the world, or a stand-in's
+ * seat. A seat that's paused or removed has no say, as someone who's left has none.
+ */
+async function contextOf(
+  db: Db,
+  worldId: string,
+  actorId: string,
+): Promise<ParticipantContext | null> {
+  const person = await loadWorldContext(db as Database, worldId, actorId);
+  if (person) {
+    return person;
+  }
+  const [seat] = await db
+    .select({ id: schema.seats.id })
+    .from(schema.seats)
+    .where(
+      and(
+        eq(schema.seats.actorId, actorId),
+        eq(schema.seats.worldId, worldId),
+        isNull(schema.seats.pausedAt),
+        isNull(schema.seats.removedAt),
+      ),
+    );
+  return seat ? loadSeatContext(db as Database, seat.id) : null;
+}
+
 /** Whether a beat is for this person's condition, and for a world with their world's values. */
 const inCondition = (beat: Cue, context: ParticipantContext) =>
   (beat.conditions.length === 0 || beat.conditions.includes(context.conditionKey)) &&
@@ -178,9 +219,9 @@ async function schedule(
 ) {
   const forActorId = forActorOf(beat, context);
   // A beat that happens once for each participant isn't for a seat, or for a world's own
-  // catch-up with nobody acting (ADR 116). One for the whole world can still be set off or
-  // noticed by a seat (ADR 111).
-  if (forActorId && !isPerson(context)) {
+  // catch-up with nobody acting (ADR 116), except a question to a stand-in in a simulated world
+  // (ADR 121). One for the whole world can still be set off or noticed by a seat (ADR 111).
+  if (forActorId && !isPerson(context) && !asksStandIn(context, beat)) {
     return;
   }
   const runs = await tx
@@ -925,9 +966,10 @@ async function decideDue(
     const record = (values: Partial<typeof schema.beatRuns.$inferInsert>) =>
       db.update(schema.beatRuns).set(values).where(eq(schema.beatRuns.id, run.id));
     // In a shared world, a run is decided as the participant it's for, whoever's load got here.
+    // A seat is looked up even for its own run, since a paused one has no say (ADR 121).
     const here =
-      run.forActorId && run.forActorId !== context.actorId
-        ? await loadWorldContext(db, context.worldId, run.forActorId)
+      run.forActorId && (run.forActorId !== context.actorId || context.seat)
+        ? await contextOf(db, context.worldId, run.forActorId)
         : context;
     if (!here) {
       await record({ reason: "they've left the study" });
@@ -1169,7 +1211,7 @@ async function timeOutApprovals(
     // In a shared world, it happens as the participant it's for (ADR 67).
     const owner =
       run.forActorId && run.forActorId !== context.actorId
-        ? await loadWorldContext(db, context.worldId, run.forActorId)
+        ? await contextOf(db, context.worldId, run.forActorId)
         : context;
     if (!owner) {
       continue;

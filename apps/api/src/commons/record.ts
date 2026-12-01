@@ -112,8 +112,13 @@ export async function readRecord(
 
   const events: RecordEvent[] = rows.map(({ event, driver, seatKind }) => {
     const type = event.type as EventType;
+    // A stand-in isn't a person, so what it answered stays in, for measures taken by asking
+    // (ADR 121). A participant's answers never leave.
+    const standInAnswer = type === "question.answered" && seatKind === "stand-in";
     const payload = Object.fromEntries(
-      Object.entries(event.payload as Record<string, unknown>).filter(([key]) => !NEVER.has(key)),
+      Object.entries(event.payload as Record<string, unknown>).filter(
+        ([key]) => !NEVER.has(key) || (standInAnswer && key === "answers"),
+      ),
     );
     let wiped = false;
     // What it made says what it replies to, and whether the measures watch it, even once wiped.
