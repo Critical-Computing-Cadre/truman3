@@ -760,6 +760,7 @@ export async function exportStudy(
         "answers.csv",
         [
           "participant_id",
+          "seat",
           "world_id",
           "beat",
           "run",
@@ -777,6 +778,11 @@ export async function exportStudy(
             const answer = (ask.answers as Record<string, QuestionAnswer> | null)?.[question.id];
             return {
               participant_id: ownerOf(ask.worldId, ask.recipientActorId),
+              // A stand-in, asked in a simulated world as a participant would be (ADR 121).
+              seat:
+                actorById.get(ask.recipientActorId)?.driver === "outside"
+                  ? actorLabel(ask.recipientActorId)
+                  : "",
               world_id: ask.worldId,
               beat: ask.beat,
               run: runOf.get(ask.beatRunId) ?? "",
@@ -1632,6 +1638,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
     [
       "took_ms",
       "Milliseconds from when it was on their screen to when they answered or put it aside, by their device's clock. Empty if their device's clock made no sense of it. One number for all the questions asked together",
+    ],
+    [
+      "seat",
+      "For a stand-in asked in a simulated world as a participant would be, its username. Empty for a participant",
     ],
   ],
   "assignments.csv": [

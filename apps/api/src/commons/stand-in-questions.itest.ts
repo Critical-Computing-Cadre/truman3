@@ -1,4 +1,9 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { schema } from "@truman3/db";
+import { exportStudy } from "@truman3/study-export";
+import { parse } from "csv-parse/sync";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CommonsTest, createCommonsTest } from "./testing.ts";
@@ -72,7 +77,7 @@ async function setUp() {
     )
       .map(({ beat }) => beat)
       .sort();
-  return { call, world, ann, bea, resident, move, asksOf };
+  return { lab, call, world, ann, bea, resident, move, asksOf };
 }
 
 describe("asking stand-ins", () => {
@@ -164,5 +169,32 @@ describe("answering", () => {
     // The act route says "invalid" for anything the site can't find for this seat (ADR 111).
     expect(answered.status).toBe(422);
     expect(((await answered.json()) as { error: string }).error).toBe("invalid");
+  });
+});
+
+describe("in the export", () => {
+  it("names the stand-in that answered in answers.csv", async () => {
+    const { lab, call, ann, move } = await setUp();
+    await move(25);
+    const [question] = (
+      await body<{ result: { questions: { id: string }[] } }>(
+        await call("POST", `/seats/${ann.id}/look`, { action: "read_questions", input: {} }),
+      )
+    ).result.questions;
+    await body(
+      await call("POST", `/seats/${ann.id}/act`, {
+        action: "answer_question",
+        input: { question: question?.id, answers: { norm: 4 } },
+        clientId: "client-standin-export-1",
+      }),
+    );
+    const folder = mkdtempSync(path.join(tmpdir(), "truman-standin-export-"));
+    await exportStudy(t.db, lab.slug, folder);
+    const rows = parse(readFileSync(path.join(folder, "answers.csv"), "utf8"), {
+      columns: true,
+    }) as Record<string, string>[];
+    rmSync(folder, { recursive: true, force: true });
+    const answered = rows.find(({ status }) => status === "answered");
+    expect(answered).toMatchObject({ seat: "ann-standin", participant_id: "", answer: "4" });
   });
 });
