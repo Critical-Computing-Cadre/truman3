@@ -296,3 +296,39 @@ export function createCivicRoutes({ db, clock = realClock }: ParticipantRouteDep
 
   return app;
 }
+
+/**
+ * What a member's profile adds on a site with the civic door: a seat's document, such as its
+ * mandate, and the motions about them, as far as `only` lets this person see them (ADR 122).
+ */
+export async function civicProfile(
+  db: Database,
+  context: ParticipantContext,
+  actorId: string,
+): Promise<{
+  document?: { title: string; text: string };
+  motions?: { id: string; title: string }[];
+}> {
+  if (!civicOn(context.settings)) {
+    return {};
+  }
+  const [seat] = await db
+    .select({ document: schema.seats.document })
+    .from(schema.seats)
+    .where(and(eq(schema.seats.actorId, actorId), isNull(schema.seats.removedAt)));
+  const [world] = await db
+    .select({ motions: schema.worlds.motions })
+    .from(schema.worlds)
+    .where(eq(schema.worlds.id, context.worldId));
+  const document =
+    seat?.document && isFor(seat.document.only, context)
+      ? { title: seat.document.title, text: seat.document.text }
+      : undefined;
+  const motions = ((world?.motions ?? []) as Motion[])
+    .filter((motion) => motion.about === actorId && isFor(motion.only, context))
+    .map(({ id, title }) => ({ id, title }));
+  return {
+    ...(document ? { document } : {}),
+    ...(motions.length > 0 ? { motions } : {}),
+  };
+}

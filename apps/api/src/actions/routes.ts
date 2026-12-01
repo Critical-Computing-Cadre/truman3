@@ -49,6 +49,7 @@ import {
   participantFromRequest,
   realClock,
 } from "../participants/session.ts";
+import { civicProfile } from "./civic.ts";
 import { discardUploadedImages, MAX_IMAGE_BYTES, storeUploadedImage } from "./images.ts";
 import { conversationWith, listConversations, personOf } from "./messages.ts";
 import {
@@ -770,6 +771,10 @@ const actorRoute = createRoute({
             followingCount: z.number().optional(),
             /** A label the study gives them, on a platform with badges. */
             badge: z.string().optional(),
+            /** A resident's mandate, where the civic door is on and it's for this person (ADR 122). */
+            document: z.object({ title: z.string(), text: z.string() }).optional(),
+            /** Motions about them this person may raise, such as a recall. */
+            motions: z.array(z.object({ id: z.string(), title: z.string() })).optional(),
             /** Where a moderator has banned them. */
             bans: z.array(
               z.object({
@@ -2423,10 +2428,12 @@ export function createActionRoutes({
       : {
           karma: await profileKarma(db, context, clock(), actor),
         };
+    const civic = await civicProfile(db, context, actor.id);
     return c.json(
       {
         ...karma,
         ...followCounts,
+        ...civic,
         ...(profile.badge && !isOff(context, "badges") ? { badge: profile.badge } : {}),
         username: actor.username,
         name: profile.name ?? actor.username,

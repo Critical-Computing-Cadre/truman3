@@ -1,6 +1,11 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { schema } from "@truman3/db";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
+import { exportStudy } from "@truman3/study-export";
 import { deleteParticipant } from "@truman3/study-import";
+import { parse } from "csv-parse/sync";
 import { desc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CommonsTest, createCommonsTest } from "./testing.ts";
@@ -549,5 +554,107 @@ describe("stand-ins, in a simulated world", () => {
     } finally {
       await sim.destroy();
     }
+  });
+});
+
+describe("a resident's profile", () => {
+  type Profile = {
+    document?: { title: string; text: string };
+    motions?: { id: string; title: string }[];
+  };
+
+  it("shows its mandate to the people it's for and to nobody else, here and through a look", async () => {
+    const { call, world, seat, person } = await setUp();
+    const owner = await person();
+    const other = await person();
+    await body(
+      await call("POST", `/seats/${seat.id}/document`, {
+        title: "Mandate",
+        text: "Post once a day.",
+        only: [owner.pseudonym],
+      }),
+    );
+    expect((await body<Profile>(await owner.send("GET", "/actors/helper"))).document).toEqual({
+      title: "Mandate",
+      text: "Post once a day.",
+    });
+    expect(
+      (await body<Profile>(await other.send("GET", "/actors/helper"))).document,
+    ).toBeUndefined();
+    const looked = await body<{ result: Profile }>(
+      await call("POST", `/seats/${seat.id}/look`, {
+        action: "read_profile",
+        input: { username: "helper" },
+      }),
+    );
+    expect(looked.result.document).toBeUndefined();
+
+    await body(
+      await call("POST", `/seats/${seat.id}/document`, { title: "Mandate", text: "For all" }),
+    );
+    expect((await body<Profile>(await other.send("GET", "/actors/helper"))).document).toEqual({
+      title: "Mandate",
+      text: "For all",
+    });
+  });
+
+  it("offers the motions about it", async () => {
+    const { call, world, seat, person } = await setUp();
+    const a = await person();
+    await body(
+      await call("POST", `/worlds/${world.id}/motions`, {
+        motions: [
+          { id: "recall-helper", title: "Recall helper", about: seat.pseudonym },
+          { id: "other", title: "Something else" },
+        ],
+      }),
+    );
+    expect((await body<Profile>(await a.send("GET", "/actors/helper"))).motions).toEqual([
+      { id: "recall-helper", title: "Recall helper" },
+    ]);
+    // A motion about someone is on their profile, and not the page's list.
+    expect((await a.community()).motions).toEqual([{ id: "other", title: "Something else" }]);
+  });
+});
+
+describe("in the export", () => {
+  it("has each vote and its counts, each latest choice, and each motion raised", async () => {
+    const { lab, call, world, person } = await setUp();
+    const vote = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    await body(
+      await call("POST", `/worlds/${world.id}/motions`, {
+        motions: [{ id: "recall", title: "Recall" }],
+      }),
+    );
+    const a = await person();
+    await a.choose(vote.id, "rate", "two");
+    await a.choose(vote.id, "rate", "one");
+    await a.raise("recall");
+
+    const folder = mkdtempSync(path.join(tmpdir(), "truman-civic-export-"));
+    await exportStudy(t.db, lab.slug, folder);
+    const read = (file: string) =>
+      parse(readFileSync(path.join(folder, file), "utf8"), { columns: true }) as Record<
+        string,
+        string
+      >[];
+    const votes = read("votes.csv");
+    const choices = read("vote_choices.csv");
+    const motions = read("motions.csv");
+    rmSync(folder, { recursive: true, force: true });
+
+    expect(votes).toMatchObject([
+      { vote_id: vote.id, title: "Limits for helper", state: "open", voters: "1" },
+    ]);
+    expect(JSON.parse(votes[0]?.counts ?? "{}")).toEqual({
+      rate: { two: 0, one: 1 },
+      tag: { no: 0, yes: 0 },
+    });
+    expect(choices).toMatchObject([
+      { vote_id: vote.id, participant_id: a.pseudonym, item: "rate", choice: "one" },
+    ]);
+    expect(motions).toMatchObject([{ motion: "recall", participant_id: a.pseudonym }]);
   });
 });
