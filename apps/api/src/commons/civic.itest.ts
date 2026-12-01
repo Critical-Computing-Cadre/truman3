@@ -674,3 +674,35 @@ describe("in the export", () => {
     expect(motions).toMatchObject([{ motion: "recall", participant_id: a.pseudonym }]);
   });
 });
+
+describe("telling people a vote has opened", () => {
+  type Item = { type: string; targetKind: string; targetName: string; unread: boolean };
+  const notifications = async (
+    someone: Awaited<ReturnType<Awaited<ReturnType<typeof setUp>>["person"]>>,
+  ) =>
+    (await body<{ notifications: Item[] }>(await someone.send("GET", "/notifications")))
+      .notifications;
+
+  it("tells each person a vote is for, and nobody else", async () => {
+    const { call, world, person } = await setUp();
+    const owner = await person();
+    const other = await person();
+    await body(
+      await call(
+        "POST",
+        `/worlds/${world.id}/votes`,
+        limits(hoursAfter(world.opensAt, 24), { only: [owner.pseudonym] }),
+      ),
+    );
+    expect((await notifications(owner)).filter(({ type }) => type === "vote")).toMatchObject([
+      { targetKind: "vote", targetName: "Limits for helper", unread: true },
+    ]);
+    expect((await notifications(other)).filter(({ type }) => type === "vote")).toEqual([]);
+    // The unread badge counts it too.
+    const unread = async (someone: typeof owner) =>
+      (await body<{ unreadNotifications: number }>(await someone.send("GET", "/me")))
+        .unreadNotifications;
+    expect(await unread(owner)).toBe(1);
+    expect(await unread(other)).toBe(0);
+  });
+});

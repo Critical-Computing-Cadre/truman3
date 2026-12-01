@@ -368,3 +368,48 @@ export async function civicProfile(
     ...(motions.length > 0 ? { motions } : {}),
   };
 }
+
+/**
+ * A notification for each vote that has opened for this person and is still open, unread if it
+ * opened since they last looked at their notifications (ADR 122). Worked out from the votes, so
+ * nothing is stored, and one that isn't for them is never there.
+ */
+export async function voteNotifications(
+  db: Database,
+  context: ParticipantContext,
+  viewedAt: Date | null | undefined,
+  now: Date,
+) {
+  if (!civicOn(context.settings)) {
+    return [];
+  }
+  const [world] = await db
+    .select()
+    .from(schema.worlds)
+    .where(eq(schema.worlds.id, context.worldId));
+  if (!world) {
+    return [];
+  }
+  const rows = await db
+    .select()
+    .from(schema.worldVotes)
+    .where(eq(schema.worldVotes.worldId, world.id));
+  return rows
+    .filter((vote) => isFor(vote.only, context) && voteState(vote, world, now) === "open")
+    .map((vote) => ({
+      key: `vote:${vote.id}`,
+      type: "vote" as const,
+      actors: [],
+      targetKind: "vote" as const,
+      targetName: vote.title,
+      targetIsTheirs: false,
+      targetBody: "",
+      postId: null,
+      commentId: null,
+      targetImageUrl: null,
+      replyBody: null,
+      reason: null,
+      at: vote.createdAt.toISOString(),
+      unread: !viewedAt || vote.createdAt > viewedAt,
+    }));
+}
