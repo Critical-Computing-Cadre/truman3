@@ -706,3 +706,20 @@ describe("telling people a vote has opened", () => {
     expect(await unread(other)).toBe(0);
   });
 });
+
+describe("the participant app's flow", () => {
+  it("names the Community page when the study has the door, and has none otherwise", async () => {
+    const { person } = await setUp("{ made: on-request, civic: true, communityPage: Council }");
+    const a = await person();
+    expect(
+      (await body<{ site: { community: string | null } }>(await a.send("GET", "/me/flow"))).site
+        .community,
+    ).toBe("Council");
+    const off = await setUp("{ made: on-request }");
+    const b = await off.person();
+    expect(
+      (await body<{ site: { community: string | null } }>(await b.send("GET", "/me/flow"))).site
+        .community,
+    ).toBeNull();
+  });
+});

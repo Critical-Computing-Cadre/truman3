@@ -1,6 +1,8 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   canLeaveFeed,
+  civicOn,
+  communityPageName,
   currentFlowStep,
   eventPayloadSchemas,
   fillLinkTemplate,
@@ -112,6 +114,8 @@ const flowStateSchema = z.object({
     /** Whether the site has its own terms of service and privacy policy, at GET /site/{page}. */
     hasTerms: z.boolean(),
     hasPrivacy: z.boolean(),
+    /** What the page for votes and residents is called, where the civic door is on (ADR 122). */
+    community: z.string().nullable(),
   }),
 });
 
@@ -476,6 +480,7 @@ export function createFlowRoutes({
           hasRules: Boolean(site.rules && pages[site.rules]),
           hasTerms: Boolean(site.terms && pages[site.terms]),
           hasPrivacy: Boolean(site.privacy && pages[site.privacy]),
+          community: civicOn(context.settings) ? communityPageName(context.settings) : null,
         },
       },
       200,
