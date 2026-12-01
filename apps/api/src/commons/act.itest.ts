@@ -308,3 +308,29 @@ describe("reading a post's own page", () => {
     expect(catalog.map(({ name }) => name)).not.toContain("read_post");
   });
 });
+
+describe("a resident paused partway (the norms study's day 3)", () => {
+  it("stops acting, and what it wrote and its votes stay for everyone", async () => {
+    const { call, seat, act, worldId, lab } = await setUp({
+      extra: "platform: { style: text, features: { votes: true } }",
+    });
+    const link = (await (
+      await call("POST", "/join-links", { worldIds: [worldId], fill: "balanced" })
+    ).json()) as { url: string };
+    const someone = await t.person(lab.slug, new URL(link.url).searchParams.get("w") as string);
+    type Item = { id: string; body: string; ups: number };
+    const feed = async () => (await someone.get<{ posts: Item[] }>("/feed")).posts;
+    const [p1] = await feed();
+    const wrote = (await (await act("post", { text: "an objection" })).json()) as {
+      result: { id: string };
+    };
+    expect((await act("upvote", { on: p1?.id })).status).toBe(200);
+
+    expect((await call("POST", `/seats/${seat.id}/pause`)).status).toBe(200);
+
+    expect((await act("post", { text: "still here?" })).status).toBe(409);
+    const after = await feed();
+    expect(after.some(({ id }) => id === wrote.result.id)).toBe(true);
+    expect(after.find(({ id }) => id === p1?.id)?.ups).toBe(1);
+  });
+});

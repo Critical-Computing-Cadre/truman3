@@ -1517,14 +1517,15 @@ export async function deleteItem(
         }
       }
     }
-    // So does a moderator's removal of anything going.
+    // So does a moderator's removal of anything going, and a watched item that's a comment on it.
     for (const row of rows) {
       const { targetId } = row.data as { targetId?: string };
       if (
         (row.kind === "removal" ||
           row.kind === "label" ||
           row.kind === "flagAnswer" ||
-          row.kind === "contextNote") &&
+          row.kind === "contextNote" ||
+          row.kind === "watched") &&
         targetId &&
         removingIds.has(targetId)
       ) {
