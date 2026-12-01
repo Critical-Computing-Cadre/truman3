@@ -60,6 +60,8 @@ Forum looks like a discussion site, such as Reddit. Each post names its communit
 
 It has up and down votes where the others have likes, and following is off. It starts with spaces (the communities), titles, karma, flair, crossposting, polls, link posts, pinned and locked posts, and a public mod log, among others.
 
+A study can fold comments below a score, as Reddit does. With **Fold comments with a score below** set in the feed settings, or `feed: { foldBelow: -3 }` in `study.yaml`, a comment whose ups minus downs is below that shows only who wrote it, when, "Comment hidden for its score.", and a **Show** button. Its replies fold with it. It's folded for its author too. Pressing Show is `content.unfolded` in `events.csv`, and `folded_comment_ids` in `impressions.csv` says which comments were folded when shown. Posts never fold.
+
 ### Short video
 
 ![A short-video site on a wide screen, with one tall video in the middle and a menu down the left](/shots/kind-short-video-wide.png)

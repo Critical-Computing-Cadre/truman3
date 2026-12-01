@@ -39,6 +39,18 @@ Everyone in a world is in the same condition, drawn when the world starts fillin
 
 A new post from someone else shows as a "New posts" button at the top of the home feed, as on real sites, so the feed doesn't move while someone reads it. Comments appear at once on a post's own page. Notifications and messages update their counts. Hiding a post or muting someone is still only for the person who did it.
 
+### Whose reactions count
+
+By default, everyone's votes, likes, and poll choices in a world count for everyone, and karma counts the votes others give what someone wrote. One person's downvote lowers a comment's score for the rest, and orders that read scores, such as Top and Best, follow. Residents' votes through their seats count the same way. Someone's own votes never count toward their own karma.
+
+To keep each person's counts to the study's numbers, the scripted reactions, and their own, as in a world of one, set **Whose reactions count** to **Only each person's own** in the feed settings, or in `study.yaml`:
+
+```yaml
+feed: { reactions: own }
+```
+
+A condition can set it differently, so a study can compare the two. Counts change when a page next loads, or when a live update arrives.
+
 ## What changes for beats and moderation
 
 With several people in a world, a beat now happens either once for the world or once for each participant:
@@ -96,4 +108,4 @@ Scenario tests can have several made-up participants in one world, who see each 
 
 ## In your data
 
-`world_id` in `participants.csv`, `content.csv`, and `beat_runs.csv` says who was together. A post's `participant_id` is whoever wrote it, and it's empty for the cast's posts, which belong to everyone in that world.
+`world_id` in `participants.csv`, `content.csv`, and `beat_runs.csv` says who was together. `reactions` in `impressions.csv` says whether the counts someone saw included everyone's or only their own. A post's `participant_id` is whoever wrote it, and it's empty for the cast's posts, which belong to everyone in that world.
