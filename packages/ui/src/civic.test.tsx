@@ -118,8 +118,8 @@ describe("a resident's profile", () => {
     expect(within(section).getByText("Post once a day.")).toBeTruthy();
   });
 
-  it("asks once before raising a motion, and can be backed out of", () => {
-    const onRaise = vi.fn();
+  it("asks once before raising a motion, and can be backed out of", async () => {
+    const onRaise = vi.fn(() => Promise.resolve());
     render(<MotionButton motion={{ id: "recall", title: "Recall helper" }} onRaise={onRaise} />);
     fireEvent.click(screen.getByRole("button", { name: "Recall helper" }));
     expect(screen.getByText("Are you sure?")).toBeTruthy();
@@ -130,6 +130,18 @@ describe("a resident's profile", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, raise it" }));
     expect(onRaise).toHaveBeenCalledTimes(1);
     expect(onRaise).toHaveBeenCalledWith("recall");
-    expect(screen.getByText("Raised.")).toBeTruthy();
+    expect(await screen.findByText("Raised.")).toBeTruthy();
+  });
+
+  it("says when raising didn't go through, and offers it again", async () => {
+    const onRaise = vi.fn(() => Promise.reject(new Error("no")));
+    render(<MotionButton motion={{ id: "recall", title: "Recall helper" }} onRaise={onRaise} />);
+    fireEvent.click(screen.getByRole("button", { name: "Recall helper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, raise it" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "That didn't go through. Try again.",
+    );
+    expect(screen.queryByText("Raised.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Recall helper" })).toBeTruthy();
   });
 });

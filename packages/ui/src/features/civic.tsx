@@ -168,34 +168,50 @@ export function Mandate({ document }: { document: { title: string; text: string 
   );
 }
 
-/** A motion someone may raise, such as a recall. It asks once before raising. */
+/**
+ * A motion someone may raise, such as a recall. It asks once before raising, and says "Raised."
+ * only once the site has it, so nobody believes they raised what wasn't recorded.
+ */
 export function MotionButton({
   motion,
   onRaise,
 }: {
   motion: { id: string; title: string };
-  onRaise: (motionId: string) => void;
+  onRaise: (motionId: string) => Promise<unknown>;
 }) {
-  const [step, setStep] = useState<"ready" | "asking" | "raised">("ready");
+  const [step, setStep] = useState<"ready" | "asking" | "sending" | "raised">("ready");
+  const [failed, setFailed] = useState(false);
   if (step === "raised") {
-    return <p className="text-sm text-stone-600">Raised.</p>;
+    return (
+      <p role="status" className="text-sm text-stone-600">
+        Raised.
+      </p>
+    );
   }
-  if (step === "asking") {
+  if (step === "asking" || step === "sending") {
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-stone-800">Are you sure?</span>
         <button
           type="button"
+          disabled={step === "sending"}
           onClick={() => {
-            setStep("raised");
-            onRaise(motion.id);
+            setStep("sending");
+            onRaise(motion.id).then(
+              () => setStep("raised"),
+              () => {
+                setFailed(true);
+                setStep("ready");
+              },
+            );
           }}
-          className="rounded-full bg-primary px-3 py-1 font-medium text-white"
+          className="rounded-full bg-primary px-3 py-1 font-medium text-white disabled:opacity-60"
         >
           Yes, raise it
         </button>
         <button
           type="button"
+          disabled={step === "sending"}
           onClick={() => setStep("ready")}
           className="rounded-full border border-stone-300 px-3 py-1 text-stone-800"
         >
@@ -205,12 +221,22 @@ export function MotionButton({
     );
   }
   return (
-    <button
-      type="button"
-      onClick={() => setStep("asking")}
-      className="rounded-full border border-stone-300 px-3 py-1 text-sm font-medium text-stone-800 hover:border-stone-400"
-    >
-      {motion.title}
-    </button>
+    <div className="space-y-1">
+      <button
+        type="button"
+        onClick={() => {
+          setFailed(false);
+          setStep("asking");
+        }}
+        className="rounded-full border border-stone-300 px-3 py-1 text-sm font-medium text-stone-800 hover:border-stone-400"
+      >
+        {motion.title}
+      </button>
+      {failed && (
+        <p role="alert" className="text-sm text-rose-700">
+          That didn't go through. Try again.
+        </p>
+      )}
+    </div>
   );
 }

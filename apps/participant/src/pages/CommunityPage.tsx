@@ -51,7 +51,11 @@ export function CommunityPage() {
           <h2 className="text-base font-semibold text-stone-900">Motions</h2>
           <div className="flex flex-wrap gap-2">
             {data.motions.map((motion) => (
-              <MotionButton key={motion.id} motion={motion} onRaise={(id) => raise.mutate(id)} />
+              <MotionButton
+                key={motion.id}
+                motion={motion}
+                onRaise={(id) => raise.mutateAsync(id)}
+              />
             ))}
           </div>
         </section>

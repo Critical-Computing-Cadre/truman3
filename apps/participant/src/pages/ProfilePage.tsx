@@ -237,9 +237,7 @@ export function ProfilePage() {
               <MotionButton
                 key={motion.id}
                 motion={motion}
-                onRaise={(id) => {
-                  send(`/motions/${id}/raise`).catch(() => {});
-                }}
+                onRaise={(id) => send(`/motions/${id}/raise`)}
               />
             ))}
             {actor.bans.map(({ by, reason, space }) => (

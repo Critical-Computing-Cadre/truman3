@@ -550,6 +550,12 @@ describe("stand-ins, in a simulated world", () => {
       const vote = await body<Vote>(
         await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
       );
+      // It opened at the world's time, not the real one, so who has seen it is told right.
+      const [stored] = await sim.db
+        .select({ createdAt: schema.worldVotes.createdAt })
+        .from(schema.worldVotes)
+        .where(eq(schema.worldVotes.id, vote.id));
+      expect(stored?.createdAt.toISOString()).toBe(new Date(world.opensAt).toISOString());
       const act = (clientId: string) =>
         call("POST", `/seats/${standIn.id}/act`, {
           action: "cast_vote",
