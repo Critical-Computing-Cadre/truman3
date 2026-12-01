@@ -340,7 +340,9 @@ async function moveNow(
         break;
       }
     }
-    // Stand-ins play the participants, so each is asked the questions due for it (ADR 121).
+    // Stand-ins play the participants, so each is asked the questions due for it (ADR 121). A
+    // paused one is caught up too, so what came due while it was paused is decided then, as
+    // someone who's left, and never asked after it's resumed.
     const standIns = await db
       .select({ id: schema.seats.id })
       .from(schema.seats)
@@ -348,7 +350,6 @@ async function moveNow(
         and(
           eq(schema.seats.worldId, moved.id),
           eq(schema.seats.kind, "stand-in"),
-          isNull(schema.seats.pausedAt),
           isNull(schema.seats.removedAt),
         ),
       );

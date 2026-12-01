@@ -106,6 +106,15 @@ describe("asking stand-ins", () => {
     expect(await asksOf(bea)).toEqual([]);
   });
 
+  it("never asks a resumed stand-in what came due while it was paused", async () => {
+    const { call, ann, move, asksOf } = await setUp();
+    await body(await call("POST", `/seats/${ann.id}/pause`));
+    await move(25);
+    await body(await call("POST", `/seats/${ann.id}/resume`));
+    await move(49);
+    expect(await asksOf(ann)).toEqual(["day-2"]);
+  });
+
   it("asks a stand-in what follows something it did", async () => {
     const { call, ann, move, asksOf } = await setUp();
     await move(1);
@@ -196,5 +205,37 @@ describe("in the export", () => {
     rmSync(folder, { recursive: true, force: true });
     const answered = rows.find(({ status }) => status === "answered");
     expect(answered).toMatchObject({ seat: "ann-standin", participant_id: "", answer: "4" });
+  });
+});
+
+describe("in a world on the real time", () => {
+  it("asks participants as before, and never a resident", async () => {
+    const plain = await createCommonsTest();
+    try {
+      const lab = await plain.lab({ beats: BEATS, days: 6 });
+      const call = plain.commons((await lab.grant()).token);
+      await lab.launch();
+      const world = await body<World>(await call("POST", "/worlds", plain.newWorld(lab.slug)));
+      const resident = await body<Seat>(
+        await call("POST", `/worlds/${world.id}/seats`, { username: "helper", kind: "resident" }),
+      );
+      const link = await body<{ url: string }>(
+        await call("POST", "/join-links", { worldIds: [world.id], fill: "balanced" }),
+      );
+      const someone = await plain.person(
+        lab.slug,
+        new URL(link.url).searchParams.get("w") as string,
+      );
+      plain.setNow(new Date(plain.now().getTime() + 25 * HOUR));
+      const { questions } = await someone.get<{ questions: { id: string }[] }>("/questions");
+      expect(questions).toHaveLength(1);
+      const toResident = await plain.db
+        .select()
+        .from(schema.beatAsks)
+        .where(eq(schema.beatAsks.recipientActorId, resident.pseudonym));
+      expect(toResident).toEqual([]);
+    } finally {
+      await plain.destroy();
+    }
   });
 });

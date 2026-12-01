@@ -966,8 +966,9 @@ async function decideDue(
     const record = (values: Partial<typeof schema.beatRuns.$inferInsert>) =>
       db.update(schema.beatRuns).set(values).where(eq(schema.beatRuns.id, run.id));
     // In a shared world, a run is decided as the participant it's for, whoever's load got here.
+    // A seat is looked up even for its own run, since a paused one has no say (ADR 121).
     const here =
-      run.forActorId && run.forActorId !== context.actorId
+      run.forActorId && (run.forActorId !== context.actorId || context.seat)
         ? await contextOf(db, context.worldId, run.forActorId)
         : context;
     if (!here) {
