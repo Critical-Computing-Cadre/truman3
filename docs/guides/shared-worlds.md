@@ -21,6 +21,8 @@ Recruit in bursts, so people arrive close together. With Prolific, that means op
 
 ## What it changes
 
+Everyone's votes, likes and poll choices count for everyone in a world, unless the study sets `feed: { reactions: own }` ([ADR 119](../adr/0119-shared-reactions-and-folding.md), and [Outside members and the Long Commons](outside-members.md#shared-reactions-and-folding-adr-119)).
+
 - **Beats** happen once for the world, or once for each participant. [Writing beats](writing-beats.md#in-a-shared-world) explains which, and `per` changes it.
 - **Decision points** aren't available in shared worlds yet.
 - **Moderation** shows to everyone in the world, as on a real site. That includes a removal in answer to one participant's flag, or by an automatic rule (`autoRules`). Hiding a post, or muting someone, is still only for the person who did it.
