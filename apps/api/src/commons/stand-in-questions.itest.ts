@@ -115,3 +115,54 @@ describe("asking stand-ins", () => {
     expect(await asksOf(ann)).toEqual(["after-posting"]);
   });
 });
+
+describe("answering", () => {
+  type Question = { id: string; questions: { id: string }[] };
+  const look = async (call: Awaited<ReturnType<typeof setUp>>["call"], seat: Seat) =>
+    (
+      await body<{ result: { questions: Question[] } }>(
+        await call("POST", `/seats/${seat.id}/look`, { action: "read_questions", input: {} }),
+      )
+    ).result.questions;
+
+  it("lets a stand-in read and answer its question, with its answers in the record", async () => {
+    const { call, world, ann, move } = await setUp();
+    await move(25);
+    const [question] = await look(call, ann);
+    expect(question?.questions.map(({ id }) => id)).toEqual(["norm"]);
+
+    const answered = await call("POST", `/seats/${ann.id}/act`, {
+      action: "answer_question",
+      input: { question: question?.id, answers: { norm: 3 } },
+      clientId: "client-standin-answer-1",
+    });
+    expect(answered.status).toBe(200);
+    expect(await look(call, ann)).toEqual([]);
+
+    const { events } = await body<{
+      events: {
+        action: string;
+        class: string;
+        actor: { kind: string };
+        payload: Record<string, unknown>;
+      }[];
+    }>(await call("GET", `/worlds/${world.id}/record?limit=500`));
+    const event = events.find(({ action }) => action === "question.answered");
+    expect(event).toMatchObject({ class: "answer", actor: { kind: "stand-in" } });
+    expect(event?.payload.answers).toEqual({ norm: 3 });
+  });
+
+  it("refuses answering another stand-in's question", async () => {
+    const { call, ann, bea, move } = await setUp();
+    await move(25);
+    const [theirs] = await look(call, bea);
+    const answered = await call("POST", `/seats/${ann.id}/act`, {
+      action: "answer_question",
+      input: { question: theirs?.id, answers: { norm: 1 } },
+      clientId: "client-standin-answer-2",
+    });
+    // The act route says "invalid" for anything the site can't find for this seat (ADR 111).
+    expect(answered.status).toBe(422);
+    expect(((await answered.json()) as { error: string }).error).toBe("invalid");
+  });
+});

@@ -1,4 +1,10 @@
-import { type CommonClass, type FeatureSet, featuresFor, type StudySettings } from "@truman3/core";
+import {
+  type CommonClass,
+  type FeatureSet,
+  featuresFor,
+  questionAnswerSchema,
+  type StudySettings,
+} from "@truman3/core";
 import { z } from "zod";
 
 /**
@@ -193,6 +199,23 @@ const ENTRIES: CatalogEntry[] = [
     }),
   },
   {
+    name: "answer_question",
+    kind: "act",
+    class: "answer",
+    description:
+      "Answer what the study asked you, by the question's ID from read_questions, with an answer for each of its questions by their IDs.",
+    input: z.strictObject({
+      question: z.uuid().describe("The ID of what was asked, from read_questions."),
+      answers: z.record(z.string(), questionAnswerSchema),
+    }),
+    on: (features) => features.questions,
+    request: (input: { question: string; answers: Record<string, unknown> }, meta: ActionMeta) => ({
+      method: "POST",
+      path: `/questions/${input.question}/answer`,
+      json: { ...meta, answers: input.answers },
+    }),
+  },
+  {
     name: "read_feed",
     kind: "look",
     class: "look",
@@ -213,6 +236,16 @@ const ENTRIES: CatalogEntry[] = [
       method: "GET",
       path: `/feed?surface=post&post=${input.post}`,
     }),
+  },
+  {
+    name: "read_questions",
+    kind: "look",
+    class: "look",
+    description:
+      "What the study has asked you and you haven't answered yet, oldest first. In a simulated world, a stand-in is asked what a participant would be (ADR 121).",
+    input: z.strictObject({}),
+    on: (features) => features.questions,
+    request: () => ({ method: "GET", path: "/questions" }),
   },
   {
     name: "read_notifications",
