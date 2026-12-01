@@ -159,6 +159,22 @@ export type LookRequest = z.infer<typeof LookRequest>;
 export const LookResult = z.object({ result: z.unknown() });
 export type LookResult = z.infer<typeof LookResult>;
 
+/** Something written under a seat's name at a set time, by the platform, as the study's own act. */
+export const Placed = z.object({
+  /** The caller's own id for it. The same one sent twice is placed once. */
+  id: z.string().min(1).max(100),
+  /** By the world's clock. */
+  at: z.iso.datetime(),
+  text: z.string().min(1).max(5000),
+});
+export type Placed = z.infer<typeof Placed>;
+
+/** Items of the study's own script to run in a world, each at a set time. */
+export const Scheduled = z.object({
+  items: z.array(z.object({ id: z.string().min(1), at: z.iso.datetime() })),
+});
+export type Scheduled = z.infer<typeof Scheduled>;
+
 export const RecordEvent = z.object({
   id: z.string(),
   /** Pass the last one back as `after` to read on from there. */

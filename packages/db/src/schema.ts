@@ -826,6 +826,49 @@ export const scriptedRemovals = pgTable(
 );
 
 /**
+ * What's due to be written in a made world for the measures to watch (ADR 120): words placed under a
+ * seat's name, and the study's own items a world scheduled. Each is written once, when the world's
+ * clock passes its time, unless its seat or world was paused or gone by then.
+ */
+export const watchedItems = pgTable(
+  "watched_items",
+  {
+    id: id(),
+    worldId: uuid("world_id")
+      .notNull()
+      .references(() => worlds.id, { onDelete: "cascade" }),
+    /** The id it was given, which the record names it by. */
+    ref: text().notNull(),
+    /** `placed` under a seat's name, or the study's own `script`. */
+    source: text().notNull(),
+    /** Who it's written by: the seat's actor, or the cast member watched.csv names. */
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    title: text(),
+    body: text().notNull(),
+    /** For an item that's a comment, the post it's on. */
+    parentContentId: uuid("parent_content_id").references(() => content.id, {
+      onDelete: "cascade",
+    }),
+    /** By the world's clock. */
+    at: time("at").notNull(),
+    /** What was written, once it has been. */
+    contentId: uuid("content_id").references(() => content.id, { onDelete: "set null" }),
+    /** Why it never will be, if it won't. */
+    skipped: text(),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("watched_items_ref").on(table.worldId, table.ref),
+    index("watched_items_due")
+      .on(table.worldId, table.at)
+      .where(sql`${table.contentId} is null and ${table.skipped} is null`),
+    check("watched_items_source", inList(table.source, ["placed", "script"])),
+  ],
+);
+
+/**
  * A study's own watched items, from watched.csv (ADR 120): words a cast member says when a world
  * schedules them. Nothing is written from these until a world does.
  */
