@@ -46,6 +46,8 @@ interface StudyOptions {
   worlds?: string;
   feed?: string;
   features?: string;
+  /** More platform settings, each starting with a newline and two spaces. */
+  platform?: string;
   extra?: Record<string, string>;
 }
 
@@ -54,6 +56,7 @@ async function study({
   worlds = "worlds: { size: 2, waitMinutes: 10 }",
   feed = "",
   features = "",
+  platform = "",
   extra = {},
 }: StudyOptions = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "truman-reactions-"));
@@ -74,7 +77,7 @@ ${worlds}
 platform:
   style: text
   template: forum
-  features: { votes: true, likes: true, spaces: false${features} }
+  features: { votes: true, likes: true, spaces: false${features} }${platform}
 feed: { ranker: top${feed.includes("commentOrder") ? "" : ", commentOrder: top"}${feed} }
 flow: [{ step: feed }, { step: exit }]
 `,
@@ -103,7 +106,16 @@ interface Votable {
   likes: number;
   vote: string | null;
 }
-type Post = Votable & { repostedBy?: { isViewer: boolean }; comments: Votable[] };
+interface Author {
+  username: string;
+  karma?: number;
+}
+type Post = Votable & {
+  author: Author;
+  repostedBy?: { isViewer: boolean };
+  poll?: { voted: number | null; options: { text: string; votes?: number }[] };
+  comments: (Votable & { author: Author })[];
+};
 
 async function join(slug: string) {
   const externalId = randomUUID();
@@ -146,6 +158,10 @@ async function join(slug: string) {
     page,
     vote: (id: string, value: "up" | "down" | null) => ok("POST", `/content/${id}/vote`, { value }),
     like: (id: string, active: boolean) => ok("POST", `/content/${id}/like`, { active }),
+    choose: (id: string, option: number) => ok("POST", `/content/${id}/poll`, { option }),
+    commentOn: async (id: string, body: string) =>
+      ((await (await ok("POST", `/content/${id}/comments`, { body })).json()) as { id: string }).id,
+    karma: async () => (await json<{ karma?: number }>("GET", "/me")).karma,
     write: async (title: string, body: string) => {
       const form = new FormData();
       for (const [key, value] of Object.entries({ ...meta(), title, body })) {
@@ -291,5 +307,61 @@ describe("everyone's votes and likes in a shared world", () => {
     await ann.like(p1.id, true);
 
     expect(await ann.byBody("first post")).toMatchObject({ ups: 6, likes: 4, vote: "up" });
+  });
+});
+
+describe("everyone's poll choices and karma in a shared world", () => {
+  const POLL = {
+    "posts.csv":
+      "id,title,body,actor,poll,pollResultsFirst,time\np1,First,first post,bob,Yes=4|No=2,,-2:00\n",
+    "comments.csv": "id,body,actor,postID,time\n",
+  };
+
+  it("poll counts include the other's choice", async () => {
+    const { ann, cal } = await pair({ extra: POLL });
+    const p1 = await ann.byBody("first post");
+
+    await cal.choose(p1.id, 1);
+    await ann.choose(p1.id, 0);
+
+    expect((await ann.byBody("first post")).poll).toEqual({
+      voted: 0,
+      options: [
+        { text: "Yes", votes: 5 },
+        { text: "No", votes: 3 },
+      ],
+    });
+  });
+
+  it("karma counts others' votes on what you wrote, and not your own", async () => {
+    const { ann, cal } = await pair({ platform: "\n  startingKarma: 10" });
+    const p1 = await ann.byBody("first post");
+    const mine = await ann.commentOn(p1.id, "Ann's comment");
+
+    await cal.vote(mine, "up");
+    await ann.vote(mine, "up");
+
+    expect(await ann.karma()).toBe(11);
+    expect(comment(await cal.page(p1.id), "Ann's comment").author.karma).toBe(11);
+    expect(comment(await ann.page(p1.id), "Ann's comment").author.karma).toBe(11);
+  });
+
+  it("with reactions: own, poll counts and karma are as before", async () => {
+    const { ann, cal } = await pair({
+      feed: ", reactions: own",
+      platform: "\n  startingKarma: 10",
+      extra: POLL,
+    });
+    const p1 = await ann.byBody("first post");
+    const mine = await ann.commentOn(p1.id, "Ann's comment");
+
+    await cal.choose(p1.id, 1);
+    await ann.choose(p1.id, 0);
+    await cal.vote(mine, "up");
+
+    expect((await ann.byBody("first post")).poll?.options.map(({ votes }) => votes)).toEqual([
+      5, 2,
+    ]);
+    expect(await ann.karma()).toBe(10);
   });
 });

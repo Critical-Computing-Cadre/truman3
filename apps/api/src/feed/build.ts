@@ -36,8 +36,11 @@ import { type ParticipantContext, theirEvents } from "../participants/session.ts
 import {
   addMemberCounts,
   loadMemberReactions,
+  MEMBER_DRIVERS,
   MEMBER_NOTIFIER_DRIVERS,
   type MemberReactions,
+  memberKarma,
+  memberPollCounts,
 } from "./member-reactions.ts";
 
 type ContentRow = typeof schema.content.$inferSelect;
@@ -85,6 +88,8 @@ export interface FeedActor {
   id: string;
   username: string;
   profile: unknown;
+  /** Who plays them: `human` for a participant, `outside` for a resident's seat. */
+  driver?: string;
 }
 
 export async function loadAuthors(db: Database, ids: string[]): Promise<Map<string, FeedActor>> {
@@ -260,35 +265,81 @@ export async function loadSpacesFor(db: Database, context: ParticipantContext) {
 }
 
 /**
- * A participant's karma: where the study starts them, plus scripted changes so far, plus scripted
- * votes that have happened on what they've written. Their own votes don't count, and with a world per
- * person nobody else can vote.
+ * Votes so far on what each author wrote, by actor ID: scripted votes that have come due and, when
+ * everyone's reactions count (ADR 119), other members'. Nobody's own vote counts toward their own.
+ */
+export async function karmaVotes(
+  db: Database,
+  context: ParticipantContext,
+  now: Date,
+): Promise<Map<string, number>> {
+  const scripted = await db
+    .select({
+      authorId: schema.content.authorActorId,
+      total: sql<number>`sum(case ${schema.notifications.type} when 'up' then 1 else -1 end)::int`,
+    })
+    .from(schema.notifications)
+    .innerJoin(schema.content, eq(schema.content.id, schema.notifications.targetContentId))
+    .innerJoin(schema.actors, eq(schema.actors.id, schema.notifications.actorId))
+    .where(
+      and(
+        eq(schema.notifications.worldId, context.worldId),
+        inArray(schema.notifications.type, ["up", "down"]),
+        lte(schema.notifications.dueAt, now),
+        // What a member did only tells its author. Their votes are counted from what's stored.
+        notInArray(schema.actors.driver, [...MEMBER_NOTIFIER_DRIVERS]),
+      ),
+    )
+    .groupBy(schema.content.authorActorId);
+  const totals = new Map(scripted.map(({ authorId, total }) => [authorId, total]));
+  if (countsEveryone(context.worldMode, feedSettingsFor(context.settings, context.conditionKey))) {
+    for (const [authorId, total] of await memberKarma(db, context.worldId)) {
+      totals.set(authorId, (totals.get(authorId) ?? 0) + total);
+    }
+  }
+  return totals;
+}
+
+/** Where the study starts a participant, plus its scripted changes so far. */
+function participantKarmaBase(context: ParticipantContext, now: Date): number {
+  const elapsedMs = now.getTime() - context.worldStartedAt.getTime();
+  return (
+    startingKarmaFor(context.settings, context.conditionKey) +
+    scriptedKarmaChange(context.settings, context.conditionKey, null, elapsedMs)
+  );
+}
+
+/**
+ * A participant's karma: where the study starts them, plus scripted changes so far, plus votes on
+ * what they've written: scripted ones and, in a shared world that counts everyone's, other
+ * members'. Their own votes don't count.
  */
 export async function participantKarma(
   db: Database,
   context: ParticipantContext,
   now: Date,
 ): Promise<number> {
-  const [row] = await db
-    .select({
-      total: sql<number>`coalesce(sum(case ${schema.notifications.type} when 'up' then 1 else -1 end), 0)::int`,
-    })
-    .from(schema.notifications)
-    .innerJoin(schema.content, eq(schema.content.id, schema.notifications.targetContentId))
-    .where(
-      and(
-        eq(schema.notifications.worldId, context.worldId),
-        eq(schema.content.authorActorId, context.actorId),
-        inArray(schema.notifications.type, ["up", "down"]),
-        lte(schema.notifications.dueAt, now),
-      ),
-    );
+  const votes = await karmaVotes(db, context, now);
+  return participantKarmaBase(context, now) + (votes.get(context.actorId) ?? 0);
+}
+
+/** How to work out the karma shown beside each author in a feed. */
+async function karmaFor(db: Database, context: ParticipantContext, now: Date, everyone: boolean) {
+  const votes = await karmaVotes(db, context, now);
+  const base = participantKarmaBase(context, now);
   const elapsedMs = now.getTime() - context.worldStartedAt.getTime();
-  return (
-    startingKarmaFor(context.settings, context.conditionKey) +
-    scriptedKarmaChange(context.settings, context.conditionKey, null, elapsedMs) +
-    (row?.total ?? 0)
-  );
+  return {
+    viewer: base + (votes.get(context.actorId) ?? 0),
+    cast: (username: string, written?: number) =>
+      castKarma(context.settings, context.conditionKey, username, written, elapsedMs),
+    // Other members start where participants do, and gather votes the same way.
+    member: everyone ? (actorId: string) => base + (votes.get(actorId) ?? 0) : undefined,
+  };
+}
+
+/** Whether an actor is a member of a world rather than its cast: a participant or a seat. */
+function isMember(driver: string | undefined): boolean {
+  return (MEMBER_DRIVERS as readonly (string | undefined)[]).includes(driver);
 }
 
 /** Someone in the cast's karma: what the study wrote, plus scripted changes so far. */
@@ -762,6 +813,7 @@ export async function shapeFeedPosts({
   mutedThreadIds = new Set(),
   viewerFlair = new Map(),
   pollChoices = new Map(),
+  memberPolls = new Map(),
   canSeeOriginal = () => true,
   removals = new Map(),
   labels = new Map(),
@@ -791,8 +843,17 @@ export async function shapeFeedPosts({
   spaces?: SpaceLabels;
   /** False in a list that leaves comments for each post's own page. */
   commentsHere?: boolean;
-  /** On a platform with karma, the viewer's own, and how to work out anyone else's. */
-  karma?: { viewer: number; cast: (username: string, written?: number) => number } | undefined;
+  /**
+   * On a platform with karma, the viewer's own, and how to work out anyone else's. `member` is for
+   * other participants and seats, when everyone's reactions count (ADR 119).
+   */
+  karma?:
+    | {
+        viewer: number;
+        cast: (username: string, written?: number) => number;
+        member?: ((actorId: string) => number) | undefined;
+      }
+    | undefined;
   /** Which features are on, since what they add to a post shouldn't reach a browser otherwise. */
   features: FeatureSet;
   savedContentIds?: ReadonlySet<string>;
@@ -803,6 +864,8 @@ export async function shapeFeedPosts({
   viewerFlair?: ReadonlyMap<string, string>;
   /** Which option this viewer chose in each poll. */
   pollChoices?: ReadonlyMap<string, number>;
+  /** Other members' poll choices, by content ID: a count per option (ADR 119). */
+  memberPolls?: ReadonlyMap<string, readonly number[]>;
   /** Whether this viewer can see a post a crosspost came from, which may not be shown to them. */
   canSeeOriginal?: (row: FeedContent) => boolean;
   /** What a moderator has taken down so far, by content ID. */
@@ -887,7 +950,11 @@ export async function shapeFeedPosts({
       voted,
       options: item.poll.options.map(({ text, votes }, index) => ({
         text,
-        ...(showCounts ? { votes: votes + (voted === index ? 1 : 0) } : {}),
+        ...(showCounts
+          ? {
+              votes: votes + (memberPolls.get(item.id)?.[index] ?? 0) + (voted === index ? 1 : 0),
+            }
+          : {}),
       })),
     };
   };
@@ -938,7 +1005,11 @@ export async function shapeFeedPosts({
       ...(karma
         ? {
             karma:
-              actor.id === viewerActorId ? karma.viewer : karma.cast(actor.username, profile.karma),
+              actor.id === viewerActorId
+                ? karma.viewer
+                : karma.member && isMember(actor.driver)
+                  ? karma.member(actor.id)
+                  : karma.cast(actor.username, profile.karma),
           }
         : {}),
     };
@@ -1473,10 +1544,11 @@ export async function buildFeed(
   const memberReactions: MemberReactions = everyone
     ? await loadMemberReactions(db, context.worldId, context.actorId)
     : { rows: [] };
-  addMemberCounts(scriptedCounts, memberReactions, (actorId, contentId) => {
+  const memberCounts = (actorId: string, contentId: string) => {
     const target = rowsById.get(contentId);
     return !(target && bannedAt(bans, actorId, postOf(target).spaceId, now.getTime()));
-  });
+  };
+  addMemberCounts(scriptedCounts, memberReactions, memberCounts);
 
   /** Scripted votes so far, other members' and this person's own, on top of what the study wrote. */
   const votesOf = (written: ContentRow) => {
@@ -1534,7 +1606,6 @@ export async function buildFeed(
   }
 
   const karmaOn = featureOn(context.settings, context.conditionKey, "karma");
-  const elapsedMs = now.getTime() - worldStartMs;
   const removals = await loadRemovals(db, context, now);
   const labels = await loadLabels(db, context, now);
 
@@ -1556,6 +1627,7 @@ export async function buildFeed(
     hiddenContentIds: features.hiding ? state.hiddenContentIds : new Set(),
     mutedThreadIds: features.threadMuting ? state.mutedThreadIds : new Set(),
     pollChoices: state.pollChoices,
+    memberPolls: memberPollCounts(memberReactions, memberCounts),
     viewerFlair: new Map(spaces.flatMap(({ id, flair }) => (flair ? [[id, flair]] : []))),
     canSeeOriginal: (row) => {
       const inVisibleSpace = !spacesOn || !row.spaceId || visibleSpaces.has(row.spaceId);
@@ -1584,13 +1656,7 @@ export async function buildFeed(
     appealedIds: await loadAppealedIds(db, context),
     spaces: visibleSpaces,
     commentsHere,
-    karma: karmaOn
-      ? {
-          viewer: await participantKarma(db, context, now),
-          cast: (username, written) =>
-            castKarma(context.settings, context.conditionKey, username, written, elapsedMs),
-        }
-      : undefined,
+    karma: karmaOn ? await karmaFor(db, context, now, everyone) : undefined,
   });
 
   // What a participant was shown is kept. A seat's look leaves no trace (ADR 111).
