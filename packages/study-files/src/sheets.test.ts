@@ -26,6 +26,7 @@ import {
   SPACES,
   STORIES,
   type StudyFiles,
+  WATCHED,
 } from "./load.ts";
 import {
   blankSheets,
@@ -55,6 +56,13 @@ const filesOf = (files: Record<string, string>): StudyFiles => ({
 });
 
 describe("sheets to fill in", () => {
+  it("offers watched.csv only to a study with the scheduled door", () => {
+    const every = Object.fromEntries(Object.keys(TEMPLATES.classic.features).map((k) => [k, true]));
+    const platform = { features: every as never, layout: "photo" as const };
+    expect(sheetsFor(platform)).not.toContain("watched.csv");
+    expect(sheetsFor({ ...platform, scheduled: true })).toContain("watched.csv");
+  });
+
   it("only has columns a study folder can have", () => {
     const every = Object.fromEntries(Object.keys(TEMPLATES.classic.features).map((k) => [k, true]));
     const platform = { features: every as never, layout: "photo" as const };
@@ -68,6 +76,7 @@ describe("sheets to fill in", () => {
       "stories.csv": STORIES,
       "context-notes.csv": CONTEXT_NOTES,
       "removals.csv": REMOVALS,
+      "watched.csv": WATCHED,
       "labels.csv": LABELS,
       "flag-answers.csv": FLAG_ANSWERS,
       "report-answers.csv": REPORT_ANSWERS,
@@ -143,9 +152,12 @@ describe("sheets to fill in", () => {
       );
       const settings = settingsFor(template, every);
       const files = Object.fromEntries(blankSheets(sheetPlatform(settings)));
-      // A stream's chat is only for the kind of site that has streams.
+      // A stream's chat is only for the kind of site that has streams, and watched items only for
+      // a study with the scheduled door, which these don't have.
       expect(Object.keys(files)).toEqual(
-        UPLOAD_SHEETS.filter((sheet) => sheet !== "chat.csv" || template === "liveStream"),
+        UPLOAD_SHEETS.filter(
+          (sheet) => (sheet !== "chat.csv" || template === "liveStream") && sheet !== "watched.csv",
+        ),
       );
       const pictures = ["media/actors/ann.jpg", "media/posts/lake.jpg", "media/posts/sunrise.jpg"];
       const { tables, issues } = readStudyTables(

@@ -80,6 +80,8 @@ export async function readRecord(
           title: schema.content.title,
           body: schema.content.body,
           withdrawnAt: schema.content.withdrawnAt,
+          parentId: schema.content.parentId,
+          watched: schema.content.watched,
         })
         .from(schema.content)
         .where(inArray(schema.content.id, made))
@@ -114,8 +116,13 @@ export async function readRecord(
       Object.entries(event.payload as Record<string, unknown>).filter(([key]) => !NEVER.has(key)),
     );
     let wiped = false;
+    // What it made says what it replies to, and whether the measures watch it, even once wiped.
+    const made =
+      type === "content.created" && event.targetContentId
+        ? contentById.get(event.targetContentId)
+        : undefined;
     if (type === "content.created" && event.targetContentId) {
-      const item = contentById.get(event.targetContentId);
+      const item = made;
       wiped = !item || item.withdrawnAt !== null || removedIds.has(event.targetContentId);
       if (item && !wiped) {
         payload.text = item.body ?? "";
@@ -149,6 +156,8 @@ export async function readRecord(
       action: type,
       class: classOf(type, event.payload) ?? "look",
       ...(target ? { target } : {}),
+      ...(made?.parentId ? { inReplyTo: { type: "content", id: made.parentId } } : {}),
+      ...(made?.watched ? { watched: made.watched } : {}),
       payload,
       wiped,
     };

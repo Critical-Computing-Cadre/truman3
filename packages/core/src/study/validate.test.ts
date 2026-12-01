@@ -1415,3 +1415,50 @@ describe("beats in a stream's chat", () => {
     );
   });
 });
+
+describe("watched items and the scheduled door", () => {
+  const made = { made: "on-request" };
+  const item = (overrides: Record<string, unknown> = {}) => ({
+    id: "v01",
+    actor: "ann",
+    body: "Something rude",
+    ...overrides,
+  });
+
+  it("turns the door on only for worlds made on request", () => {
+    expect(() =>
+      study({ settings: settings({ worlds: { ...made, scheduled: true } }) }),
+    ).not.toThrow();
+    expect(
+      studyDefinitionSchema.safeParse({
+        settings: settings({ worlds: { size: 2, waitMinutes: 5, scheduled: true } }),
+        actors: [],
+        posts: [],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("refuses an item twice, one by someone not in the cast, and one on a post that isn't there", () => {
+    const worlds = { ...made, scheduled: true };
+    expect(
+      messages(study({ settings: settings({ worlds }), watched: [item(), item()] })),
+    ).toContain('Two watched items are called "v01". Each needs its own id.');
+    expect(
+      messages(study({ settings: settings({ worlds }), watched: [item({ actor: "zed" })] })),
+    ).toContain('Watched item "v01" is said by "zed", who isn\'t in the list of actors.');
+    expect(
+      messages(study({ settings: settings({ worlds }), watched: [item({ on: "9" })] })),
+    ).toContain('Watched item "v01" is on post "9", which isn\'t in posts.csv.');
+    expect(
+      hasErrors(
+        validateStudy(study({ settings: settings({ worlds }), watched: [item({ on: "1" })] })),
+      ),
+    ).toBe(false);
+  });
+
+  it("warns that watched items do nothing until the door is on", () => {
+    expect(messages(study({ settings: settings({ worlds: made }), watched: [item()] }))).toContain(
+      "watched.csv does nothing unless worlds has scheduled: true.",
+    );
+  });
+});

@@ -87,6 +87,11 @@ async function itemsOfVersion(
     .select()
     .from(schema.scriptedRemovals)
     .where(eq(schema.scriptedRemovals.studyVersionId, versionId));
+  const watched = await tx
+    .select()
+    .from(schema.watchedScripts)
+    .where(eq(schema.watchedScripts.studyVersionId, versionId))
+    .orderBy(asc(schema.watchedScripts.ref));
   const labels = await tx
     .select()
     .from(schema.scriptedLabels)
@@ -355,6 +360,19 @@ async function itemsOfVersion(
           ...optional("class", story.class),
         },
       })),
+    ...watched.map((item, position) => ({
+      draftId: draftId,
+      kind: "watched",
+      position,
+      provenance: fromFile,
+      data: {
+        ref: item.ref,
+        actorId: asId(item.actorId),
+        body: item.body,
+        ...optional("title", item.title),
+        ...(item.onContentId ? { targetId: asId(item.onContentId) } : {}),
+      },
+    })),
     ...contextNotes.map((note, position) => ({
       draftId: draftId,
       kind: "contextNote",

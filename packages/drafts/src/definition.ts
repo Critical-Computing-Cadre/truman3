@@ -28,6 +28,7 @@ import type {
   ReportAnswerData,
   SpaceData,
   StoryData,
+  WatchedData,
 } from "./items.ts";
 
 export interface DraftAsDefinition {
@@ -61,6 +62,7 @@ export function draftToDefinition(
   const comments = ofKind<CommentData>("comment");
   const reactions = ofKind<ReactionData>("reaction");
   const removals = ofKind<RemovalData>("removal");
+  const watched = ofKind<WatchedData>("watched");
   const labels = ofKind<LabelData>("label");
   const flagAnswers = ofKind<FlagAnswerData>("flagAnswer");
   const bans = ofKind<BanData>("ban");
@@ -259,6 +261,12 @@ export function draftToDefinition(
       ...story,
       picture: picture ?? "",
       actor: usernameOf(actorId),
+    })),
+    watched: watched.map(({ data: { ref, actorId, targetId, ...item } }) => ({
+      ...item,
+      id: ref,
+      actor: usernameOf(actorId),
+      ...(targetId ? { on: postRefs.get(targetId) ?? "(missing post)" } : {}),
     })),
     contextNotes: contextNotes.map(({ data: { targetId, ...note } }) => ({
       ...note,

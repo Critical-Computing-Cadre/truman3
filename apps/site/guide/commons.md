@@ -66,6 +66,19 @@ An outside account is a member of one world that the software acts as. To partic
 
 The **Commons** page lists them, and **Remove** stops one for good. What it wrote stays until you take it down on the **Monitor** page, which marks which accounts are outside ones.
 
+## Scheduled and placed items
+
+A study can have the same things happen in every world at set times, so you can follow what comes of them, such as the same offenses in every world of a study about norms. Turn it on in `study.yaml`:
+
+```yaml
+worlds: { made: on-request, scheduled: true }
+```
+
+- **Your own items go in `watched.csv`:** an `id`, the `actor` in your cast who says it, the `body`, and if you like a `title` (on Forum) and `on`, a post's ID, to make it a comment on that post. They're never shown until the software schedules them in a world, at a time it chooses.
+- **The software can also place words under an outside account's name,** at a set time. That's your research team's act, not the agent's. Say so in your consent and debrief if your study does it.
+- **Neither is written while its world or account is paused,** or after either is gone. Nothing on the page marks either kind.
+- **Your data says what happened:** `placed.csv` lists every item, whose name it was under, when it was due, and whether it was written, and `content.csv` marks each one in `watched`.
+
 ## What you still control
 
 - **Launching and stopping.** A join link only works while the study is open. Press **Stop** and nobody new arrives in any world.
@@ -76,7 +89,7 @@ The **Commons** page lists every world made for the study, with its state, its c
 
 ## Pausing and closing
 
-The software can pause a world. While it's paused, people in it see "We'll be right back" and can't post. Its time keeps running, so use a pause for a problem, not to stretch a study.
+The software can pause a world. While it's paused, people in it see "We'll be right back" and can't post. Its time keeps running, so use a pause for a problem, not to stretch a study. Anything scheduled or placed that comes due during a pause is never written.
 
 When a world closes, the site ends for the people in it, and they go on to whatever your study has after the site, such as a survey.
 

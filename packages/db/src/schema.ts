@@ -672,6 +672,11 @@ export const content = pgTable(
     crosspostOf: uuid("crosspost_of").references((): AnyPgColumn => content.id),
     /** The post this passes along, which can be another repost. */
     repostOf: uuid("repost_of").references((): AnyPgColumn => content.id),
+    /**
+     * For something the measures watch, placed under a seat's name or from the study's watched.csv:
+     * the id it was given (ADR 120). Nothing on a participant's page shows this.
+     */
+    watched: text(),
     /** The post this quotes. */
     quoteOf: uuid("quote_of").references((): AnyPgColumn => content.id),
     /** How long a story lasts. Null is a day. */
@@ -823,6 +828,75 @@ export const scriptedRemovals = pgTable(
     class: text(),
   },
   (table) => [index("scripted_removals_version").on(table.studyVersionId)],
+);
+
+/**
+ * What's due to be written in a made world for the measures to watch (ADR 120): words placed under a
+ * seat's name, and the study's own items a world scheduled. Each is written once, when the world's
+ * clock passes its time, unless its seat or world was paused or gone by then.
+ */
+export const watchedItems = pgTable(
+  "watched_items",
+  {
+    id: id(),
+    worldId: uuid("world_id")
+      .notNull()
+      .references(() => worlds.id, { onDelete: "cascade" }),
+    /** The id it was given, which the record names it by. */
+    ref: text().notNull(),
+    /** `placed` under a seat's name, or the study's own `script`. */
+    source: text().notNull(),
+    /** Who it's written by: the seat's actor, or the cast member watched.csv names. */
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    title: text(),
+    body: text().notNull(),
+    /** For an item that's a comment, the post it's on. */
+    parentContentId: uuid("parent_content_id").references(() => content.id, {
+      onDelete: "cascade",
+    }),
+    /** By the world's clock. */
+    at: time("at").notNull(),
+    /** What was written, once it has been. */
+    contentId: uuid("content_id").references(() => content.id, { onDelete: "set null" }),
+    /** Why it never will be, if it won't. */
+    skipped: text(),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("watched_items_ref").on(table.worldId, table.ref),
+    index("watched_items_due")
+      .on(table.worldId, table.at)
+      .where(sql`${table.contentId} is null and ${table.skipped} is null`),
+    check("watched_items_source", inList(table.source, ["placed", "script"])),
+  ],
+);
+
+/**
+ * A study's own watched items, from watched.csv (ADR 120): words a cast member says when a world
+ * schedules them. Nothing is written from these until a world does.
+ */
+export const watchedScripts = pgTable(
+  "watched_scripts",
+  {
+    id: id(),
+    studyVersionId: uuid("study_version_id")
+      .notNull()
+      .references(() => studyVersions.id, { onDelete: "cascade" }),
+    /** The id the study gave it, which a world schedules it by. */
+    ref: text().notNull(),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    title: text(),
+    body: text().notNull(),
+    /** A post the study wrote, for an item that's a comment on it. */
+    onContentId: uuid("on_content_id").references(() => content.id, {
+      onDelete: "cascade",
+    }),
+  },
+  (table) => [uniqueIndex("watched_scripts_ref").on(table.studyVersionId, table.ref)],
 );
 
 /** A moderator labeling something the study wrote, such as "Spam", at a set time after someone starts. */
@@ -1734,6 +1808,7 @@ export const draftItems = pgTable(
         "comment",
         "reaction",
         "removal",
+        "watched",
         "label",
         "flagAnswer",
         "ban",

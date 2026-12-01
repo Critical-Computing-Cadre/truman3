@@ -9,7 +9,7 @@ import { z } from "zod";
  * seat, votes, and motions), which Truman doesn't have: `about` says so, and nothing else in 0.3
  * changes what a platform without it does.
  */
-export const COMMONS_CONTRACT = "0.3";
+export const COMMONS_CONTRACT = "0.4";
 
 /** The most named values a world can carry. */
 export const MAX_WORLD_VALUES = 20;
@@ -159,6 +159,22 @@ export type LookRequest = z.infer<typeof LookRequest>;
 export const LookResult = z.object({ result: z.unknown() });
 export type LookResult = z.infer<typeof LookResult>;
 
+/** Something written under a seat's name at a set time, by the platform, as the study's own act. */
+export const Placed = z.object({
+  /** The caller's own id for it. The same one sent twice is placed once. */
+  id: z.string().min(1).max(100),
+  /** By the world's clock. */
+  at: z.iso.datetime(),
+  text: z.string().min(1).max(5000),
+});
+export type Placed = z.infer<typeof Placed>;
+
+/** Items of the study's own script to run in a world, each at a set time. */
+export const Scheduled = z.object({
+  items: z.array(z.object({ id: z.string().min(1), at: z.iso.datetime() })),
+});
+export type Scheduled = z.infer<typeof Scheduled>;
+
 export const RecordEvent = z.object({
   id: z.string(),
   /** Pass the last one back as `after` to read on from there. */
@@ -170,6 +186,10 @@ export const RecordEvent = z.object({
   action: z.string(),
   class: CommonClass,
   target: z.object({ type: z.string(), id: z.string() }).optional(),
+  /** For a reply: what it replies to. */
+  inReplyTo: z.object({ type: z.string(), id: z.string() }).optional(),
+  /** Set on a placed or scheduled item the measures watch: the id it was given (ADR 120). */
+  watched: z.string().optional(),
   payload: z.record(z.string(), z.unknown()),
   /** What it made has since been withdrawn or removed, so its words aren't here. */
   wiped: z.boolean(),

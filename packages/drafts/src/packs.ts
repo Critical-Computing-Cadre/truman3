@@ -504,6 +504,8 @@ export async function startStudy(
         comments,
         reactions,
         removals,
+        // Starter packs have no watched items. A study adds its own from watched.csv (ADR 120).
+        watched: [],
         labels,
         stories,
         chat,

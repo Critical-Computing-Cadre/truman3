@@ -82,6 +82,7 @@ export function checkSheets(
   check(definition.stories, sheets.stories, ({ ref }) => ref, "The story ID");
   check(definition.contextNotes, sheets.contextNotes, ({ ref }) => ref, "The note ID");
   check(definition.autoRules, sheets.autoRules, ({ ref }) => ref, "The rule ID");
+  check(definition.watched, sheets.watched, ({ id }) => id, "The watched item ID");
   if (clashes.length > 0) {
     return clashes;
   }

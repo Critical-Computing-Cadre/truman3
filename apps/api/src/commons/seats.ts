@@ -148,10 +148,26 @@ export async function makeSeat(
               ),
             )
         : [];
-      if (!owner) {
+      // In a simulated world, stand-ins are the people, so one can own a seat too (contract 0.4).
+      const [standIn] =
+        !owner && world.simulated && UUID.test(asked.owner)
+          ? await tx
+              .select({ actorId: schema.seats.actorId })
+              .from(schema.seats)
+              .where(
+                and(
+                  eq(schema.seats.worldId, world.id),
+                  eq(schema.seats.actorId, asked.owner),
+                  eq(schema.seats.kind, "stand-in"),
+                  isNull(schema.seats.removedAt),
+                ),
+              )
+          : [];
+      const found = owner ?? standIn;
+      if (!found) {
         return { problem: "The owner has to be someone in this world, by their pseudonym." };
       }
-      ownerActorId = owner.actorId;
+      ownerActorId = found.actorId;
     }
 
     const [actor] = await tx

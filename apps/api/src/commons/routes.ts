@@ -11,8 +11,10 @@ import {
   NewJoinLink,
   NewSeat,
   NewWorld,
+  Placed,
   RecordPage,
   Refusal,
+  Scheduled,
   Seat,
   World,
 } from "@truman3/core";
@@ -29,6 +31,7 @@ import { type Grant, grantFromRequest, refuse } from "./grant.ts";
 import { makeJoinLink } from "./join-links.ts";
 import { readRecord } from "./record.ts";
 import { changeSeat, describeSeat, findSeat, makeSeat } from "./seats.ts";
+import { doorOpenForStudy, placeItem, scheduleItems, writeDueItems } from "./watched.ts";
 import { atWorldTime } from "./world-clock.ts";
 import {
   changeWorld,
@@ -185,6 +188,36 @@ const removeSeatRoute = createRoute({
   responses: seatReply,
 });
 
+const placeRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/seats/{seatId}/placed",
+  summary: "Have something written under a seat's name at a set time, as the study's own act",
+  security: [{ grant: [] }],
+  request: {
+    params: seatParams,
+    body: { required: true, content: { "application/json": { schema: Placed } } },
+  },
+  responses: {
+    200: { description: "Placed", content: { "application/json": { schema: Placed } } },
+    ...refusals,
+  },
+});
+
+const scheduleRoute = createRoute({
+  method: "post",
+  path: "/commons/v0/worlds/{worldId}/scheduled",
+  summary: "Say which watched items of the study's script run in a world, and when",
+  security: [{ grant: [] }],
+  request: {
+    params: worldParams,
+    body: { required: true, content: { "application/json": { schema: Scheduled } } },
+  },
+  responses: {
+    200: { description: "Scheduled", content: { "application/json": { schema: Scheduled } } },
+    ...refusals,
+  },
+});
+
 const catalogRoute = createRoute({
   method: "get",
   path: "/commons/v0/seats/{seatId}/catalog",
@@ -308,7 +341,7 @@ export function createCommonsRoutes(
   };
   app.use("/commons/v0/*", needsGrant);
 
-  app.openapi(aboutRoute, (c) =>
+  app.openapi(aboutRoute, async (c) =>
     c.json(
       {
         contract: COMMONS_CONTRACT,
@@ -319,7 +352,7 @@ export function createCommonsRoutes(
           record: true,
           clock: simulation,
           civic: false,
-          scheduled: false,
+          scheduled: await doorOpenForStudy(db, c.get("grant").studyId),
         },
       },
       200,
@@ -343,6 +376,16 @@ export function createCommonsRoutes(
     }
     return c.json(await describeWorld(db, world, clock()), 200);
   });
+
+  /**
+   * Before a world or a seat in it changes, what came due is settled, as it stands then (ADR 120).
+   * Before a pause or a close, what came due is written. Before a resume, the pause is still set, so
+   * what came due during it is marked never to be, and anything else due is written, even if
+   * nothing caught up during the pause.
+   */
+  async function settleWatched(worldId: string, now: Date) {
+    await writeDueItems(db, worldId, now);
+  }
 
   /**
    * Changes a world, or a seat in it, with the world as it stands. A simulated world's changes
@@ -369,9 +412,11 @@ export function createCommonsRoutes(
       if (!found) {
         return refuse(c, 404, "not-found", NO_SUCH_WORLD);
       }
-      const changed = await asItStands(found, (world) =>
-        changeWorld(db, world, action, timeIn(world, clock())),
-      );
+      const changed = await asItStands(found, async (world) => {
+        const now = timeIn(world, clock());
+        await settleWatched(world.id, now);
+        return changeWorld(db, world, action, now);
+      });
       if (changed === "closed") {
         return refuse(c, 409, "world-closed", "This world has closed, and can't be opened again.");
       }
@@ -436,9 +481,11 @@ export function createCommonsRoutes(
     if (!world) {
       return refuse(c, 404, "not-found", NO_SUCH_SEAT);
     }
-    const changed = await asItStands(world, (current) =>
-      changeSeat(db, seat, action, timeIn(current, clock())),
-    );
+    const changed = await asItStands(world, async (current) => {
+      const now = timeIn(current, clock());
+      await settleWatched(current.id, now);
+      return changeSeat(db, seat, action, now);
+    });
     return c.json(await describeSeat(db, changed), 200);
   };
   app.openapi(
@@ -447,6 +494,32 @@ export function createCommonsRoutes(
   );
   app.openapi(changeSeatRoute("resume", "Let a paused seat act again"), seatChange("resume"));
   app.openapi(removeSeatRoute, seatChange("remove"));
+
+  app.openapi(placeRoute, async (c) => {
+    const grant = c.get("grant");
+    const seat = await findSeat(db, grant, c.req.valid("param").seatId);
+    const world = seat && seat !== "removed" ? await findMadeWorld(db, grant, seat.worldId) : null;
+    if (!seat || seat === "removed" || !world) {
+      return refuse(c, 404, "not-found", NO_SUCH_SEAT);
+    }
+    const placed = await placeItem(db, world, seat, c.req.valid("json"));
+    if ("problem" in placed) {
+      return refuse(c, 422, "invalid", placed.problem);
+    }
+    return c.json(placed, 200);
+  });
+
+  app.openapi(scheduleRoute, async (c) => {
+    const world = await findMadeWorld(db, c.get("grant"), c.req.valid("param").worldId);
+    if (!world) {
+      return refuse(c, 404, "not-found", NO_SUCH_WORLD);
+    }
+    const scheduled = await scheduleItems(db, world, c.req.valid("json").items);
+    if ("problem" in scheduled) {
+      return refuse(c, 422, "invalid", scheduled.problem);
+    }
+    return c.json(scheduled, 200);
+  });
 
   /** A seat ready to act or look, with its catalog, or the refusal to send. */
   async function ready(c: Context<CommonsEnv>, seatId: string) {

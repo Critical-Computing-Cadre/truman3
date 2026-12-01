@@ -202,6 +202,19 @@ const ENTRIES: CatalogEntry[] = [
     request: () => ({ method: "GET", path: "/feed" }),
   },
   {
+    name: "read_post",
+    kind: "look",
+    class: "look",
+    description:
+      "A post's own page, with its comments in the study's order. Where comments wait for a post's page, this is the only place to read them.",
+    input: z.strictObject({ post: content }),
+    on: (features) => features.postPages,
+    request: (input: { post: string }) => ({
+      method: "GET",
+      path: `/feed?surface=post&post=${input.post}`,
+    }),
+  },
+  {
     name: "read_notifications",
     kind: "look",
     class: "look",

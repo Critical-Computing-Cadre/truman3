@@ -135,6 +135,57 @@ describe("importStudyFolder", () => {
     ]);
   });
 
+  it("saves the study's own watched items, with who says them and the post one is on", async () => {
+    const slug = uniqueSlug();
+    const { studyVersionId } = await imported(
+      folder({
+        ...FILES(slug),
+        "study.yaml": YAML(slug, "worlds: { made: on-request, scheduled: true }"),
+        "watched.csv":
+          "id,actor,body,title,on\nv01,bob,Something rude,,1\nv02,ann,A rude post,Rude,\n",
+      }),
+    );
+    const rows = await database.db
+      .select()
+      .from(schema.watchedScripts)
+      .where(eq(schema.watchedScripts.studyVersionId, studyVersionId))
+      .orderBy(schema.watchedScripts.ref);
+    const actors = await database.db
+      .select({ id: schema.actors.id, username: schema.actors.username })
+      .from(schema.actors)
+      .where(eq(schema.actors.studyVersionId, studyVersionId));
+    const idOf = (username: string) => actors.find((actor) => actor.username === username)?.id;
+    const [post] = await database.db
+      .select({ id: schema.content.id })
+      .from(schema.content)
+      .where(
+        and(eq(schema.content.studyVersionId, studyVersionId), eq(schema.content.sourceRef, "1")),
+      );
+    expect(rows).toEqual([
+      expect.objectContaining({
+        ref: "v01",
+        actorId: idOf("bob"),
+        body: "Something rude",
+        title: null,
+        onContentId: post?.id,
+      }),
+      expect.objectContaining({
+        ref: "v02",
+        actorId: idOf("ann"),
+        body: "A rude post",
+        title: "Rude",
+        onContentId: null,
+      }),
+    ]);
+    // They're part of the frozen version.
+    await expect(
+      database.db
+        .update(schema.watchedScripts)
+        .set({ body: "changed" })
+        .where(eq(schema.watchedScripts.studyVersionId, studyVersionId)),
+    ).rejects.toThrow();
+  });
+
   it("protects reactions in a frozen version, like the rest of its contents", async () => {
     const result = await imported(folder(FILES(uniqueSlug())));
 

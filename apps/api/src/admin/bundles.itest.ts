@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { addResearcherToTeam, setUpTeam } from "@truman3/accounts";
 import { STARTING_CONSENT } from "@truman3/core";
@@ -238,6 +240,77 @@ describe("a replication bundle", () => {
     };
     expect(settings(again.study)).toEqual(settings(original.study));
     expect(again.study.title).toBe("A replication");
+  });
+
+  it("carries a study's watched items, which come back the same once it's saved", async () => {
+    const first = await lab();
+    const dir = mkdtempSync(path.join(tmpdir(), "truman-watched-bundle-"));
+    const slug = `watched-${randomUUID().slice(0, 8)}`;
+    const files: Record<string, string> = {
+      "study.yaml": `
+schemaVersion: 1
+slug: ${slug}
+title: Watched
+site: { name: Commons }
+length: { days: 1 }
+entry: { idParam: PID, idLabel: ID, source: test }
+conditions:
+  assignment: { method: uniform }
+  arms: [{ key: a }]
+worlds: { made: on-request, scheduled: true }
+platform: { style: text, template: forum, features: { spaces: false } }
+flow: [{ step: feed }, { step: exit }]
+`,
+      "actors.csv": "username,name\nann,Ann\nbob,Bob\n",
+      "posts.csv": "id,title,body,actor,time\np1,Hello,hello,ann,-1:00\n",
+      "watched.csv":
+        "id,actor,body,title,on\nv01,bob,A rude comment,,p1\nv02,ann,A rude post,Rude,\n",
+    };
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(path.join(dir, name), text);
+    }
+    const imported = await importStudyFolder(database.db, storage, dir, { teamId: first.teamId });
+    rmSync(dir, { recursive: true, force: true });
+    if (imported.status === "failed") {
+      throw new Error(imported.issues.map(({ message }) => message).join("\n"));
+    }
+    const original = await bundleOf(first.cookie, imported.studyVersionId as string);
+    expect(original.study.items.filter(({ kind }) => kind === "watched")).toHaveLength(2);
+
+    const second = await lab();
+    const loaded = await load(second.cookie, second.teamId, original.zip);
+    expect(loaded.status).toBe(200);
+    const { draftId } = (await loaded.json()) as { draftId: string };
+    const frozen = await app.request(`/admin/drafts/${draftId}/freeze`, {
+      method: "POST",
+      headers: { cookie: second.cookie },
+    });
+    expect(frozen.status).toBe(200);
+    const [draft] = await database.db
+      .select()
+      .from(schema.studyDrafts)
+      .where(eq(schema.studyDrafts.id, draftId));
+    const [version] = await database.db
+      .select()
+      .from(schema.studyVersions)
+      .where(eq(schema.studyVersions.studyId, draft?.studyId as string));
+    const watched = await database.db
+      .select({
+        ref: schema.watchedScripts.ref,
+        body: schema.watchedScripts.body,
+        title: schema.watchedScripts.title,
+        on: schema.content.sourceRef,
+        actor: schema.actors.username,
+      })
+      .from(schema.watchedScripts)
+      .innerJoin(schema.actors, eq(schema.actors.id, schema.watchedScripts.actorId))
+      .leftJoin(schema.content, eq(schema.content.id, schema.watchedScripts.onContentId))
+      .where(eq(schema.watchedScripts.studyVersionId, version?.id as string))
+      .orderBy(schema.watchedScripts.ref);
+    expect(watched).toEqual([
+      { ref: "v01", body: "A rude comment", title: null, on: "p1", actor: "bob" },
+      { ref: "v02", body: "A rude post", title: "Rude", on: null, actor: "ann" },
+    ]);
   });
 
   it("can be loaded twice, as two studies", async () => {

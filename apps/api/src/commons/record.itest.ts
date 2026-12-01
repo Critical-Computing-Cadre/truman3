@@ -31,6 +31,8 @@ interface Event {
   action: string;
   class: string;
   target?: { type: string; id: string };
+  inReplyTo?: { type: string; id: string };
+  watched?: string;
   payload: Record<string, unknown>;
   wiped: boolean;
 }
@@ -78,6 +80,19 @@ const participantOf = async (worldId: string) => {
 };
 
 describe("the record", () => {
+  it("says what a reply replies to, and nothing for a post", async () => {
+    const { act, record } = await setUp();
+    const wrote = (await (await act("post", { text: "a post" })).json()) as { eventId: string };
+    const events = async () => (await record("?limit=500")).events;
+    const first = (await events()).find((event) => event.id === wrote.eventId);
+    expect(first?.inReplyTo).toBeUndefined();
+    const replied = (await (
+      await act("comment", { on: first?.target?.id, text: "a reply" })
+    ).json()) as { eventId: string };
+    const second = (await events()).find((event) => event.id === replied.eventId);
+    expect(second).toMatchObject({ class: "reply", inReplyTo: first?.target });
+  });
+
   it("says it's open", async () => {
     const { call } = await setUp();
     expect(await (await call("GET", "/about")).json()).toMatchObject({

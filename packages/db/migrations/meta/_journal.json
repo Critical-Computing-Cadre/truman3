@@ -610,6 +610,34 @@
       "when": 1796089451443,
       "tag": "0086_impressions_record_whose_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796097667351,
+      "tag": "0087_watched_scripts",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796097779539,
+      "tag": "0088_watched_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796097935563,
+      "tag": "0089_content_watched",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796098385086,
+      "tag": "0090_watched_draft_items",
+      "breakpoints": true
     }
   ]
 }

@@ -304,7 +304,14 @@ export const studySettingsSchema = z.strictObject({
           .min(0)
           .max(24 * 60),
       }),
-      z.strictObject({ made: z.literal("on-request") }),
+      z.strictObject({
+        made: z.literal("on-request"),
+        /**
+         * The scheduled door (ADR 120): the Long Commons can place words under a seat's name at a
+         * set time, and run the items in watched.csv in a world. Leave out for no.
+         */
+        scheduled: z.boolean().optional(),
+      }),
     ])
     .optional(),
   entry: z.strictObject({
@@ -575,6 +582,22 @@ export const reactionDefinitionSchema = z.object({
 });
 
 /** A moderator taking down something the study wrote, at a set time. */
+/**
+ * One of the study's own watched items, from watched.csv (ADR 120): words a cast member says when a
+ * world schedules them, and never otherwise. The measures follow what comes of them.
+ */
+export const watchedDefinitionSchema = z.object({
+  id: z.string().min(1).max(100),
+  /** Who in the cast says it. */
+  actor: z.string().min(1),
+  body: z.string().min(1).max(5000),
+  /** Its title, on a platform with titles. */
+  title: z.string().min(1).optional(),
+  /** A post in posts.csv, by its id, to make this a comment on. Leave out for a post. */
+  on: z.string().min(1).optional(),
+  source: sourceSchema,
+});
+
 export const removalDefinitionSchema = z.object({
   on: z.enum(["post", "comment"]),
   /** The post or comment, by its ID in this study. */
@@ -733,6 +756,8 @@ export const studyDefinitionSchema = z.object({
   comments: z.array(commentDefinitionSchema).default([]),
   reactions: z.array(reactionDefinitionSchema).default([]),
   removals: z.array(removalDefinitionSchema).default([]),
+  /** The study's own watched items, from watched.csv (ADR 120). */
+  watched: z.array(watchedDefinitionSchema).default([]),
   labels: z.array(labelDefinitionSchema).default([]),
   flagAnswers: z.array(flagAnswerDefinitionSchema).default([]),
   bans: z.array(banDefinitionSchema).default([]),
@@ -763,6 +788,10 @@ export type StudySettings = z.infer<typeof studySettingsSchema>;
 export const madeOnRequest = (settings: Pick<StudySettings, "worlds">): boolean =>
   settings.worlds !== undefined && "made" in settings.worlds;
 
+/** Whether a study turns on the scheduled door (ADR 120). Only worlds made on request can. */
+export const scheduledOn = (settings: Pick<StudySettings, "worlds">): boolean =>
+  settings.worlds !== undefined && "made" in settings.worlds && settings.worlds.scheduled === true;
+
 /** A study's size and wait for worlds that fill as people arrive (ADR 67), if that's how it works. */
 export const worldsOnArrival = (settings: Pick<StudySettings, "worlds">) =>
   settings.worlds !== undefined && "size" in settings.worlds ? settings.worlds : undefined;
@@ -774,6 +803,7 @@ export type CommentDefinition = z.infer<typeof commentDefinitionSchema>;
 export type ChatLineDefinition = z.infer<typeof chatLineDefinitionSchema>;
 export type ReactionDefinition = z.infer<typeof reactionDefinitionSchema>;
 export type RemovalDefinition = z.infer<typeof removalDefinitionSchema>;
+export type WatchedDefinition = z.infer<typeof watchedDefinitionSchema>;
 export type LabelDefinition = z.infer<typeof labelDefinitionSchema>;
 export type FlagAnswerDefinition = z.infer<typeof flagAnswerDefinitionSchema>;
 export type BanDefinition = z.infer<typeof banDefinitionSchema>;

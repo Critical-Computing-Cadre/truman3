@@ -322,6 +322,35 @@ export async function exportStudy(
   mkdirSync(folder, { recursive: true });
   const files: string[] = [];
 
+  // What the study placed or scheduled for the measures to watch (ADR 120). It's what a debrief is
+  // written from, since nothing on the page marked them.
+  const watchedItems = worldIds.length
+    ? await db
+        .select()
+        .from(schema.watchedItems)
+        .where(inArray(schema.watchedItems.worldId, worldIds))
+        .orderBy(asc(schema.watchedItems.at), asc(schema.watchedItems.ref))
+    : [];
+  if (watchedItems.length > 0) {
+    files.push(
+      writeCsv(
+        folder,
+        "placed.csv",
+        ["world_id", "item", "source", "under", "at", "written", "content_id", "skipped"],
+        watchedItems.map((item) => ({
+          world_id: item.worldId,
+          item: safeText(item.ref),
+          source: item.source,
+          under: actorLabel(item.actorId),
+          at: iso(item.at),
+          written: item.contentId ? "true" : "false",
+          content_id: item.contentId ?? "",
+          skipped: item.skipped && item.contentId === null ? item.skipped : "",
+        })),
+      ),
+    );
+  }
+
   if (contextNotes.length > 0) {
     files.push(
       writeCsv(
@@ -1199,6 +1228,7 @@ export async function exportStudy(
         "base_downs",
         "conditions",
         "class",
+        "watched",
       ],
       content.map((item) => ({
         content_id: item.id,
@@ -1253,6 +1283,7 @@ export async function exportStudy(
         base_downs: item.baseDowns,
         conditions: item.conditions.join("|"),
         class: safeText(item.class),
+        watched: safeText(item.watched),
       })),
     ),
   );
@@ -1399,6 +1430,19 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "Which of comment_ids were folded for a score below the study's foldBelow, with a Show button. Pressing it is content.unfolded in events.csv. Their replies were folded with them",
     ],
     ["context_note", "The context note showing on it by then, by its ID in context_notes.csv"],
+  ],
+  "placed.csv": [
+    [
+      "item",
+      "Every item the study scheduled from its watched.csv, or placed under a seat's name, by the id it was given. Nothing on the page marked them. Only present if a world has some",
+    ],
+    ["source", "script, from the study's watched.csv; or placed, under a seat's name"],
+    ["under", "Whose name it was written under: a seat's username, or someone in the cast"],
+    ["at", "When it was due, by the world's clock. What was written is stamped with this time"],
+    [
+      "written",
+      "true once it was written, as content_id. false if it hadn't been written yet when you exported: skipped says why when it never will be, because its seat or world was paused or gone when it came due. An item is written the next time someone in its world loads a page after its time, so one with skipped empty was due but nothing had caught up yet",
+    ],
   ],
   "context_notes.csv": [
     [
@@ -1650,6 +1694,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "A post's poll, as JSON: each option's text and the votes it started with, and whether results showed before voting. Each person's choice is a content.poll_voted event",
     ],
     ["flair", "A post's label, from its space's list"],
+    [
+      "watched",
+      "For an item the study placed or scheduled for the measures to watch, the id it was given. See placed.csv. Nothing on the page marked it",
+    ],
     [
       "to",
       "For a direct message (kind message), who it was sent to. Messages are only ever between the participant and one person in the cast",
