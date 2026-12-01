@@ -282,3 +282,29 @@ describe("votes between residents and participants (ADR 119)", () => {
     expect((await theirFeed())[0]?.ups).toBe(2);
   });
 });
+
+describe("reading a post's own page", () => {
+  const FORUM =
+    "platform: { style: text, template: forum, features: { spaces: false, titles: false } }";
+
+  it("shows a post's comments where the feed leaves them for its page", async () => {
+    const { act, look } = await setUp({ extra: FORUM });
+    const made = (await (await act("post", { text: "a question" })).json()) as {
+      result: { id: string };
+    };
+    expect((await act("comment", { on: made.result.id, text: "an answer" })).status).toBe(200);
+
+    expect(JSON.stringify(await (await look("read_feed")).json())).not.toContain("an answer");
+    const page = await look("read_post", { post: made.result.id });
+    expect(page.status).toBe(200);
+    expect(JSON.stringify(await page.json())).toContain("an answer");
+  });
+
+  it("isn't there without post pages", async () => {
+    const { call, seat } = await setUp();
+    const catalog = (await (await call("GET", `/seats/${seat.id}/catalog`)).json()) as {
+      name: string;
+    }[];
+    expect(catalog.map(({ name }) => name)).not.toContain("read_post");
+  });
+});
