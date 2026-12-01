@@ -161,6 +161,7 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 | A world's record, read from outside: what happened there, in order                                                        | Production          | 111 |
 | Simulated worlds, on a simulation copy: a world with a clock its caller moves, for rehearsing without real people         | Built, not released | 116 |
 | Everyone's votes, likes, poll choices and karma count for everyone in a world, or only each person's own, by study        | Built, not released | 119 |
+| Scheduled and placed items: the same watched items at set times in every made world, marked in the record and the export  | Built, not released | 120 |
 
 ## Recruiting and running
 
@@ -264,7 +265,7 @@ It isn't in the App Store or on Google Play yet. Until it is, participants use a
 | Backups, and a documented check that a restore works                                                                     | [`docs/guides/restoring.md`](docs/guides/restoring.md) |
 | Each release publishes the API's container with a signed statement of where it was built, and a list of every dependency | ADR 109                                                |
 | Property tests on logic whose inputs are open-ended, with fast-check                                                     | ADR 118                                                |
-| A decision record for every choice someone might later question: 119 so far                                              | [`docs/adr`](docs/adr)                                 |
+| A decision record for every choice someone might later question: 120 so far                                              | [`docs/adr`](docs/adr)                                 |
 
 ## Not built
 
