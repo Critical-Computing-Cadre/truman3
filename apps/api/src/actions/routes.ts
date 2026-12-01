@@ -276,6 +276,19 @@ const labelShownRoute = createRoute({
   },
 });
 
+const unfoldRoute = createRoute({
+  method: "post",
+  path: "/content/{id}/unfold",
+  summary: "Record that someone pressed Show on a comment folded for its score",
+  request: { params: contentParams, ...jsonBody(actionMetaSchema) },
+  responses: {
+    200: okResponse("Recorded"),
+    401: notSignedIn,
+    403: errorResponse("That feature is off in this condition"),
+    404: errorResponse("No comment this participant can see"),
+  },
+});
+
 const labelAnswerRoute = createRoute({
   method: "post",
   path: "/content/{id}/label-answer",
@@ -2827,6 +2840,30 @@ export function createActionRoutes({
       ...participantEvent(context, body.occurredAt, body.clientEventId),
       type: "content.label_shown",
       payload: { label: body.label },
+      targetContentId: id,
+    });
+    return c.json({ ok: true as const }, 200);
+  });
+
+  app.openapi(unfoldRoute, async (c) => {
+    const context = await participantFromRequest(c, db, clock());
+    if (!context) {
+      return c.json(pleaseSignIn, 401);
+    }
+    if (isOff(context, "votes")) {
+      return c.json(featureOff, 403);
+    }
+    const now = clock();
+    const { id } = c.req.valid("param");
+    const body = c.req.valid("json");
+    const item = await findVisibleContent(db, context, id, now);
+    if (!item?.parentId) {
+      return c.json(notAvailable, 404);
+    }
+    await recordEvent(db, {
+      ...participantEvent(context, body.occurredAt, body.clientEventId),
+      type: "content.unfolded",
+      payload: {},
       targetContentId: id,
     });
     return c.json({ ok: true as const }, 200);

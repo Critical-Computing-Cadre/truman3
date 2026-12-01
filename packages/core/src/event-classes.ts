@@ -30,6 +30,7 @@ export const EVENT_CLASSES: Record<EventType, CommonClass | null> = {
   "content.unsaved": "react",
   "content.thread_muted": null,
   "content.label_shown": "look",
+  "content.unfolded": "look",
   "content.label_answered": "react",
   "rules.opened": "look",
   "content.thread_unmuted": null,

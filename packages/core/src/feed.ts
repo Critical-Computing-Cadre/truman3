@@ -168,6 +168,11 @@ export const feedCommentSchema = z.object({
   labels: z.array(feedLabelSchema).optional(),
   /** Waiting for a moderator's approval. Only its author sees this. Only ever true. */
   held: z.literal(true).optional(),
+  /**
+   * Its score is below the study's `foldBelow`, so it's folded for everyone, with a button to show
+   * it. Its replies fold with it. Only ever true (ADR 119).
+   */
+  folded: z.literal(true).optional(),
 });
 
 /** The most photos one post can have. */

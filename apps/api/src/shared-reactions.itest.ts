@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
+import { exportStudy } from "@truman3/study-export";
 import { importStudyFolder, withdrawParticipant } from "@truman3/study-import";
+import { parse } from "csv-parse/sync";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 
@@ -112,9 +116,10 @@ interface Author {
 }
 type Post = Votable & {
   author: Author;
+  folded?: true;
   repostedBy?: { isViewer: boolean };
   poll?: { voted: number | null; options: { text: string; votes?: number }[] };
-  comments: (Votable & { author: Author })[];
+  comments: (Votable & { author: Author; folded?: true; removed?: object })[];
 };
 
 async function join(slug: string) {
@@ -161,6 +166,7 @@ async function join(slug: string) {
     choose: (id: string, option: number) => ok("POST", `/content/${id}/poll`, { option }),
     commentOn: async (id: string, body: string) =>
       ((await (await ok("POST", `/content/${id}/comments`, { body })).json()) as { id: string }).id,
+    unfold: (id: string) => call("POST", `/content/${id}/unfold`, meta()),
     karma: async () => (await json<{ karma?: number }>("GET", "/me")).karma,
     write: async (title: string, body: string) => {
       const form = new FormData();
@@ -363,5 +369,91 @@ describe("everyone's poll choices and karma in a shared world", () => {
       5, 2,
     ]);
     expect(await ann.karma()).toBe(10);
+  });
+});
+
+describe("folding comments below a score", () => {
+  /** The first post starts low, so it would fold if posts did. */
+  const LOW_POST =
+    "id,title,body,actor,ups,downs,time\np1,First,first post,bob,1,0,-2:00\np2,Second,second post,bob,5,0,-1:00\n";
+
+  /** The rows of an export's impressions.csv. */
+  async function impressionsOf(slug: string) {
+    const folder = mkdtempSync(path.join(tmpdir(), "truman-reactions-export-"));
+    dirs.push(folder);
+    await exportStudy(database.db, slug, folder);
+    return parse(readFileSync(path.join(folder, "impressions.csv"), "utf8"), {
+      columns: true,
+    }) as Record<string, string>[];
+  }
+
+  it("a comment below foldBelow folds for everyone, and the record says so", async () => {
+    const { slug, ann, cal } = await pair({
+      feed: ", foldBelow: 2",
+      extra: { "posts.csv": LOW_POST },
+    });
+    const p1 = await ann.byBody("first post");
+    const c1 = comment(await ann.page(p1.id), "first comment");
+
+    await cal.vote(c1.id, "down");
+
+    for (const person of [ann, cal]) {
+      const seen = await person.page(p1.id);
+      expect(comment(seen, "first comment").folded).toBe(true);
+      expect(comment(seen, "second comment").folded).toBeUndefined();
+      // Posts never fold, however low.
+      expect(seen.folded).toBeUndefined();
+    }
+
+    const rows = await impressionsOf(slug);
+    const folded = rows.filter((row) => row.folded_comment_ids === c1.id);
+    expect(folded.length).toBeGreaterThanOrEqual(2);
+    expect(folded.every((row) => row.reactions === "everyone")).toBe(true);
+    expect(rows.filter((row) => row.content_id === p1.id).at(0)?.folded_comment_ids).toBe("");
+  });
+
+  it("a removed comment isn't also folded", async () => {
+    // Nobody can vote on what's removed, so it starts below the line.
+    const { ann } = await pair({
+      feed: ", foldBelow: 2",
+      extra: {
+        "actors.csv": "username,name,moderator\nbob,Bob,\nsam,Sam,yes\n",
+        "comments.csv":
+          "id,body,actor,postID,ups,downs,time\nc1,first comment,bob,p1,2,0,-0:50\nc2,second comment,bob,p1,0,5,-0:40\n",
+        "removals.csv": "on,target,actor,time,reason,condition\ncomment,c2,sam,-0:30,,\n",
+      },
+    });
+    const p1 = await ann.byBody("first post");
+
+    const removed = (await ann.page(p1.id)).comments.filter((item) => item.removed);
+    expect(removed).toHaveLength(1);
+    expect(removed[0]?.folded).toBeUndefined();
+  });
+
+  it("showing a folded comment is recorded", async () => {
+    const { ann, cal } = await pair({ feed: ", foldBelow: 2" });
+    const p1 = await ann.byBody("first post");
+    const c1 = comment(await ann.page(p1.id), "first comment");
+    await cal.vote(c1.id, "down");
+
+    expect((await ann.unfold(c1.id)).status).toBe(200);
+
+    const events = await database.db
+      .select({ type: schema.events.type, payload: schema.events.payload })
+      .from(schema.events)
+      .where(
+        and(eq(schema.events.type, "content.unfolded"), eq(schema.events.targetContentId, c1.id)),
+      );
+    expect(events).toEqual([{ type: "content.unfolded", payload: {} }]);
+  });
+
+  it("records each person's own setting, and nothing in a world of one", async () => {
+    const own = await pair({ feed: ", reactions: own" });
+    await own.ann.feed();
+    expect((await impressionsOf(own.slug)).every((row) => row.reactions === "own")).toBe(true);
+
+    const slug = await study({ worlds: "" });
+    await (await join(slug)).feed();
+    expect((await impressionsOf(slug)).every((row) => row.reactions === "")).toBe(true);
   });
 });

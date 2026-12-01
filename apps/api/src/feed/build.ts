@@ -15,6 +15,7 @@ import {
   featureOn,
   featuresFor,
   hasHashtag,
+  isFolded,
   linkDomain,
   type PostTag,
   type StudySettings,
@@ -814,6 +815,7 @@ export async function shapeFeedPosts({
   viewerFlair = new Map(),
   pollChoices = new Map(),
   memberPolls = new Map(),
+  foldBelow,
   canSeeOriginal = () => true,
   removals = new Map(),
   labels = new Map(),
@@ -864,6 +866,8 @@ export async function shapeFeedPosts({
   viewerFlair?: ReadonlyMap<string, string>;
   /** Which option this viewer chose in each poll. */
   pollChoices?: ReadonlyMap<string, number>;
+  /** Fold comments whose score is below this, on a platform with votes (ADR 119). */
+  foldBelow?: number | undefined;
   /** Other members' poll choices, by content ID: a count per option (ADR 119). */
   memberPolls?: ReadonlyMap<string, readonly number[]>;
   /** Whether this viewer can see a post a crosspost came from, which may not be shown to them. */
@@ -1188,10 +1192,14 @@ export async function shapeFeedPosts({
     };
     const space = item.spaceId ? spaces.get(item.spaceId) : undefined;
     const { withheld } = removalOf(item);
-    const comments = (commentsHere ? post.commentIds : []).map((id) => ({
-      ...common(byId.get(id) as FeedContent, item.spaceId),
-      depth: post.commentDepths[id] ?? 0,
-    }));
+    const comments = (commentsHere ? post.commentIds : []).map((id) => {
+      const shown = common(byId.get(id) as FeedContent, item.spaceId);
+      return {
+        ...shown,
+        depth: post.commentDepths[id] ?? 0,
+        ...(features.votes && isFolded(shown, foldBelow) ? { folded: true as const } : {}),
+      };
+    });
     const place = {
       // Only these, since whatever else a space holds has no reason to reach a browser.
       ...(space
@@ -1628,6 +1636,7 @@ export async function buildFeed(
     mutedThreadIds: features.threadMuting ? state.mutedThreadIds : new Set(),
     pollChoices: state.pollChoices,
     memberPolls: memberPollCounts(memberReactions, memberCounts),
+    foldBelow: conditionSettings.foldBelow,
     viewerFlair: new Map(spaces.flatMap(({ id, flair }) => (flair ? [[id, flair]] : []))),
     canSeeOriginal: (row) => {
       const inVisibleSpace = !spacesOn || !row.spaceId || visibleSpaces.has(row.spaceId);
@@ -1661,6 +1670,9 @@ export async function buildFeed(
 
   // What a participant was shown is kept. A seat's look leaves no trace (ADR 111).
   if (!context.seat) {
+    const foldedIds = new Set(
+      shaped.flatMap(({ comments }) => comments.filter(({ folded }) => folded).map(({ id }) => id)),
+    );
     await db.insert(schema.feedImpressions).values({
       worldId: context.worldId,
       viewerActorId: context.actorId,
@@ -1676,6 +1688,7 @@ export async function buildFeed(
       seed: feed.seed,
       shownAt: now,
       karmaShown: karmaOn ? karmaShownIn(shaped) : null,
+      reactions: context.worldMode === "shared" ? (everyone ? "everyone" : "own") : null,
       items: feed.posts.map((post, index) => ({
         contentId: post.id,
         position: index,
@@ -1701,6 +1714,10 @@ export async function buildFeed(
                 (id) => labels.has(id) && !removals.has(id),
               ),
             }
+          : {}),
+        // Which comments were folded for their score, since scores move as people vote.
+        ...(commentsHere && post.commentIds.some((id) => foldedIds.has(id))
+          ? { foldedCommentIds: post.commentIds.filter((id) => foldedIds.has(id)) }
           : {}),
       })),
     });
