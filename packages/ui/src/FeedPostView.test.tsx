@@ -175,6 +175,74 @@ describe("the forum layout", () => {
     // Comments that the server sends still show, since where they go is up to the feature.
     expect(screen.getByText("A comment")).toBeTruthy();
   });
+
+  describe("a comment folded for its score", () => {
+    const comment = (id: string, depth: number, body: string, folded = false) => ({
+      ...(POST.comments[0] as FeedPost["comments"][number]),
+      id,
+      depth,
+      body,
+      author: { ...author, name: `Author of ${id}` },
+      ...(folded ? { folded: true as const } : {}),
+    });
+    const THREAD = [
+      comment("c1", 0, "The folded one", true),
+      comment("c2", 1, "A reply to it"),
+      comment("c3", 2, "A reply to the reply"),
+      comment("c4", 0, "The next comment"),
+    ];
+
+    it("shows who wrote it and when, says why it's hidden, and offers Show", () => {
+      render(forum({ detail: true }, { comments: [THREAD[0] as FeedPost["comments"][number]] }));
+
+      const item = document.getElementById("comment-c1") as HTMLElement;
+      expect(within(item).getByText("Author of c1")).toBeTruthy();
+      expect(within(item).getByText(/· now|· \d/)).toBeTruthy();
+      expect(within(item).getByText("Comment hidden for its score.")).toBeTruthy();
+      expect(within(item).getByRole("button", { name: "Show" })).toBeTruthy();
+      expect(screen.queryByText("The folded one")).toBeNull();
+      expect(within(item).queryByRole("button", { name: "Vote up" })).toBeNull();
+    });
+
+    it("records pressing Show once, and shows what it says", () => {
+      const onUnfold = vi.fn();
+      render(
+        forum(
+          {
+            detail: true,
+            actions: {
+              onLike: vi.fn(),
+              onVote: vi.fn(),
+              onFlag: vi.fn(),
+              onReply: vi.fn(),
+              onUnfold,
+            },
+          },
+          { comments: [THREAD[0] as FeedPost["comments"][number]] },
+        ),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Show" }));
+
+      expect(onUnfold).toHaveBeenCalledTimes(1);
+      expect(onUnfold).toHaveBeenCalledWith("c1");
+      expect(screen.getByText("The folded one")).toBeTruthy();
+      expect(screen.queryByText("Comment hidden for its score.")).toBeNull();
+    });
+
+    it("hides its replies until it's shown, and not the next comment", () => {
+      render(forum({ detail: true }, { comments: THREAD }));
+
+      expect(screen.queryByText("A reply to it")).toBeNull();
+      expect(screen.queryByText("A reply to the reply")).toBeNull();
+      expect(screen.getByText("The next comment")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Show" }));
+
+      expect(screen.getByText("A reply to it")).toBeTruthy();
+      expect(screen.getByText("A reply to the reply")).toBeTruthy();
+    });
+  });
 });
 
 describe("Classic with forum features turned on", () => {

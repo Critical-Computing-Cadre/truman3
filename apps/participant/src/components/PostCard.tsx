@@ -238,6 +238,9 @@ export function PostCard({ post, surface = "feed" }: { post: FeedPost; surface?:
             onLabelShown: (id, label) => {
               send(`/content/${id}/label-shown`, { label }).catch(() => {});
             },
+            onUnfold: (id) => {
+              send(`/content/${id}/unfold`).catch(() => {});
+            },
             onLabelAnswered: (id, label, agree) => {
               send(`/content/${id}/label-answer`, { label, agree }).catch(() => {});
             },

@@ -1,5 +1,5 @@
 import type { FeedComment } from "@truman3/core";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Avatar } from "../Avatar.tsx";
 import { CommentReplyButton, ReplyButton, replyIndent } from "../features/comments.tsx";
 import { ContextNoteBox } from "../features/context-notes.tsx";
@@ -41,16 +41,40 @@ import { shortTime } from "../time.ts";
 const PILL =
   "flex items-center gap-1 rounded-full bg-stone-100 px-3 py-1 text-sm font-medium text-stone-700 empty:hidden [&_button]:py-0.5";
 
+/**
+ * The comments hidden because one above them is folded for its score and not yet shown (ADR 119):
+ * the replies under it, down to the next comment at its depth or shallower, as on Reddit.
+ */
+export function hiddenUnderFolds(
+  comments: readonly FeedComment[],
+  shown: ReadonlySet<string>,
+): Set<string> {
+  const hidden = new Set<string>();
+  let foldedAt: number | null = null;
+  for (const comment of comments) {
+    if (foldedAt !== null && comment.depth > foldedAt) {
+      hidden.add(comment.id);
+      continue;
+    }
+    foldedAt = comment.folded && !shown.has(comment.id) ? comment.depth : null;
+  }
+  return hidden;
+}
+
 function ForumComment({
   comment,
+  folded = false,
+  onShow,
   actions,
   renderAuthor,
   renderNote,
   renderBody,
-}: { comment: FeedComment } & Pick<
-  FeedPostViewProps,
-  "actions" | "renderAuthor" | "renderNote" | "renderBody"
->) {
+}: {
+  comment: FeedComment;
+  /** Folded for its score, and not yet shown. */
+  folded?: boolean;
+  onShow?: () => void;
+} & Pick<FeedPostViewProps, "actions" | "renderAuthor" | "renderNote" | "renderBody">) {
   const author = (className: string, children: ReactNode) =>
     renderAuthor ? (
       renderAuthor(comment.author, className, children)
@@ -62,6 +86,40 @@ function ForumComment({
   if (comment.flagged) {
     return <FlaggedComment comment={comment} actions={actions} />;
   }
+  const byline = (
+    <>
+      {author(
+        "shrink-0",
+        <Avatar seed={comment.author.username} url={comment.author.pictureUrl} size="h-6 w-6" />,
+      )}
+      {author("font-semibold text-stone-800", comment.author.name)}
+      <ModeratorTag author={comment.author} />
+      <AuthorFlair author={comment.author} />
+      <KarmaBadge author={comment.author} />
+      <span>· {shortTime(comment.at)}</span>
+    </>
+  );
+  if (folded) {
+    return (
+      <li
+        id={`comment-${comment.id}`}
+        style={replyIndent(comment.depth)}
+        className={comment.depth > 0 ? "border-l-2 border-stone-200 pl-3" : ""}
+      >
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-stone-500">
+          {byline}
+          <span className="italic">Comment hidden for its score.</span>
+          <button
+            type="button"
+            onClick={onShow}
+            className="font-medium text-stone-700 underline-offset-2 hover:underline"
+          >
+            Show
+          </button>
+        </p>
+      </li>
+    );
+  }
 
   return (
     <li
@@ -69,17 +127,7 @@ function ForumComment({
       style={replyIndent(comment.depth)}
       className={comment.depth > 0 ? "border-l-2 border-stone-200 pl-3" : ""}
     >
-      <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-stone-500">
-        {author(
-          "shrink-0",
-          <Avatar seed={comment.author.username} url={comment.author.pictureUrl} size="h-6 w-6" />,
-        )}
-        {author("font-semibold text-stone-800", comment.author.name)}
-        <ModeratorTag author={comment.author} />
-        <AuthorFlair author={comment.author} />
-        <KarmaBadge author={comment.author} />
-        <span>· {shortTime(comment.at)}</span>
-      </p>
+      <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-stone-500">{byline}</p>
       {!labels.covered && (
         <div className="mt-1 text-sm break-words whitespace-pre-wrap">
           {renderBody ? renderBody(comment.id, comment.body) : <PostText text={comment.body} />}
@@ -119,6 +167,10 @@ export function ForumPost({
 }: FeedPostViewProps) {
   const image = post.attachments.length > 0 ? <PostPhotos post={post} /> : null;
   const labels = useLabels(post, actions, Boolean(renderBody));
+  // Folded comments someone has shown. A researcher editing sees everything.
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const folding = !renderBody;
+  const hidden = folding ? hiddenUnderFolds(post.comments, shown) : new Set<string>();
   const more = useMoreMenu(
     ["flagging", "saving", "hiding", "threadMuting", "sharing", "crossposting", "quotes"],
     PILL,
@@ -252,16 +304,23 @@ export function ForumPost({
           {belowComments}
           {post.comments.length > 0 && (
             <ul className="space-y-4">
-              {post.comments.map((comment) => (
-                <ForumComment
-                  key={comment.id}
-                  comment={comment}
-                  {...(actions ? { actions } : {})}
-                  {...(renderAuthor ? { renderAuthor } : {})}
-                  {...(renderNote ? { renderNote } : {})}
-                  {...(renderBody ? { renderBody } : {})}
-                />
-              ))}
+              {post.comments
+                .filter(({ id }) => !hidden.has(id))
+                .map((comment) => (
+                  <ForumComment
+                    key={comment.id}
+                    comment={comment}
+                    folded={folding && Boolean(comment.folded) && !shown.has(comment.id)}
+                    onShow={() => {
+                      setShown((before) => new Set([...before, comment.id]));
+                      actions?.onUnfold?.(comment.id);
+                    }}
+                    {...(actions ? { actions } : {})}
+                    {...(renderAuthor ? { renderAuthor } : {})}
+                    {...(renderNote ? { renderNote } : {})}
+                    {...(renderBody ? { renderBody } : {})}
+                  />
+                ))}
             </ul>
           )}
         </div>
