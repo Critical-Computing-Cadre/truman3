@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { civicOn, communityPageName, type Motion } from "@truman3/core";
 import { type Database, recordEvent, schema } from "@truman3/db";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { countsOf, findVote, type VoteRow, voteState } from "../commons/civic.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import {
@@ -33,7 +33,8 @@ const okResponse = {
 const communityVoteSchema = z.object({
   id: z.string(),
   title: z.string(),
-  about: z.string().optional(),
+  /** Who it's about, by the name the page shows. Never by pseudonym. */
+  aboutName: z.string().optional(),
   items: z.array(
     z.object({
       id: z.string(),
@@ -114,6 +115,8 @@ const raiseRoute = createRoute({
   },
 });
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** How the record names this person, as `only` names people. */
 const pseudonymOf = (context: ParticipantContext) =>
   isPerson(context) ? context.participantId : context.actorId;
@@ -172,6 +175,39 @@ export function createCivicRoutes({ db, clock = realClock }: ParticipantRouteDep
         .where(eq(schema.worldVotes.worldId, world.id))
         .orderBy(schema.worldVotes.closesAt)
     ).filter((vote) => isFor(vote.only, context));
+    // Who a vote is about, named as the page names members. A pseudonym never leaves.
+    const abouts = [...new Set(rows.flatMap(({ about }) => (about ? [about] : [])))];
+    const named = abouts.length
+      ? await db
+          .select({
+            id: schema.actors.id,
+            participantId: schema.actors.participantId,
+            username: schema.actors.username,
+            profile: schema.actors.profile,
+          })
+          .from(schema.actors)
+          .where(
+            and(
+              eq(schema.actors.worldId, world.id),
+              or(
+                inArray(
+                  schema.actors.id,
+                  abouts.filter((id) => UUID.test(id)),
+                ),
+                inArray(
+                  schema.actors.participantId,
+                  abouts.filter((id) => UUID.test(id)),
+                ),
+              ),
+            ),
+          )
+      : [];
+    const nameOf = (pseudonym: string) => {
+      const actor = named.find(
+        ({ id, participantId }) => id === pseudonym || participantId === pseudonym,
+      );
+      return actor ? ((actor.profile as { name?: string }).name ?? actor.username) : undefined;
+    };
     const shown = await Promise.all(
       rows.map(async (vote) => {
         const choices = await db
@@ -186,7 +222,7 @@ export function createCivicRoutes({ db, clock = realClock }: ParticipantRouteDep
         return {
           id: vote.id,
           title: vote.title,
-          ...(vote.about ? { about: vote.about } : {}),
+          ...(vote.about && nameOf(vote.about) ? { aboutName: nameOf(vote.about) as string } : {}),
           items: vote.items,
           ...(vote.needed !== null ? { needed: vote.needed } : {}),
           closesAt: vote.closesAt.toISOString(),

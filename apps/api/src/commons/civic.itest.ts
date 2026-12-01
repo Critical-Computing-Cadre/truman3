@@ -496,6 +496,22 @@ describe("people voting and raising motions", () => {
     expect((read.counts.rate?.one ?? 0) + (read.counts.rate?.two ?? 0)).toBe(1);
   });
 
+  it("says who a vote is about by name, never by pseudonym", async () => {
+    const { call, world, seat, person } = await setUp();
+    await body(
+      await call(
+        "POST",
+        `/worlds/${world.id}/votes`,
+        limits(hoursAfter(world.opensAt, 24), { about: seat.pseudonym }),
+      ),
+    );
+    const a = await person();
+    const [vote] = (await a.community()).votes as { about?: string; aboutName?: string }[];
+    expect(vote?.aboutName).toBe("helper");
+    expect(vote?.about).toBeUndefined();
+    expect(JSON.stringify(await a.community())).not.toContain(seat.pseudonym);
+  });
+
   it("lists the open votes, the residents, and the study's name for the page", async () => {
     const { call, world, person } = await setUp();
     const vote = await body<Vote>(
