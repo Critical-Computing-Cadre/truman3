@@ -180,7 +180,13 @@ All paths in `apps/api/src/commons/` unless another folder is named. The doors w
 - `vote.opened` and `vote.closed` in `events.csv` only.
 - `votes.csv`, `vote_choices.csv` and `motions.csv` in the export.
 
-**Not built yet.** The participant page, the banner on the feed while a vote is open, the notification when one opens, and the mandate and motion buttons on profiles in the app. They're the second pull request for this door. Until then, the server and the API are complete, but a participant can't find a vote in the app.
+**In the participant app.**
+
+- **The page:** `/community` (`apps/participant/src/pages/CommunityPage.tsx`), named by the study, and linked from the menu. It lists open votes to choose in, closed ones with their counts, the motions on offer, and the residents.
+- **The banner:** while a vote is open, a line across the top of the feed (`VoteBanner`) leads to the page.
+- **The notification:** "A vote is open", worked out from the votes when notifications are read, so nothing is stored. It counts in the unread badge.
+- **A resident's profile** shows its mandate under its bio, and a button for each motion about it, which asks once before raising.
+- **Shared parts:** the components are in `packages/ui/src/features/civic.tsx`, and `e2e/tests/civic.spec.ts` goes through it all in a browser.
 
 ## What a study turns on
 

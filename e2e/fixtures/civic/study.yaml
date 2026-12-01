@@ -1,0 +1,14 @@
+# For the civic door's end-to-end test (ADR 122): worlds made on request, with votes.
+schemaVersion: 1
+slug: civic-e2e
+title: Civic door
+site: { name: Commons }
+length: { days: 1 }
+entry: { idParam: PROLIFIC_PID, idLabel: ID, source: test }
+conditions:
+  assignment: { method: uniform }
+  arms: [{ key: main }]
+worlds: { made: on-request, civic: true, communityPage: Council }
+platform: { style: text, template: classic }
+feed: { ranker: chronological }
+flow: [{ step: feed }, { step: exit }]

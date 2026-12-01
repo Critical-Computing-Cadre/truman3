@@ -10,6 +10,7 @@ import { savePackFromFolder } from "@truman3/drafts";
 import { createFakeProlific } from "@truman3/recruit/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder } from "@truman3/study-import";
+import { sql } from "drizzle-orm";
 import {
   ADMIN_PORT,
   API_PORT,
@@ -201,6 +202,20 @@ export default async function globalSetup() {
   if (shared.status === "failed") {
     throw new Error(shared.issues.map((issue) => issue.message).join("\n"));
   }
+  // The civic door's study, in the other lab, whose researcher makes a grant for it (ADR 122).
+  const civic = await importStudyFolder(
+    database.db,
+    storage,
+    path.join(import.meta.dirname, "fixtures/civic"),
+    { launch: true, teamId: otherLabId },
+  );
+  if (civic.status === "failed") {
+    throw new Error(civic.issues.map((issue) => issue.message).join("\n"));
+  }
+  // On a hosted Truman, the operator lets a lab make commons grants (ADR 110).
+  await database.db.execute(
+    sql`update teams set limits = limits || '{"commons": true}'::jsonb where id = ${otherLabId}`,
+  );
   // Runs this Truman, and approves labs that apply (ADR 70).
   const operatorEmail = "operator@example.org";
   const { password: operatorPassword } = await setUpTeam(database.db, {
