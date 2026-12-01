@@ -10,7 +10,7 @@ import { type Database, schema, type Transaction } from "@truman3/db";
 import type { Writer } from "@truman3/writer";
 import { and, count, eq, isNull, lte } from "drizzle-orm";
 import { catchUp } from "../director/director.ts";
-import { loadNobodyContext } from "../participants/session.ts";
+import { loadNobodyContext, loadSeatContext } from "../participants/session.ts";
 import type { Grant } from "./grant.ts";
 import { seatsIn } from "./seats.ts";
 import { atWorldTime } from "./world-clock.ts";
@@ -337,7 +337,25 @@ async function moveNow(
         )
         .limit(1);
       if (!due) {
-        return;
+        break;
+      }
+    }
+    // Stand-ins play the participants, so each is asked the questions due for it (ADR 121).
+    const standIns = await db
+      .select({ id: schema.seats.id })
+      .from(schema.seats)
+      .where(
+        and(
+          eq(schema.seats.worldId, moved.id),
+          eq(schema.seats.kind, "stand-in"),
+          isNull(schema.seats.pausedAt),
+          isNull(schema.seats.removedAt),
+        ),
+      );
+    for (const { id } of standIns) {
+      const as = await loadSeatContext(db, id);
+      if (as) {
+        await catchUp(db, as, { now: until, writer, mayWrite: true });
       }
     }
   });
