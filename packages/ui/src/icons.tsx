@@ -127,6 +127,12 @@ export const PeopleIcon = (props: IconProps) => (
     <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.400M18.5 14.2A6.5 6.5 0 0 1 21.5 20" />
   </Icon>
 );
+/** A ballot going into a box, for the page where people vote (ADR 122). */
+export const BallotIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3.5 13h17v8h-17zM8 13V4.5h8V13M10 8.5l1.5 1.5 2.5-3" />
+  </Icon>
+);
 export const PageIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" />
@@ -164,8 +170,9 @@ export function LinkIcon({
       // A heart on a photo app, where most of what's new is likes. A bell everywhere else.
       return layout === "photo" ? <HeartIcon {...props} /> : <BellIcon {...props} />;
     case "spaces":
-    case "community":
       return <PeopleIcon {...props} />;
+    case "community":
+      return <BallotIcon {...props} />;
     case "rules":
       return <PageIcon {...props} />;
     case "mod-log":

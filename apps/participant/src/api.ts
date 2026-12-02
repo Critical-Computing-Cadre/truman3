@@ -1,4 +1,6 @@
 import type { FeatureSet, LayoutKey } from "@truman3/core";
+import type { CommunityVote } from "@truman3/ui";
+
 export class ApiError extends Error {
   readonly status: number;
   /** What the server sent with the refusal, for the few callers that read more than its message. */
@@ -11,8 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Every action carries these, so retries count once and timing can be analyzed. */ import type { CommunityVote } from "@truman3/ui";
-
+/** Every action carries these, so retries count once and timing can be analyzed. */
 export function actionMeta() {
   return { clientEventId: crypto.randomUUID(), occurredAt: new Date().toISOString() };
 }

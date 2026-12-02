@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 /**
  * The civic door's parts of a page (ADR 122): the votes on the Community page, the banner on the
@@ -101,11 +101,21 @@ function VoteCard({
 /** Every vote this person may see: open ones to choose in, closed ones with their counts. */
 export function CommunityVotes({
   votes,
+  loading = false,
   onChoose,
 }: {
   votes: readonly CommunityVote[];
+  /** While the votes are on their way, so nobody reads "none are open" before they arrive. */
+  loading?: boolean;
   onChoose: (voteId: string, itemId: string, choiceId: string) => void;
 }) {
+  if (loading) {
+    return (
+      <p role="status" className="text-sm text-stone-600">
+        Loading votes…
+      </p>
+    );
+  }
   if (votes.length === 0) {
     return <p className="text-sm text-stone-600">No votes are open right now.</p>;
   }
@@ -181,9 +191,26 @@ export function MotionButton({
 }) {
   const [step, setStep] = useState<"ready" | "asking" | "sending" | "raised">("ready");
   const [failed, setFailed] = useState(false);
+  // The keyboard's place follows the step: onto "Yes, raise it" when asking, and back onto the
+  // motion's button after Cancel or a failure, never left on a button that's gone.
+  const confirm = useRef<HTMLButtonElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
+  const backFromAsking = useRef(false);
+  const raised = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (step === "raised") {
+      raised.current?.focus();
+    } else if (step === "asking") {
+      confirm.current?.focus();
+      backFromAsking.current = true;
+    } else if (step === "ready" && backFromAsking.current) {
+      start.current?.focus();
+      backFromAsking.current = false;
+    }
+  }, [step]);
   if (step === "raised") {
     return (
-      <p role="status" className="text-sm text-stone-600">
+      <p ref={raised} tabIndex={-1} role="status" className="text-sm text-stone-600">
         Raised.
       </p>
     );
@@ -193,6 +220,7 @@ export function MotionButton({
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-stone-800">Are you sure?</span>
         <button
+          ref={confirm}
           type="button"
           disabled={step === "sending"}
           onClick={() => {
@@ -223,6 +251,7 @@ export function MotionButton({
   return (
     <div className="space-y-1">
       <button
+        ref={start}
         type="button"
         onClick={() => {
           setFailed(false);

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CommunityVotes, MotionButton } from "@truman3/ui";
-import { communityQuery, post } from "../api.ts";
+import { type CommunityView, communityQuery, post } from "../api.ts";
+import { communityProblem, withChoice } from "../community.ts";
 
 /**
  * The page for a world's votes and residents, named by the study (ADR 122). It lists the votes and
@@ -21,6 +22,13 @@ export function CommunityPage() {
       itemId: string;
       choiceId: string;
     }) => post(`/votes/${voteId}/choose`, { itemId, choiceId }),
+    // The choice shows at once; the refetch after it puts back what the site has if it was refused.
+    onMutate: async ({ voteId, itemId, choiceId }) => {
+      await client.cancelQueries({ queryKey: communityQuery.queryKey });
+      client.setQueryData<CommunityView>(communityQuery.queryKey, (view) =>
+        view ? withChoice(view, voteId, itemId, choiceId) : view,
+      );
+    },
     onSettled: () => client.invalidateQueries({ queryKey: communityQuery.queryKey }),
   });
   const raise = useMutation({
@@ -29,7 +37,9 @@ export function CommunityPage() {
   const data = community.data;
   if (community.isError) {
     return (
-      <p className="mx-auto max-w-xl p-6 text-center text-stone-500">This site has no such page.</p>
+      <p role="alert" className="mx-auto max-w-xl p-6 text-center text-stone-500">
+        {communityProblem(community.error)}
+      </p>
     );
   }
   return (
@@ -38,6 +48,7 @@ export function CommunityPage() {
       <section aria-label="Votes" className="space-y-3">
         <CommunityVotes
           votes={data?.votes ?? []}
+          loading={community.isPending}
           onChoose={(voteId, itemId, choiceId) => choose.mutate({ voteId, itemId, choiceId })}
         />
         {choose.isError && (
