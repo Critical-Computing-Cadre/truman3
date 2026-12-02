@@ -278,14 +278,19 @@ export function createCivicRoutes({ db, clock = realClock }: ParticipantRouteDep
       return c.json({ error: "This vote has no such item or choice." }, 422);
     }
     const taken = await db.transaction(async (tx) => {
-      // Lock the vote and look again: a close by a call updates this row, so it waits for this
-      // choice or this choice waits for it, and none lands after a close.
+      // Lock the world and the vote, and look again. Closing either updates its row, so it waits
+      // for this choice or this choice waits for it, and none lands after a close.
+      const [lockedWorld] = await tx
+        .select()
+        .from(schema.worlds)
+        .where(eq(schema.worlds.id, world.id))
+        .for("share");
       const [locked] = await tx
         .select()
         .from(schema.worldVotes)
         .where(eq(schema.worldVotes.id, vote.id))
         .for("update");
-      if (!locked || voteState(locked, world, now) === "closed") {
+      if (!lockedWorld || !locked || voteState(locked, lockedWorld, now) === "closed") {
         return false;
       }
       await tx

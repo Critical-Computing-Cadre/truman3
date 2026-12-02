@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CommunityVotes, MotionButton } from "@truman3/ui";
-import { type CommunityView, communityQuery, post } from "../api.ts";
-import { communityProblem, withChoice } from "../community.ts";
+import { communityQuery, post } from "../api.ts";
+import { chooseMutation, communityProblem } from "../community.ts";
 
 /**
  * The page for a world's votes and residents, named by the study (ADR 122). It lists the votes and
@@ -12,25 +12,11 @@ import { communityProblem, withChoice } from "../community.ts";
 export function CommunityPage() {
   const client = useQueryClient();
   const community = useQuery({ ...communityQuery, refetchInterval: 30_000 });
-  const choose = useMutation({
-    mutationFn: ({
-      voteId,
-      itemId,
-      choiceId,
-    }: {
-      voteId: string;
-      itemId: string;
-      choiceId: string;
-    }) => post(`/votes/${voteId}/choose`, { itemId, choiceId }),
-    // The choice shows at once; the refetch after it puts back what the site has if it was refused.
-    onMutate: async ({ voteId, itemId, choiceId }) => {
-      await client.cancelQueries({ queryKey: communityQuery.queryKey });
-      client.setQueryData<CommunityView>(communityQuery.queryKey, (view) =>
-        view ? withChoice(view, voteId, itemId, choiceId) : view,
-      );
-    },
-    onSettled: () => client.invalidateQueries({ queryKey: communityQuery.queryKey }),
-  });
+  const choose = useMutation(
+    chooseMutation(client, ({ voteId, itemId, choiceId }) =>
+      post(`/votes/${voteId}/choose`, { itemId, choiceId }),
+    ),
+  );
   const raise = useMutation({
     mutationFn: (motionId: string) => post(`/motions/${motionId}/raise`),
   });

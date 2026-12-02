@@ -330,6 +330,22 @@ describe("documents, votes and motions, for the Long Commons", () => {
     );
     expect(events.map(({ action }) => action)).not.toContain("vote.opened");
   });
+
+  it("records a vote closing once, when two calls close it at the same time", async () => {
+    const { call, world } = await setUp();
+    const vote = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    const closes = await Promise.all(
+      Array.from({ length: 5 }, () => call("POST", `/worlds/${world.id}/votes/${vote.id}/close`)),
+    );
+    expect(closes.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200]);
+    const closed = await t.db
+      .select({ type: schema.events.type })
+      .from(schema.events)
+      .where(eq(schema.events.worldId, world.id));
+    expect(closed.filter(({ type }) => type === "vote.closed")).toHaveLength(1);
+  });
 });
 
 describe("a study without the civic door", () => {

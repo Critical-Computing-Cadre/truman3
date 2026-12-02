@@ -168,7 +168,7 @@ All paths in `apps/api/src/commons/` unless another folder is named. The doors w
 
   Each can carry `only`, the pseudonyms of the people it's for, which is checked against the world's people and echoed back as given. A vote's `about` has to name a member of the world (a person or a seat), and its closing time can't have passed already by the world's clock.
 - **People choose** at `POST /votes/{id}/choose` and **raise** at `POST /motions/{id}/raise`. Stand-ins use `cast_vote` and `raise_motion`. Residents and the cast can read through `read_votes` and `read_profile`, and never vote.
-- **Counting.** `vote_choices` keeps each person's latest choice per item, so choosing again replaces it. Counts and `voters` are worked out when read (`countsOf`). A choice locks the vote's row and checks again that it's open, so none lands after a close by a call.
+- **Counting.** `vote_choices` keeps each person's latest choice per item, so choosing again replaces it. Counts and `voters` are worked out when read (`countsOf`). A choice locks the world's and the vote's rows and checks again that the vote is open, so none lands after either closes. Two calls closing a vote at once record one close.
 - **Closing.** A vote is closed by a call, by its world closing, or by the world's clock passing its time (`voteState`). Nothing runs at that moment.
 - **What people see.** `GET /community` lists the residents, the votes and motions for this person, and their own choices. Counts are only sent once a vote closes. A vote's subject is sent by name, never by pseudonym. A seat's profile adds its mandate and the motions about it, as far as `only` allows.
 - **Withdrawal** deletes the person's choices, so counts can go down.

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { ApiError, type CommunityView } from "./api.ts";
-import { communityProblem, withChoice } from "./community.ts";
+import { MutationObserver, QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+import { ApiError, type CommunityView, communityQuery } from "./api.ts";
+import { chooseMutation, communityProblem, withChoice } from "./community.ts";
 
 const VIEW: CommunityView = {
   name: "Council",
@@ -47,5 +48,52 @@ describe("what the Community page says when it can't load", () => {
     expect(communityProblem(new ApiError(500, "boom"))).toBe(
       "The page didn't load. Check your connection and try again.",
     );
+  });
+});
+
+describe("saving a choice", () => {
+  const setUp = (send: (voteId: string) => Promise<unknown>) => {
+    const client = new QueryClient();
+    client.setQueryData(communityQuery.queryKey, VIEW);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const choose = (voteId: string, itemId: string, choiceId: string) =>
+      new MutationObserver(
+        client,
+        chooseMutation(client, ({ voteId }) => send(voteId)),
+      )
+        .mutate({ voteId, itemId, choiceId })
+        .catch(() => undefined);
+    const mine = (voteId: string) =>
+      client
+        .getQueryData<CommunityView>(communityQuery.queryKey)
+        ?.votes.find(({ id }) => id === voteId)?.mine;
+    return { client, invalidate, choose, mine };
+  };
+
+  it("puts back what was shown when the choice isn't saved, even if the page can't be read again", async () => {
+    const { choose, mine } = setUp(() => Promise.reject(new TypeError("Failed to fetch")));
+    await choose("v1", "rate", "one");
+    expect(mine("v1")).toEqual({ other: "x" });
+  });
+
+  it("reads the page again only once every choice in flight has settled", async () => {
+    let finishFirst = () => {};
+    let finishSecond = () => {};
+    const { choose, invalidate, mine } = setUp(
+      (voteId) =>
+        new Promise<void>((resolve) => {
+          if (voteId === "v1") finishFirst = resolve;
+          else finishSecond = resolve;
+        }),
+    );
+    const first = choose("v1", "rate", "one");
+    const second = choose("v2", "x", "y");
+    await vi.waitFor(() => expect(mine("v2")).toEqual({ x: "y" }));
+    finishFirst();
+    await first;
+    expect(invalidate).not.toHaveBeenCalled();
+    finishSecond();
+    await second;
+    expect(invalidate).toHaveBeenCalledTimes(1);
   });
 });

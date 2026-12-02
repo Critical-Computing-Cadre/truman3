@@ -252,27 +252,38 @@ export async function openVote(
   return describeVote(db, vote, world, now);
 }
 
-/** Closes a vote by a call. Closing one that's closed changes nothing. */
+/**
+ * Closes a vote by a call. Closing one that's closed changes nothing, and two calls at once close
+ * it once: only the update that finds it still open records the close.
+ */
 export async function closeVote(
   db: Database,
   world: WorldTimes,
   vote: VoteRow,
   now: Date,
 ): Promise<Vote> {
-  if (voteState(vote, world, now) === "open") {
-    const [closed] = await db
+  if (voteState(vote, world, now) === "closed") {
+    return describeVote(db, vote, world, now);
+  }
+  const closed = await db.transaction(async (tx) => {
+    const [row] = await tx
       .update(schema.worldVotes)
       .set({ closedAt: now })
-      .where(eq(schema.worldVotes.id, vote.id))
+      .where(and(eq(schema.worldVotes.id, vote.id), isNull(schema.worldVotes.closedAt)))
       .returning();
-    await recordEvent(db, {
-      ...platformEvent(world, now),
-      type: "vote.closed",
-      payload: { voteId: vote.id },
-    });
-    return describeVote(db, closed ?? vote, world, now);
-  }
-  return describeVote(db, vote, world, now);
+    if (row) {
+      await recordEvent(tx, {
+        ...platformEvent(world, now),
+        type: "vote.closed",
+        payload: { voteId: vote.id },
+      });
+    }
+    return row;
+  });
+  const [current] = closed
+    ? [closed]
+    : await db.select().from(schema.worldVotes).where(eq(schema.worldVotes.id, vote.id));
+  return describeVote(db, current ?? vote, world, now);
 }
 
 /** Says what members may raise, replacing what was there, and answers it as given. */

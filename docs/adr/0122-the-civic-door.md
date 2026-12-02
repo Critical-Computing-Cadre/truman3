@@ -16,7 +16,7 @@ The Long Commons' steering study has people in a made world govern the agents am
   - A participant chooses at `POST /votes/{id}/choose` and raises at `POST /motions/{id}/raise`.
   - A stand-in does the same through `cast_vote` and `raise_motion`.
   - Every seat can look with `read_votes` (`GET /community`) and `read_profile`.
-- **Counts are each member's latest choice per item.** Choosing again replaces it, and a withdrawal deletes it, so counts may go down. A vote is closed by a call, by its world closing, or by the world's clock passing its time. It's worked out when read, and a choice in a closed vote is refused with 409 `vote-closed`. A choice locks the vote's row and checks again inside its transaction, so none lands after a close by a call.
+- **Counts are each member's latest choice per item.** Choosing again replaces it, and a withdrawal deletes it, so counts may go down. A vote is closed by a call, by its world closing, or by the world's clock passing its time. It's worked out when read, and a choice in a closed vote is refused with 409 `vote-closed`. A choice locks the world's and the vote's rows and checks again inside its transaction, so none lands after either closes. Two calls closing a vote at once close it once.
 - **A vote is checked when it opens.** Its `about` has to name a member of the world, a person or a seat, and its closing time can't have passed by the world's clock. Either is refused with 422.
 - **Participants don't see counts until a vote closes** (the design's Q2), so nobody follows the count.
 - **`only` is kept on the server.**
