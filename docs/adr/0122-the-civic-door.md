@@ -39,6 +39,10 @@ The Long Commons' steering study has people in a made world govern the agents am
 
 ## Consequences
 
-- The page, the banner on the feed, and the notification when a vote opens come in a second pull request. Until then, a participant can't find a vote.
+- People find a vote three ways:
+  - a menu link to the page, named by the study;
+  - a banner across the top of the feed while a vote is open;
+  - a notification.
+- The notification is worked out from the votes when notifications are read, as votes are, and isn't stored. A notification row has to be about content or a person, and a vote is neither. It counts in the unread badge until the person looks.
 - A study that uses none of this behaves as before.
 - The Long Commons' civic tests run from its own harness. Its `castVote` and `raiseMotion` call the two participant routes above.

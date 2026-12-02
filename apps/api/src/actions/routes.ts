@@ -825,6 +825,7 @@ const notificationsRoute = createRoute({
                   "repost",
                   "follow",
                   "tag",
+                  "vote",
                 ]),
                 actors: z.array(
                   z.object({
@@ -834,7 +835,7 @@ const notificationsRoute = createRoute({
                   }),
                 ),
                 targetIsTheirs: z.boolean(),
-                targetKind: z.enum(["post", "comment", "story", "person"]),
+                targetKind: z.enum(["post", "comment", "story", "person", "vote"]),
                 targetName: z.string(),
                 /** The post this is about, for a link to its own page. */
                 postId: z.string().nullable(),

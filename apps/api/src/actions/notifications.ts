@@ -4,6 +4,7 @@ import { and, count, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { onParticipantAct } from "../director/director.ts";
 import { bannedAt, loadBans, loadRemovals, mediaUrl, pictureUrlOf } from "../feed/build.ts";
 import type { ParticipantContext } from "../participants/session.ts";
+import { voteNotifications } from "./civic.ts";
 
 interface ActorProfile {
   name?: string;
@@ -383,6 +384,20 @@ export async function countUnreadNotifications(
   now: Date,
 ): Promise<number> {
   const viewedAt = await lastViewedAt(db, context);
+  // Votes that opened since they last looked count too (ADR 122).
+  const votes = (await voteNotifications(db, context, viewedAt, now)).filter(
+    ({ unread }) => unread,
+  ).length;
+  return votes + (await countStored(db, context, now, viewedAt));
+}
+
+/** Unread notifications that are rows, as opposed to the votes worked out above. */
+async function countStored(
+  db: Database,
+  context: ParticipantContext,
+  now: Date,
+  viewedAt: Date | null | undefined,
+): Promise<number> {
   const unread = and(
     eq(schema.notifications.worldId, context.worldId),
     eq(schema.notifications.recipientActorId, context.actorId),
@@ -434,11 +449,15 @@ export interface NotificationItem {
     | "restore"
     | "repost"
     | "follow"
-    | "tag";
+    | "tag"
+    | "vote";
   actors: { username: string; name: string; pictureUrl: string | null }[];
-  /** Whether this is about a post, a comment, a story, or a person someone reported. */
-  targetKind: "post" | "comment" | "story" | "person";
-  /** Who wrote it, or who was reported. */
+  /**
+   * Whether this is about a post, a comment, a story, a person someone reported, or a vote that
+   * has opened (ADR 122).
+   */
+  targetKind: "post" | "comment" | "story" | "person" | "vote";
+  /** Who wrote it, who was reported, or a vote's title. */
   targetName: string;
   /** Whether they wrote it. If not, this answers their flag. */
   targetIsTheirs: boolean;
@@ -503,6 +522,8 @@ export async function listNotifications(
   now: Date,
 ): Promise<NotificationItem[]> {
   const viewedAt = await lastViewedAt(db, context);
+  // Votes that have opened for this person are told of too, worked out from the votes (ADR 122).
+  const votes = await voteNotifications(db, context, viewedAt, now);
   const rows = await db
     .select()
     .from(schema.notifications)
@@ -516,7 +537,7 @@ export async function listNotifications(
       ),
     );
   if (rows.length === 0) {
-    return [];
+    return votes;
   }
 
   const contentIds = [
@@ -687,5 +708,5 @@ export async function listNotifications(
     });
   }
 
-  return [...groups.values()].sort((a, b) => b.at.localeCompare(a.at));
+  return [...groups.values(), ...votes].sort((a, b) => b.at.localeCompare(a.at));
 }

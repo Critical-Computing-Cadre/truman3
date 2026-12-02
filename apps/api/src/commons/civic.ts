@@ -203,6 +203,9 @@ export async function openVote(
       only: asked.only ?? null,
       needed: asked.needed ?? null,
       closesAt,
+      // By the world's clock, as everything else about the vote is, so "unread" is right in a
+      // simulated world too.
+      createdAt: now,
     })
     .returning();
   if (!vote) {

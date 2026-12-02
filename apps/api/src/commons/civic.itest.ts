@@ -550,6 +550,12 @@ describe("stand-ins, in a simulated world", () => {
       const vote = await body<Vote>(
         await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
       );
+      // It opened at the world's time, not the real one, so who has seen it is told right.
+      const [stored] = await sim.db
+        .select({ createdAt: schema.worldVotes.createdAt })
+        .from(schema.worldVotes)
+        .where(eq(schema.worldVotes.id, vote.id));
+      expect(stored?.createdAt.toISOString()).toBe(new Date(world.opensAt).toISOString());
       const act = (clientId: string) =>
         call("POST", `/seats/${standIn.id}/act`, {
           action: "cast_vote",
@@ -672,5 +678,54 @@ describe("in the export", () => {
       { vote_id: vote.id, participant_id: a.pseudonym, item: "rate", choice: "one" },
     ]);
     expect(motions).toMatchObject([{ motion: "recall", participant_id: a.pseudonym }]);
+  });
+});
+
+describe("telling people a vote has opened", () => {
+  type Item = { type: string; targetKind: string; targetName: string; unread: boolean };
+  const notifications = async (
+    someone: Awaited<ReturnType<Awaited<ReturnType<typeof setUp>>["person"]>>,
+  ) =>
+    (await body<{ notifications: Item[] }>(await someone.send("GET", "/notifications")))
+      .notifications;
+
+  it("tells each person a vote is for, and nobody else", async () => {
+    const { call, world, person } = await setUp();
+    const owner = await person();
+    const other = await person();
+    await body(
+      await call(
+        "POST",
+        `/worlds/${world.id}/votes`,
+        limits(hoursAfter(world.opensAt, 24), { only: [owner.pseudonym] }),
+      ),
+    );
+    expect((await notifications(owner)).filter(({ type }) => type === "vote")).toMatchObject([
+      { targetKind: "vote", targetName: "Limits for helper", unread: true },
+    ]);
+    expect((await notifications(other)).filter(({ type }) => type === "vote")).toEqual([]);
+    // The unread badge counts it too.
+    const unread = async (someone: typeof owner) =>
+      (await body<{ unreadNotifications: number }>(await someone.send("GET", "/me")))
+        .unreadNotifications;
+    expect(await unread(owner)).toBe(1);
+    expect(await unread(other)).toBe(0);
+  });
+});
+
+describe("the participant app's flow", () => {
+  it("names the Community page when the study has the door, and has none otherwise", async () => {
+    const { person } = await setUp("{ made: on-request, civic: true, communityPage: Council }");
+    const a = await person();
+    expect(
+      (await body<{ site: { community: string | null } }>(await a.send("GET", "/me/flow"))).site
+        .community,
+    ).toBe("Council");
+    const off = await setUp("{ made: on-request }");
+    const b = await off.person();
+    expect(
+      (await body<{ site: { community: string | null } }>(await b.send("GET", "/me/flow"))).site
+        .community,
+    ).toBeNull();
   });
 });

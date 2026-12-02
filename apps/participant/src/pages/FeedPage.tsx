@@ -6,9 +6,9 @@ import {
   type FeedResponse,
   SORT_LABELS,
 } from "@truman3/core";
-import { CreatePostBar, FeedFrame, ProfileCard, usePlatform } from "@truman3/ui";
+import { CreatePostBar, FeedFrame, ProfileCard, usePlatform, VoteBanner } from "@truman3/ui";
 import { useEffect, useRef, useState } from "react";
-import { flowQuery, get, meQuery, post } from "../api.ts";
+import { communityQuery, flowQuery, get, meQuery, post } from "../api.ts";
 import { CommunitiesCard } from "../components/Community.tsx";
 import { NewPostDialog } from "../components/NewPostDialog.tsx";
 import { PostCard } from "../components/PostCard.tsx";
@@ -100,8 +100,26 @@ export function FeedPage() {
   // site's grid has them above it, out of the grid (ADR 96).
   const { layout } = usePlatform();
   const oneAtATime = layout === "short-video" || layout === "video";
+  // While a vote is open, a line across the top says so (ADR 122).
+  const page = flow.data?.site.community ?? null;
+  const community = useQuery({
+    ...communityQuery,
+    enabled: page !== null,
+    refetchInterval: 60_000,
+  });
   const controls = (
     <>
+      {page && (
+        <VoteBanner
+          open={(community.data?.votes ?? []).filter(({ state }) => state === "open").length}
+          page={page}
+          renderLink={(className, children) => (
+            <Link to="/community" className={className}>
+              {children}
+            </Link>
+          )}
+        />
+      )}
       {flow.data?.features.posting && me.data && (
         <>
           <CreatePostBar

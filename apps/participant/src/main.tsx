@@ -13,6 +13,7 @@ import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import { ChannelPage } from "./pages/ChannelPage.tsx";
+import { CommunityPage } from "./pages/CommunityPage.tsx";
 import { EditProfilePage } from "./pages/EditProfilePage.tsx";
 import { ExplorePage, PlacePage, TagPage } from "./pages/ExplorePage.tsx";
 import { FeedPage } from "./pages/FeedPage.tsx";
@@ -116,6 +117,12 @@ const conversationRoute = createRoute({
   component: ConversationPage,
 });
 
+const communityRoute = createRoute({
+  getParentRoute: () => gateRoute,
+  path: "/community",
+  component: CommunityPage,
+});
+
 const rulesRoute = createRoute({
   getParentRoute: () => gateRoute,
   path: "/rules",
@@ -198,6 +205,7 @@ const router = createRouter({
       notificationsRoute,
       messagesRoute,
       rulesRoute,
+      communityRoute,
       termsRoute,
       privacyRoute,
       conversationRoute,

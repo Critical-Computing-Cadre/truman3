@@ -15,6 +15,8 @@ function describe(item: NotificationItem): string {
     others > 0 ? `${first?.name} and ${others} other${others > 1 ? "s" : ""}` : first?.name;
 
   switch (item.type) {
+    case "vote":
+      return `A vote is open: "${item.targetName}"`;
     case "read":
       return `${who} read your ${item.targetKind}`;
     case "like":
@@ -132,7 +134,14 @@ export function NotificationsPage() {
               url={item.actors[0]?.pictureUrl ?? null}
             />
             <div className="min-w-0 flex-1">
-              {pages && item.postId ? (
+              {item.type === "vote" ? (
+                <Link
+                  to="/community"
+                  className="block break-words underline-offset-2 hover:underline"
+                >
+                  {describe(item)}
+                </Link>
+              ) : pages && item.postId ? (
                 <Link
                   to="/p/$postId"
                   params={{ postId: item.postId }}
