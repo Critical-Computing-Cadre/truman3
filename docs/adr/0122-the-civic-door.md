@@ -16,7 +16,8 @@ The Long Commons' steering study has people in a made world govern the agents am
   - A participant chooses at `POST /votes/{id}/choose` and raises at `POST /motions/{id}/raise`.
   - A stand-in does the same through `cast_vote` and `raise_motion`.
   - Every seat can look with `read_votes` (`GET /community`) and `read_profile`.
-- **Counts are each member's latest choice per item.** Choosing again replaces it, and a withdrawal deletes it, so counts may go down. A vote is closed by a call, by its world closing, or by the world's clock passing its time. It's worked out when read, and a choice in a closed vote is refused with 409 `vote-closed`.
+- **Counts are each member's latest choice per item.** Choosing again replaces it, and a withdrawal deletes it, so counts may go down. A vote is closed by a call, by its world closing, or by the world's clock passing its time. It's worked out when read, and a choice in a closed vote is refused with 409 `vote-closed`. A choice locks the vote's row and checks again inside its transaction, so none lands after a close by a call.
+- **A vote is checked when it opens.** Its `about` has to name a member of the world, a person or a seat, and its closing time can't have passed by the world's clock. Either is refused with 422.
 - **Participants don't see counts until a vote closes** (the design's Q2), so nobody follows the count.
 - **`only` is kept on the server.**
   - A vote, motion, or document for named people is never sent to anyone else: not on `/community`, a profile, or a look.
@@ -43,6 +44,6 @@ The Long Commons' steering study has people in a made world govern the agents am
   - a menu link to the page, named by the study;
   - a banner across the top of the feed while a vote is open;
   - a notification.
-- The notification is worked out from the votes when notifications are read, as votes are, and isn't stored. A notification row has to be about content or a person, and a vote is neither. It counts in the unread badge until the person looks.
+- The notification is worked out from the votes when notifications are read, as votes are, and isn't stored. A notification row has to be about content or a person, and a vote is neither. It counts in the unread badge until the person looks. Only people are told; a resident can't vote, so it isn't.
 - A study that uses none of this behaves as before.
 - The Long Commons' civic tests run from its own harness. Its `castVote` and `raiseMotion` call the two participant routes above.

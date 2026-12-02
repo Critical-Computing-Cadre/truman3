@@ -67,7 +67,7 @@ import {
   scheduleReactions,
   scheduleReportAnswer,
 } from "./notifications.ts";
-import { actionMetaSchema } from "./request.ts";
+import { actionMetaSchema, participantEvent } from "./request.ts";
 import { findLiveStory, highlightsOf, listStories, storyViewers } from "./stories.ts";
 
 const errorSchema = z.object({ error: z.string() });
@@ -1043,25 +1043,6 @@ async function canReplyUnder(
     current = parent;
   }
   return true;
-}
-
-/** An event for something the participant did, with the fields every such event shares. */
-export function participantEvent(
-  context: ParticipantContext,
-  occurredAt: string,
-  clientEventId: string,
-) {
-  return {
-    worldId: context.worldId,
-    studyVersionId: context.studyVersionId,
-    participantId: context.participantId,
-    conditionId: context.conditionId,
-    actorId: context.actorId,
-    // A seat's actions are marked as coming from outside (ADR 111).
-    source: context.seat ? ("outside" as const) : ("participant" as const),
-    occurredAt: new Date(occurredAt),
-    clientEventId,
-  };
 }
 
 /**

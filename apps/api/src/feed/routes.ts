@@ -14,8 +14,7 @@ import {
 } from "@truman3/core";
 import { type Database, recordEvent, schema } from "@truman3/db";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
-import { actionMetaSchema } from "../actions/request.ts";
-import { participantEvent } from "../actions/routes.ts";
+import { actionMetaSchema, participantEvent } from "../actions/request.ts";
 import { keepCommunityAhead } from "../community/live.ts";
 import { catchUp } from "../director/director.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";

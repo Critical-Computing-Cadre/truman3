@@ -10,8 +10,7 @@ import {
   participantFromRequest,
   realClock,
 } from "../participants/session.ts";
-import { actionMetaSchema } from "./request.ts";
-import { participantEvent } from "./routes.ts";
+import { actionMetaSchema, participantEvent } from "./request.ts";
 
 /**
  * The civic door from inside a world (ADR 122): its people read the open votes, choose, and raise
@@ -278,7 +277,17 @@ export function createCivicRoutes({ db, clock = realClock }: ParticipantRouteDep
     if (!item?.choices.some(({ id }) => id === body.choiceId)) {
       return c.json({ error: "This vote has no such item or choice." }, 422);
     }
-    await db.transaction(async (tx) => {
+    const taken = await db.transaction(async (tx) => {
+      // Lock the vote and look again: a close by a call updates this row, so it waits for this
+      // choice or this choice waits for it, and none lands after a close.
+      const [locked] = await tx
+        .select()
+        .from(schema.worldVotes)
+        .where(eq(schema.worldVotes.id, vote.id))
+        .for("update");
+      if (!locked || voteState(locked, world, now) === "closed") {
+        return false;
+      }
       await tx
         .insert(schema.voteChoices)
         .values({
@@ -301,7 +310,11 @@ export function createCivicRoutes({ db, clock = realClock }: ParticipantRouteDep
         type: "vote.cast",
         payload: { voteId: vote.id, itemId: body.itemId, choiceId: body.choiceId },
       });
+      return true;
     });
+    if (!taken) {
+      return c.json({ error: "This vote has closed.", code: "vote-closed" }, 409);
+    }
     return c.json({ ok: true as const }, 200);
   });
 
@@ -370,8 +383,8 @@ export async function civicProfile(
 }
 
 /**
- * A notification for each vote that has opened for this person and is still open, unread if it
- * opened since they last looked at their notifications (ADR 122). Worked out from the votes, so
+ * A notification for each vote that has opened for one of the world's people and is still open,
+ * unread if it opened since they last looked at their notifications (ADR 122). Worked out from the votes, so
  * nothing is stored, and one that isn't for them is never there.
  */
 export async function voteNotifications(
@@ -380,7 +393,8 @@ export async function voteNotifications(
   viewedAt: Date | null | undefined,
   now: Date,
 ) {
-  if (!civicOn(context.settings)) {
+  // Only people vote, so a resident is never told a vote has opened.
+  if (!civicOn(context.settings) || !votes(context)) {
     return [];
   }
   const [world] = await db

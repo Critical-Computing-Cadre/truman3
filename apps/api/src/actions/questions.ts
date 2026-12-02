@@ -16,8 +16,7 @@ import {
   participantFromRequest,
   realClock,
 } from "../participants/session.ts";
-import { actionMetaSchema } from "./request.ts";
-import { participantEvent } from "./routes.ts";
+import { actionMetaSchema, participantEvent } from "./request.ts";
 
 /**
  * Questions a beat asks a participant in the feed (ADR 89). A beat with `action: ask` puts a row
