@@ -567,8 +567,9 @@ describe("when it's removed", () => {
 describe("costs and labels", () => {
   it("has no NAT gateway, one container with one CPU, and a small database", () => {
     template.resourceCountIs("AWS::EC2::NatGateway", 0);
+    // The same size as production's, so a load test reads the database fairly (ADR 123).
     template.hasResourceProperties("AWS::RDS::DBInstance", {
-      DBInstanceClass: "db.t4g.micro",
+      DBInstanceClass: "db.t4g.small",
       MultiAZ: false,
       AllocatedStorage: "20",
       StorageType: "gp3",
@@ -915,7 +916,7 @@ describe("adding API copies as people arrive (ADR 123)", () => {
           ?.Environment,
       ).toContainEqual({
         Name: "DATABASE_POOL_SIZE",
-        Value: String(from === template ? 9 : 19),
+        Value: String(from === template ? 20 : 19),
       });
     }
   });

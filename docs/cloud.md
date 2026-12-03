@@ -131,7 +131,7 @@ One ECS cluster, `truman3-staging`, runs three task definitions from that image.
 
 ### The API service
 
-- **Between `apiTasks` and `apiMaxTasks` containers run** (ADR 123): 1 to 3 on staging, 2 to 4 in production. A copy is added within a minute when their average CPU stays over 60% or each serves over 2,000 requests a minute, and one is taken away after 15 quiet minutes. Each opens at most `databasePoolSize` database connections: 9 on staging and 19 in production, the most that fit what each database allows even mid-deploy (`mostDatabaseConnections` in `infra/lib/stages.ts`, which a test checks). `-c apiTasks=0` on a deploy stops them all and turns scaling off. Rate limits are counted in the database, so they hold however many copies run.
+- **Between `apiTasks` and `apiMaxTasks` containers run** (ADR 123): 1 to 3 on staging, 2 to 4 in production. A copy is added within a minute when their average CPU stays over 60% or each serves over 2,000 requests a minute, and one is taken away after 15 quiet minutes. Each opens at most `databasePoolSize` database connections: 20 on staging and 19 in production, the most that fit what each database allows even mid-deploy (`mostDatabaseConnections` in `infra/lib/stages.ts`, which a test checks). `-c apiTasks=0` on a deploy stops them all and turns scaling off. Rate limits are counted in the database, so they hold however many copies run.
 - **In a public subnet with a public address,** behind `ApiFirewall`.
 - **The load balancer** listens on port 80 and checks `/health/ready` every 30 seconds. That route answers only when the API can reach its database.
 - **Deploys replace containers one by one.** A new container has to be healthy before the old one stops (minimum 100%, maximum 200%). If new ones keep failing, ECS rolls back to the last version that worked.
@@ -157,7 +157,7 @@ Storing a whole address as a secret would keep the password in two places, and o
 
 ## The database
 
-- **RDS for PostgreSQL 18**, `db.t4g.micro`, 20 GB of gp3 storage, in the private subnets.
+- **RDS for PostgreSQL 18**, `db.t4g.small` (the same size as production's since ADR 123, so load tests read it fairly; `databaseSize`), 20 GB of gp3 storage, in the private subnets.
 - **One zone** (`multiAz: false`). This is set in the stack, not per stage.
 - **Encrypted storage, and no public access.** Connections are encrypted (`sslmode=require`), but don't check the server's certificate. That needs the RDS certificate bundle in the image (ADR 23).
 - **Automatic backups** (`backupDays`): 7 days on staging, 30 on production. A restore has been checked on both, with [Restoring from a backup](guides/restoring.md).

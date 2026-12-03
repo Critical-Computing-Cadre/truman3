@@ -182,7 +182,10 @@ export const STAGES: Record<string, Stage> = {
     apiMemoryMb: 2048,
     apiTasks: 1,
     apiMaxTasks: 3,
-    databasePoolSize: 9,
+    databasePoolSize: 20,
+    // The same size as production's, so load tests read the database fairly (ADR 123), and it
+    // allows 20 connections per copy. A micro allows 9.
+    databaseSize: "small",
     databaseStorageGb: 20,
     backupDays: 7,
     // So applying and approving can be tried here before production.
