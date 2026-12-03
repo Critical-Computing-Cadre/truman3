@@ -852,7 +852,7 @@ describe("adding API copies as people arrive (ADR 123)", () => {
     policies: resources(from, "AWS::ApplicationAutoScaling::ScalingPolicy"),
   });
 
-  it("runs 2 to 4 copies in production, adding one when CPU stays over 60%, quickly, and removing slowly", () => {
+  it("runs 2 to 4 copies in production, adding one when CPU or requests per copy stay high, quickly, and removing slowly", () => {
     const production = build(STAGES.production as Stage);
     const { targets, policies } = scalingOf(production);
     expect(targets).toHaveLength(1);
@@ -861,13 +861,28 @@ describe("adding API copies as people arrive (ADR 123)", () => {
       MaxCapacity: 4,
       ScalableDimension: "ecs:service:DesiredCount",
     });
-    expect(policies).toHaveLength(1);
-    expect(policies[0]?.Properties.TargetTrackingScalingPolicyConfiguration).toMatchObject({
+    expect(policies).toHaveLength(2);
+    const rule = (metric: string) =>
+      policies.find(
+        ({ Properties }) =>
+          Properties.TargetTrackingScalingPolicyConfiguration.PredefinedMetricSpecification
+            .PredefinedMetricType === metric,
+      )?.Properties.TargetTrackingScalingPolicyConfiguration;
+    expect(rule("ECSServiceAverageCPUUtilization")).toMatchObject({
       TargetValue: 60,
-      PredefinedMetricSpecification: { PredefinedMetricType: "ECSServiceAverageCPUUtilization" },
       ScaleOutCooldown: 60,
       ScaleInCooldown: 900,
     });
+    // The second load test found copies waiting on the database, not using CPU: at 1,000 people
+    // pages took 4 s while CPU averaged 51%. Requests per copy rose with the slowdown, so it adds
+    // copies too, at a level one copy served well (2,471 a minute at 250 people).
+    const requests = rule("ALBRequestCountPerTarget");
+    expect(requests).toMatchObject({
+      TargetValue: 2000,
+      ScaleOutCooldown: 60,
+      ScaleInCooldown: 900,
+    });
+    expect(requests?.PredefinedMetricSpecification.ResourceLabel).toBeDefined();
     // A deploy sets the fewest, so the API starts again after being stopped, and two run from the
     // first deploy on, not only once it's busy. The rule adds more from there.
     const [service] = resources(production, "AWS::ECS::Service");
@@ -895,7 +910,7 @@ describe("adding API copies as people arrive (ADR 123)", () => {
           ?.Environment,
       ).toContainEqual({
         Name: "DATABASE_POOL_SIZE",
-        Value: "10",
+        Value: "20",
       });
     }
   });

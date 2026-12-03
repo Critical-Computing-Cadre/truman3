@@ -19,15 +19,17 @@ Live updates are found by looking in the database (ADR 68), and database updates
 
 A load test on staging on 2026-12-03 found the first limit. It used one copy (1 CPU, 2 GB), a `db.t4g.micro` database, and 100, 120 and 250 made-up people in a Forum study. One copy met the page target at 120 people at once, and just missed it at 250: the feed's 95th percentile was 1,015 ms, and nothing failed. Neither CPU ran out (the API averaged 46%, the database 34%). The API's 10 database connections, the driver's default, were all in use at every step. The full results are in the vault note "Horizontal scaling design".
 
+A second test, after the first version of this decision reached staging, ran 250, 500 and 1,000 people with a rule that only watched CPU. The rule never added a copy. At 1,000 people the feed's median was 3.7 s, but the copy's CPU averaged 51%, and never stayed over 60% for the 3 minutes the rule waits for. Requests were waiting for one of its 10 database connections, and a copy that's waiting isn't using CPU. Requests per copy did follow the slowdown: pages were quick at 2,471 a minute (feed median 71 ms), slow at their tail at 4,662, and slow throughout at 6,240. The `db.t4g.micro` database's CPU averaged 77% at 1,000 people, through those 10 connections.
+
 ## Decision
 
 - **The API adds and removes copies by itself,** between `apiTasks` and `apiMaxTasks` in `infra/lib/stages.ts`:
   - 1 to 3 on staging;
   - 2 to 4 in production, so one copy crashing or being replaced never takes the site down.
 
-  A copy is added when the copies' average CPU stays over 60%, with a minute between additions. One is taken away after 15 minutes below that, because each copy holds its viewers' live connections, and they have to connect again when it goes. `apiMaxTasks` caps what the API can cost. `-c apiTasks=0` still stops everything, and turns scaling off.
+  A copy is added when the copies' average CPU stays over 60%, or when each copy is serving over 2,000 requests a minute (`ALBRequestCountPerTarget`), with a minute between additions. Whichever rule wants more copies wins. One is taken away after 15 minutes below both, because each copy holds its viewers' live connections, and they have to connect again when it goes. `apiMaxTasks` caps what the API can cost. `-c apiTasks=0` still stops everything, and turns scaling off.
 - **A deploy sets the number of copies to the fewest,** and the rule adds more from there. Leaving the count out of the template would keep a busy site's copies through a deploy. But the API would then never start again after a `-c apiTasks=0` deploy, because with no copies running there's no CPU for the rule to see. And production would stay at 1 copy until it was busy. A deploy during a busy hour drops back to the fewest, and the rule adds copies again within minutes.
-- **Each copy's database connections are a setting,** `DATABASE_POOL_SIZE` (from `databasePoolSize`, default 10). Connections per copy times `apiMaxTasks`, plus a few for a deploy's one-off tasks, has to stay under what the database allows.
+- **Each copy's database connections are a setting,** `DATABASE_POOL_SIZE` (from `databasePoolSize`: 20 on both stages, and 10 where it isn't set). Connections per copy times `apiMaxTasks`, plus a few for a deploy's one-off tasks, has to stay under what the database allows.
 - **Rate limits are counted in the database,** in `rate_limits`, so they hold however many copies run. The limits counted there are:
   - joining a study;
   - signing in, and signing in from one address;
@@ -43,7 +45,8 @@ A load test on staging on 2026-12-03 found the first limit. It used one copy (1 
 
 ## Alternatives considered
 
-- **Scaling on requests per copy as well as CPU.** It reacts sooner, but the right number needs a test with several copies. Left until that test is run.
+- **Scaling on CPU alone.** The first version did, and the second test showed it never adds a copy when the copies are waiting on the database.
+- **Scaling on response time.** It's what people feel, but it also rises when the database is slow, and more copies then make that worse. Requests per copy rises only with people.
 - **Counting rate limits in Redis or ElastiCache.** It's faster, but it adds a service to run and pay for, and the limits are only asked on joins, sign-ins and the Long Commons' calls.
 - **Bigger fixed sizes instead of copies.** It pays for the busiest hour all the time, and still has a ceiling.
 - **Aurora Serverless for the database,** which grows and shrinks too. It's a migration and a different bill. Whether it's needed waits for the test with several copies, which shows where the database becomes the limit.
@@ -52,5 +55,6 @@ A load test on staging on 2026-12-03 found the first limit. It used one copy (1 
 
 - **Production costs one more API container at all times.** At Fargate's listed prices for 1 CPU and 2 GB on ARM, that's roughly $30 a month. More while it's busy, up to `apiMaxTasks`.
 - **Rate limits now cost one database write each.** That only applies to joins, sign-ins and the Long Commons' calls. If deleting old counts fails, it's logged, and the request is answered as usual.
-- **The thresholds here aren't final.** The next test runs 2 and 3 copies on staging, and 20 connections per copy, to set them. Until then they're a starting point.
+- **The thresholds here aren't final.** 2,000 requests a minute comes from one copy's test. The next test, with these rules, shows 2 and 3 copies being added and whether the database then becomes the limit. 3 copies of 20 connections is 60 on staging, and 4 is 80 in production. Both have to stay under what each database allows, which depends on its memory; going over makes requests fail, which the test would show.
+- **The database is likely the next limit.** Its CPU averaged 77% at 1,000 people through one copy's connections. Production's `db.t4g.small` has the same 2 CPUs. Growing it, or moving to Aurora Serverless, is a decision waiting on the next test.
 - **Simulated worlds still keep their order in one copy's memory** (`inTurn` in `apps/api/src/commons/worlds.ts`). That's fine while the simulation copy runs alone and isn't hosted. It would need a database lock if it ever were.

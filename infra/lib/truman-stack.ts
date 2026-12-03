@@ -76,6 +76,11 @@ const NOT_SAFE_IN_ADDRESS = " !\"#$%&'()*+,/:;<=>?@[\\]^`{|}~";
 const DATABASE_NAME = "truman";
 const APP_LOGIN = "truman_app";
 const OWNER_LOGIN = "truman_owner";
+/**
+ * Requests a minute per API copy before another is added (ADR 123). One copy served 2,471 a minute
+ * well in the second load test (feed median 71 ms); at 4,662 its slowest pages took seconds.
+ */
+const API_REQUESTS_PER_COPY_PER_MINUTE = 2000;
 const API_PORT = 3000;
 
 export interface TrumanStackProps extends StackProps {
@@ -638,17 +643,6 @@ export class TrumanStack extends Stack {
       circuitBreaker: { rollback: true },
       healthCheckGracePeriod: Duration.seconds(60),
     });
-    if (scales) {
-      // Quick to add a copy when people arrive, and slow to take one away, since each copy holds
-      // its viewers' live connections and they'd have to connect again (ADR 123).
-      service
-        .autoScaleTaskCount({ minCapacity: stage.apiTasks, maxCapacity: stage.apiMaxTasks })
-        .scaleOnCpuUtilization("Cpu", {
-          targetUtilizationPercent: 60,
-          scaleOutCooldown: Duration.minutes(1),
-          scaleInCooldown: Duration.minutes(15),
-        });
-    }
     const listener = balancer.addListener("Http", {
       port: 80,
       protocol: elb.ApplicationProtocol.HTTP,
@@ -661,6 +655,23 @@ export class TrumanStack extends Stack {
       healthCheck: { path: "/health/ready", interval: Duration.seconds(30) },
       deregistrationDelay: Duration.seconds(30),
     });
+    if (scales) {
+      // Quick to add a copy when people arrive, and slow to take one away, since each copy holds
+      // its viewers' live connections and they'd have to connect again (ADR 123). Two rules, and
+      // whichever wants more copies wins. A copy waiting on the database isn't using CPU, so CPU
+      // alone missed the second load test's slowdown; requests per copy didn't.
+      const copies = service.autoScaleTaskCount({
+        minCapacity: stage.apiTasks,
+        maxCapacity: stage.apiMaxTasks,
+      });
+      const pace = { scaleOutCooldown: Duration.minutes(1), scaleInCooldown: Duration.minutes(15) };
+      copies.scaleOnCpuUtilization("Cpu", { targetUtilizationPercent: 60, ...pace });
+      copies.scaleOnRequestCount("Requests", {
+        requestsPerTarget: API_REQUESTS_PER_COPY_PER_MINUTE,
+        targetGroup: apiTargets,
+        ...pace,
+      });
+    }
 
     // One-off tasks, run by hand. The database update is the only thing that gets the owner's login.
     const updateTask = taskDefinition("UpdateTask", `${prefix}-update-database`);
