@@ -43,6 +43,9 @@ export async function loadMemberReactions(
     .where(
       and(
         eq(schema.contentInteractions.worldId, worldId),
+        // Members are always actors of this world. Saying so lets Postgres read only its actors,
+        // not every actor on the site (ADR 123).
+        eq(schema.actors.worldId, worldId),
         inArray(schema.contentInteractions.kind, ["up", "down", "like", "poll"]),
         ne(schema.contentInteractions.actorId, leaveOut),
         inArray(schema.actors.driver, [...MEMBER_DRIVERS]),
@@ -99,6 +102,9 @@ export async function memberKarma(db: Database, worldId: string): Promise<Map<st
     .where(
       and(
         eq(schema.contentInteractions.worldId, worldId),
+        // Members are always actors of this world. Saying so lets Postgres read only its actors,
+        // not every actor on the site (ADR 123).
+        eq(schema.actors.worldId, worldId),
         inArray(schema.contentInteractions.kind, ["up", "down"]),
         inArray(schema.actors.driver, [...MEMBER_DRIVERS]),
         ne(schema.contentInteractions.actorId, schema.content.authorActorId),

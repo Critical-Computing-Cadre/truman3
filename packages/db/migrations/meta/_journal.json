@@ -659,6 +659,13 @@
       "when": 1796322066943,
       "tag": "0093_query_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796330146133,
+      "tag": "0094_content_scripted",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,8 @@ A load test on staging on 2026-12-03 found the first limit. It used one copy (1 
 
 A second test, after the first version of this decision reached staging, ran 250, 500 and 1,000 people with a rule that only watched CPU. The rule never added a copy. At 1,000 people the feed's median was 3.7 s, but the copy's CPU averaged 51%, and never stayed over 60% for the 3 minutes the rule waits for. Requests were waiting for one of its 10 database connections, and a copy that's waiting isn't using CPU. Requests per copy did follow the slowdown: pages were quick at 2,471 a minute (feed median 71 ms), slow at their tail at 4,662, and slow throughout at 6,240. The `db.t4g.micro` database's CPU averaged 77% at 1,000 people, through those 10 connections.
 
+Two more runs of 1,000 people looked at the database itself. Postgres's own record of each query's time (`pg_stat_statements`, migration 0093) found three queries, all building the feed, took 86% of its time: the world's posts (49%), authors' karma from votes (23%), and members' votes (13%). The world catch-up, which runs on every request, took under 0.2%. Asked how it ran them, Postgres read every row of `content` (42,778, to return a world's 101) and every row of `actors` (9,150, to find a world's 25). So each feed cost more as the whole site grew, not only its own world. That's also why each test was slower than the one before at the same 1,000 people: each left more rows behind.
+
 ## Decision
 
 - **The API adds and removes copies by itself,** between `apiTasks` and `apiMaxTasks` in `infra/lib/stages.ts`:
@@ -37,6 +39,7 @@ A second test, after the first version of this decision reached staging, ran 250
   - the Long Commons' calls.
 
   The key is an address, or an address and an email, and only its SHA-256 hash is written. Each count is deleted once it's an hour old. Windows are fixed minutes, so a key can make up to twice its limit across the edge of two minutes. That's still enough to slow down guessing.
+- **A world's content and actors are found by index,** so a feed's cost depends on its world, not the site. A new index, `content_scripted`, finds a study's scripted content of every kind (the one before covered only posts), and members' votes are looked up among the world's own actors. A test asks Postgres how it would run the queries for a feed, for live updates and for a story, and fails if it would read all of `content`.
 - **Three new alarms watch the database** that every copy shares:
   - its free memory falls under a tenth of the instance's;
   - its CPU credits fall under a tenth of what it can bank. RDS runs T4g databases in unlimited mode, so past its credits it's billed for the extra CPU rather than slowed. A database that keeps using up its credits wants a larger size;
