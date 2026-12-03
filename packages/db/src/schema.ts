@@ -2095,3 +2095,24 @@ export const researcherLinks = pgTable(
     ),
   ],
 );
+
+/**
+ * Requests counted for a rate limit, per minute (or the limit's window), shared by every copy of the
+ * API so a limit holds however many run (ADR 123). The key, an address or an address and an email,
+ * is kept only as a hash, and rows are deleted once their window is an hour old.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    /** Which limit: entry, login, login-address, or commons. */
+    name: text().notNull(),
+    /** A SHA-256 hash of what's counted, never the address or email itself. */
+    keyHash: text("key_hash").notNull(),
+    windowStart: time("window_start").notNull(),
+    count: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.name, table.keyHash, table.windowStart] }),
+    index("rate_limits_window").on(table.windowStart),
+  ],
+);

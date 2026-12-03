@@ -559,7 +559,7 @@ export function createHostingRoutes({
       return c.json({ error: "This Truman doesn't take applications." }, 404);
     }
     const { lab, name, email, password, institution, purpose, website } = c.req.valid("json");
-    if (allowLoginAttempt && !allowLoginAttempt(`apply:${getClientIp(c) ?? "unknown"}`)) {
+    if (allowLoginAttempt && !(await allowLoginAttempt(`apply:${getClientIp(c) ?? "unknown"}`))) {
       return c.json({ error: "Too many attempts. Please wait a minute and try again." }, 429);
     }
     const [existing] = await findResearcherByEmail(db, email);

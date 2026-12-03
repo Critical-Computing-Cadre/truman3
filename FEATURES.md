@@ -267,7 +267,7 @@ It isn't in the App Store or on Google Play yet. Until it is, participants use a
 | Backups, and a documented check that a restore works                                                                     | [`docs/guides/restoring.md`](docs/guides/restoring.md) |
 | Each release publishes the API's container with a signed statement of where it was built, and a list of every dependency | ADR 109                                                |
 | Property tests on logic whose inputs are open-ended, with fast-check                                                     | ADR 118                                                |
-| A decision record for every choice someone might later question: 122 so far                                              | [`docs/adr`](docs/adr)                                 |
+| A decision record for every choice someone might later question: 123 so far                                              | [`docs/adr`](docs/adr)                                 |
 
 ## Not built
 

@@ -395,7 +395,7 @@ export function createCommonsRoutes(
               .join("; "),
           ),
   });
-  const allow = createRateLimiter({ max: CALLS_PER_MINUTE, windowMs: 60_000 });
+  const allow = createRateLimiter(db, { name: "commons", max: CALLS_PER_MINUTE, windowMs: 60_000 });
 
   // Every route needs a grant, checked before anything else is looked at.
   const needsGrant: MiddlewareHandler<CommonsEnv> = async (c, next) => {
@@ -404,7 +404,7 @@ export function createCommonsRoutes(
       return refuse(c, 401, "no-grant", "This needs a commons grant that works.");
     }
     // A simulated line makes far more calls than this in a minute, so a copy doesn't count them.
-    if (!simulation && !allow(grant.id)) {
+    if (!simulation && !(await allow(grant.id))) {
       return refuse(
         c,
         429,

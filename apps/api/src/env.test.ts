@@ -4,6 +4,14 @@ import { parseServerEnv } from "./env.ts";
 const required = { DATABASE_URL: "postgres://x", MEDIA_PUBLIC_URL: "http://media.test" };
 
 describe("parseServerEnv", () => {
+  it("opens at most 10 database connections unless told more (ADR 123)", () => {
+    expect(parseServerEnv(required).DATABASE_POOL_SIZE).toBe(10);
+    expect(parseServerEnv({ ...required, DATABASE_POOL_SIZE: "20" }).DATABASE_POOL_SIZE).toBe(20);
+    expect(() => parseServerEnv({ ...required, DATABASE_POOL_SIZE: "0" })).toThrow(
+      "DATABASE_POOL_SIZE",
+    );
+  });
+
   it("falls back to the local participant app during development", () => {
     const env = parseServerEnv({ ...required, NODE_ENV: "development" });
 

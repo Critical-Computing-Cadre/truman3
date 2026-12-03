@@ -14,6 +14,7 @@ import { mediaUrl, participantKarma } from "../feed/build.ts";
 import type { LabKeys } from "../lab-keys.ts";
 import type { Live } from "../live.ts";
 import type { Mailer } from "../mail.ts";
+import type { Allow } from "../rate-limit.ts";
 import type { PhotoScanner } from "../scanning.ts";
 import { summarizeDevice } from "./device.ts";
 import { enterStudy, entrySettings } from "./enter.ts";
@@ -181,15 +182,15 @@ export interface ParticipantRouteDependencies {
   /** Whether cookies require HTTPS. True everywhere except local development. */
   secureCookies: boolean;
   /** Decides whether an address may try entering right now. Leave out for no limit. */
-  allowEntryAttempt?: (ipAddress: string) => boolean;
+  allowEntryAttempt?: Allow;
   /** Decides whether a researcher's login can be tried right now. Leave out for no limit. */
-  allowLoginAttempt?: (key: string) => boolean;
+  allowLoginAttempt?: Allow;
   /**
    * Decides whether anyone at an address may try a researcher's login right now, whoever they say
    * they are. Asked before `allowLoginAttempt`, so an address that's over stops there. Its limit is
    * higher, since a class or a lab can share one address. Leave out for no limit.
    */
-  allowLoginFromAddress?: (ipAddress: string) => boolean;
+  allowLoginFromAddress?: Allow;
   /** The participant app's public address, shown to researchers as the study link. */
   participantAppUrl?: string;
   /** Domains a study can run at instead, so the address doesn't say "research" (ADR 74). */
@@ -257,7 +258,7 @@ export function createParticipantRoutes(dependencies: ParticipantRouteDependenci
   });
 
   app.openapi(enterRoute, async (c) => {
-    if (allowEntryAttempt && !allowEntryAttempt(getClientIp(c) ?? "unknown")) {
+    if (allowEntryAttempt && !(await allowEntryAttempt(getClientIp(c) ?? "unknown"))) {
       return c.json({ error: "Too many attempts. Please wait a minute and try again." }, 429);
     }
 

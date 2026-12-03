@@ -568,7 +568,6 @@ describe("costs and labels", () => {
       AllocatedStorage: "20",
       StorageType: "gp3",
     });
-    template.hasResourceProperties("AWS::ECS::Service", { DesiredCount: 1 });
     template.hasResourceProperties("AWS::ECS::TaskDefinition", {
       // A quarter of a CPU wasn't enough for 50 people in one shared world (ADR 69).
       Cpu: "1024",
@@ -844,6 +843,83 @@ describe("production (ADR 73)", () => {
         JSON.stringify(alarm).includes("api-down"),
       ),
     ).toBe(false);
+  });
+});
+
+describe("adding API copies as people arrive (ADR 123)", () => {
+  const scalingOf = (from: Template) => ({
+    targets: resources(from, "AWS::ApplicationAutoScaling::ScalableTarget"),
+    policies: resources(from, "AWS::ApplicationAutoScaling::ScalingPolicy"),
+  });
+
+  it("runs 2 to 4 copies in production, adding one when CPU stays over 60%, quickly, and removing slowly", () => {
+    const production = build(STAGES.production as Stage);
+    const { targets, policies } = scalingOf(production);
+    expect(targets).toHaveLength(1);
+    expect(targets[0]?.Properties).toMatchObject({
+      MinCapacity: 2,
+      MaxCapacity: 4,
+      ScalableDimension: "ecs:service:DesiredCount",
+    });
+    expect(policies).toHaveLength(1);
+    expect(policies[0]?.Properties.TargetTrackingScalingPolicyConfiguration).toMatchObject({
+      TargetValue: 60,
+      PredefinedMetricSpecification: { PredefinedMetricType: "ECSServiceAverageCPUUtilization" },
+      ScaleOutCooldown: 60,
+      ScaleInCooldown: 900,
+    });
+    // The rule decides how many run, so a deploy never puts it back to a fixed number.
+    const [service] = resources(production, "AWS::ECS::Service");
+    expect(service?.Properties.DesiredCount).toBeUndefined();
+  });
+
+  it("runs 1 to 3 copies on staging", () => {
+    const [target] = scalingOf(template).targets;
+    expect(target?.Properties).toMatchObject({ MinCapacity: 1, MaxCapacity: 3 });
+  });
+
+  it("stops every copy, and scales nothing, while stopped for a database update", () => {
+    const stopped = build({ ...(STAGES.production as Stage), apiTasks: 0 });
+    expect(scalingOf(stopped).targets).toEqual([]);
+    stopped.resourceCountIs("AWS::ECS::Service", 1);
+    const [service] = resources(stopped, "AWS::ECS::Service");
+    expect(service?.Properties.DesiredCount).toBe(0);
+  });
+
+  it("tells each copy how many database connections it may open", () => {
+    const production = build(STAGES.production as Stage);
+    for (const from of [template, production]) {
+      expect(
+        containers(from).find(({ Command }) => Command.includes("apps/api/src/server.ts"))
+          ?.Environment,
+      ).toContainEqual({
+        Name: "DATABASE_POOL_SIZE",
+        Value: "10",
+      });
+    }
+  });
+
+  it("warns when the database's memory or burst credits run low", () => {
+    const production = build(STAGES.production as Stage);
+    const alarms = resources(production, "AWS::CloudWatch::Alarm").map(
+      ({ Properties }) => Properties,
+    );
+    expect(alarms).toContainEqual(
+      expect.objectContaining({
+        AlarmName: "truman3-production-database-memory",
+        MetricName: "FreeableMemory",
+        // A tenth of a db.t4g.small's 2 GB.
+        Threshold: 0.2 * 1024 ** 3,
+      }),
+    );
+    expect(alarms).toContainEqual(
+      expect.objectContaining({
+        AlarmName: "truman3-production-database-credits",
+        MetricName: "CPUCreditBalance",
+        // A tenth of the 576 a db.t4g.small can bank.
+        Threshold: 57.6,
+      }),
+    );
   });
 });
 

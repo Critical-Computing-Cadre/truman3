@@ -131,7 +131,7 @@ One ECS cluster, `truman3-staging`, runs three task definitions from that image.
 
 ### The API service
 
-- **`apiTasks` containers** run, one on staging. `-c apiTasks=0` on a deploy stops them.
+- **Between `apiTasks` and `apiMaxTasks` containers run** (ADR 123): 1 to 3 on staging, 2 to 4 in production. A copy is added when their average CPU stays over 60%, within a minute, and one is taken away after 15 quiet minutes. Each opens at most `databasePoolSize` database connections. `-c apiTasks=0` on a deploy stops them all and turns scaling off. Rate limits are counted in the database, so they hold however many copies run.
 - **In a public subnet with a public address,** behind `ApiFirewall`.
 - **The load balancer** listens on port 80 and checks `/health/ready` every 30 seconds. That route answers only when the API can reach its database.
 - **Deploys replace containers one by one.** A new container has to be healthy before the old one stops (minimum 100%, maximum 200%). If new ones keep failing, ECS rolls back to the last version that worked.
@@ -308,7 +308,7 @@ The apps bucket and the logs are deleted with the stack either way. They hold no
 
 Other settings in `Stage` are chosen per stage:
 
-- zones, sizes, and `apiTasks`
+- zones, sizes, `apiTasks`, `apiMaxTasks` and `databasePoolSize`
 - storage and backups
 - the Anthropic secret
 - domains, email, hosting, and alerts
@@ -318,7 +318,7 @@ Everything else in `truman-stack.ts` is the same for every stage, including the 
 **Production's extras:**
 
 - **DNS:** truman-research.org's zone is in production, made by hand. The domain is registered in Social Design Lab's account, with its name servers pointing there. The stack adds `app.truman-research.org`, its certificate, and the email records. Staging's email records were added to the zone by hand.
-- **Alerts:** eleven alarms and a monthly budget go to the SNS topic `truman3-production-alerts`. Six watch the API and the database from inside. Three ask the admin app, the participants' domain, and the site from outside AWS every 30 seconds, so a problem with DNS, a certificate, or CloudFront is noticed too. Two watch how much of Truman's email bounces or is marked as spam (ADR 87). Its email subscribers are added by hand, with the command in the `AlertsTopic` output.
+- **Alerts:** thirteen alarms and a monthly budget go to the SNS topic `truman3-production-alerts`. Eight watch the API and the database from inside, including the database's free memory and its CPU credits (ADR 123). Three ask the admin app, the participants' domain, and the site from outside AWS every 30 seconds, so a problem with DNS, a certificate, or CloudFront is noticed too. Two watch how much of Truman's email bounces or is marked as spam (ADR 87). Its email subscribers are added by hand, with the command in the `AlertsTopic` output.
 - **Restoring:** [Restoring from a backup](guides/restoring.md) checks a restore works, and says how to replace the database.
 - **The public site** ([ADR 75](adr/0075-the-public-site.md)): `site` adds `apps/site` at truman-research.org, from a bucket and a CloudFront distribution of its own. `site-router.js` gives pages clean addresses and sends www to the bare domain.
 - **Participant domains** ([ADR 74](adr/0074-participant-domains.md)): `participantDomains` adds domains studies can run at. Each has its own zone, and they share the stage's certificate. The router answers 404 for the admin app and the admin API there. Production offers clikbrite.com, as the default.
