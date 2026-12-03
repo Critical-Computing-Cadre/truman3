@@ -38,7 +38,7 @@ import * as sns from "aws-cdk-lib/aws-sns";
 import { IgnoreMode } from "aws-cdk-lib/core";
 import * as cr from "aws-cdk-lib/custom-resources";
 import type { Construct } from "constructs";
-import type { Stage } from "./stages.ts";
+import { DATABASE_CONNECTION_LIMITS, type Stage } from "./stages.ts";
 
 /**
  * CloudFront's addresses, as a list AWS maintains, for one region. It's written here so that
@@ -1087,6 +1087,14 @@ export class TrumanStack extends Stack {
         database.metric("CPUCreditBalance", { ...fiveMinutes, statistic: "Minimum" }),
         small ? 57.6 : 28.8,
         below,
+        1,
+      );
+      alarm(
+        "database-connections",
+        "The database's connections have reached 80% of what it allows. Past all of them, requests fail.",
+        database.metric("DatabaseConnections", { ...fiveMinutes, statistic: "Maximum" }),
+        Math.floor(0.8 * DATABASE_CONNECTION_LIMITS[stage.databaseSize ?? "micro"]),
+        above,
         1,
       );
       alarm(
