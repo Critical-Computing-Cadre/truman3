@@ -6,7 +6,12 @@ import vm from "node:vm";
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { STAGES, type Stage } from "./stages.ts";
+import {
+  DATABASE_CONNECTION_LIMITS,
+  mostDatabaseConnections,
+  STAGES,
+  type Stage,
+} from "./stages.ts";
 import { appLinkFiles, EDGE_LOG_FIELDS, routerCode, TrumanStack } from "./truman-stack.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -910,9 +915,36 @@ describe("adding API copies as people arrive (ADR 123)", () => {
           ?.Environment,
       ).toContainEqual({
         Name: "DATABASE_POOL_SIZE",
-        Value: "20",
+        Value: String(from === template ? 9 : 19),
       });
     }
+  });
+
+  it("never opens more database connections than the database allows, even mid-deploy", () => {
+    for (const stage of Object.values(STAGES) as Stage[]) {
+      const limit = DATABASE_CONNECTION_LIMITS[stage.databaseSize ?? "micro"];
+      // Every copy the rule may add, twice over while a deploy replaces them, and the deploy's
+      // update and an admin task at 10 each.
+      expect(mostDatabaseConnections(stage)).toBe(
+        2 * stage.apiMaxTasks * stage.databasePoolSize + 20,
+      );
+      expect(mostDatabaseConnections(stage), stage.name).toBeLessThanOrEqual(limit);
+    }
+  });
+
+  it("warns when the database's connections reach 80% of what it allows", () => {
+    // Staging has no alarms. Production's small allows Truman 176.
+    const production = build(STAGES.production as Stage);
+    expect(
+      resources(production, "AWS::CloudWatch::Alarm").map(({ Properties }) => Properties),
+    ).toContainEqual(
+      expect.objectContaining({
+        AlarmName: "truman3-production-database-connections",
+        MetricName: "DatabaseConnections",
+        Statistic: "Maximum",
+        Threshold: 140,
+      }),
+    );
   });
 
   it("warns when the database's memory or burst credits run low", () => {
