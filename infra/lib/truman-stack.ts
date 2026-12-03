@@ -598,6 +598,7 @@ export class TrumanStack extends Stack {
           : {}),
         ADMIN_APP_URL: `${address}/admin/`,
         ...(stage.mail ? { MAIL_FROM: stage.mail.from, MAIL_REGION: stage.region } : {}),
+        DATABASE_POOL_SIZE: String(stage.databasePoolSize),
         // CloudFront, then the load balancer.
         TRUSTED_PROXIES: "2",
       },
@@ -620,10 +621,14 @@ export class TrumanStack extends Stack {
       portMappings: [{ containerPort: API_PORT }],
     });
 
+    const scales = stage.apiTasks > 0 && stage.apiMaxTasks > stage.apiTasks;
     const service = new ecs.FargateService(this, "Api", {
       serviceName: `${prefix}-api`,
       cluster,
       taskDefinition: apiTask,
+      // The fewest that run. A deploy sets it, so the API starts again after being stopped, and
+      // the scaling rule adds copies from there (ADR 123). A deploy while it's busy puts it back to
+      // the fewest, and the rule adds them again within minutes.
       desiredCount: stage.apiTasks,
       assignPublicIp: true,
       vpcSubnets: publicSubnets,
@@ -633,6 +638,17 @@ export class TrumanStack extends Stack {
       circuitBreaker: { rollback: true },
       healthCheckGracePeriod: Duration.seconds(60),
     });
+    if (scales) {
+      // Quick to add a copy when people arrive, and slow to take one away, since each copy holds
+      // its viewers' live connections and they'd have to connect again (ADR 123).
+      service
+        .autoScaleTaskCount({ minCapacity: stage.apiTasks, maxCapacity: stage.apiMaxTasks })
+        .scaleOnCpuUtilization("Cpu", {
+          targetUtilizationPercent: 60,
+          scaleOutCooldown: Duration.minutes(1),
+          scaleInCooldown: Duration.minutes(15),
+        });
+    }
     const listener = balancer.addListener("Http", {
       port: 80,
       protocol: elb.ApplicationProtocol.HTTP,
@@ -1031,7 +1047,8 @@ export class TrumanStack extends Stack {
       }
       alarm(
         "api-busy",
-        "The API's CPU has been over 85% for 15 minutes.",
+        // With copies added at 60%, this means it has all it may have and still needs more.
+        "The API's CPU has been over 85% for 15 minutes. It may need more copies than apiMaxTasks allows.",
         service.metricCpuUtilization(fiveMinutes),
         85,
         above,
@@ -1042,6 +1059,24 @@ export class TrumanStack extends Stack {
         database.metricCPUUtilization(fiveMinutes),
         80,
         above,
+      );
+      // A tenth of the instance's memory, and of the CPU credits it can bank (ADR 123). A burstable
+      // database that runs out of credits slows to a fraction of a CPU.
+      const small = stage.databaseSize === "small";
+      alarm(
+        "database-memory",
+        "The database has under a tenth of its memory free.",
+        database.metric("FreeableMemory", { ...fiveMinutes, statistic: "Minimum" }),
+        (small ? 0.2 : 0.1) * 1024 ** 3,
+        below,
+      );
+      alarm(
+        "database-credits",
+        "The database is running out of CPU credits. Past them, it's billed for the extra CPU.",
+        database.metric("CPUCreditBalance", { ...fiveMinutes, statistic: "Minimum" }),
+        small ? 57.6 : 28.8,
+        below,
+        1,
       );
       alarm(
         "database-full",

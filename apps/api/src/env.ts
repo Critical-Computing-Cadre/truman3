@@ -12,6 +12,11 @@ const envSchema = z.object({
   /** How many proxies of ours add to X-Forwarded-For. See client-address.ts. */
   TRUSTED_PROXIES: z.coerce.number().int().nonnegative().default(0),
   LOGIN_ATTEMPTS_PER_MINUTE: z.coerce.number().int().positive().default(10),
+  /**
+   * The most database connections this copy of the API opens at once (ADR 123). With several
+   * copies, this times the most copies has to stay under what the database allows.
+   */
+  DATABASE_POOL_SIZE: z.coerce.number().int().positive().default(10),
   /** Encrypts Prolific tokens and labs' own Claude keys. Without it, both are turned off. */
   TRUMAN_SECRET_KEY: z.string().optional(),
   PROLIFIC_API_URL: z.url().optional(),

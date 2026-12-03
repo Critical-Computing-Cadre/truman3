@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type CommunityVote,
@@ -137,7 +137,8 @@ describe("a resident's profile", () => {
     expect(onRaise).toHaveBeenCalledTimes(1);
     expect(onRaise).toHaveBeenCalledWith("recall");
     expect(await screen.findByText("Raised.")).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByText("Raised."));
+    // Focus moves once React has run the step's effect, which can come just after the text shows.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText("Raised.")));
   });
 
   it("keeps the keyboard's place: on the confirm step, and back on the button after Cancel", () => {

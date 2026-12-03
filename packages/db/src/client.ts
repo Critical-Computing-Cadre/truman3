@@ -5,9 +5,13 @@ import * as schema from "./schema.ts";
 
 const CONNECT_TIMEOUT_SECONDS = 5;
 
-/** Opens a connection pool to Postgres. Call `close` when shutting down. */
-export function createDb(databaseUrl: string) {
+/**
+ * Opens a connection pool to Postgres. Call `close` when shutting down. `poolSize` is the most
+ * connections it opens at once, 10 unless said otherwise.
+ */
+export function createDb(databaseUrl: string, { poolSize = 10 }: { poolSize?: number } = {}) {
   const client = postgres(databaseUrl, {
+    max: poolSize,
     connect_timeout: CONNECT_TIMEOUT_SECONDS,
     onnotice: () => {},
   });

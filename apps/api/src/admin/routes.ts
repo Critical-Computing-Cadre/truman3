@@ -267,8 +267,8 @@ export function createAdminRoutes({
     // The address first. One that's over its limit stops here, so the emails it makes up are never
     // counted, and can't fill the limiter and shut out everyone else (rate-limit.ts).
     if (
-      (allowLoginFromAddress && !allowLoginFromAddress(address)) ||
-      (allowLoginAttempt && !allowLoginAttempt(`${address}:${email.toLowerCase()}`))
+      (allowLoginFromAddress && !(await allowLoginFromAddress(address))) ||
+      (allowLoginAttempt && !(await allowLoginAttempt(`${address}:${email.toLowerCase()}`)))
     ) {
       return c.json({ error: "Too many attempts. Please wait a minute and try again." }, 429);
     }

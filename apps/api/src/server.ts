@@ -24,7 +24,7 @@ import { rekognitionScanner } from "./scanning.ts";
 const env = parseServerEnv(process.env);
 const logFullErrors = env.NODE_ENV === "development";
 
-const database = createDb(env.DATABASE_URL);
+const database = createDb(env.DATABASE_URL, { poolSize: env.DATABASE_POOL_SIZE });
 if (env.NODE_ENV === "production" && (await connectedAsOwner(database.db))) {
   // The rules that protect a study's data don't hold against the owner. See ADR 21.
   console.error(
@@ -93,9 +93,19 @@ const live = createLive({ db: database.db, writer });
 
 const app = createApp({
   live,
-  allowEntryAttempt: createRateLimiter({ max: ENTRY_ATTEMPTS_PER_MINUTE, windowMs: 60_000 }),
-  allowLoginAttempt: createRateLimiter({ max: env.LOGIN_ATTEMPTS_PER_MINUTE, windowMs: 60_000 }),
-  allowLoginFromAddress: createRateLimiter({
+  // Counted in the database, so they hold however many copies of the API run (ADR 123).
+  allowEntryAttempt: createRateLimiter(database.db, {
+    name: "entry",
+    max: ENTRY_ATTEMPTS_PER_MINUTE,
+    windowMs: 60_000,
+  }),
+  allowLoginAttempt: createRateLimiter(database.db, {
+    name: "login",
+    max: env.LOGIN_ATTEMPTS_PER_MINUTE,
+    windowMs: 60_000,
+  }),
+  allowLoginFromAddress: createRateLimiter(database.db, {
+    name: "login-address",
     max: env.LOGIN_ATTEMPTS_PER_MINUTE * LOGINS_PER_ADDRESS_MULTIPLE,
     windowMs: 60_000,
   }),

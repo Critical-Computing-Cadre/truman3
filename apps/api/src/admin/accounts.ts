@@ -330,7 +330,7 @@ export function createAccountRoutes({
 
   app.openapi(resetRoute, async (c) => {
     const email = normalize(c.req.valid("json").email);
-    if (allowLoginAttempt && !allowLoginAttempt(`reset:${getClientIp(c) ?? "unknown"}`)) {
+    if (allowLoginAttempt && !(await allowLoginAttempt(`reset:${getClientIp(c) ?? "unknown"}`))) {
       return c.json({ error: "Too many attempts. Please wait a minute and try again." }, 429);
     }
     const [researcher] = await findResearcherByEmail(db, email);

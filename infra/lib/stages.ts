@@ -17,8 +17,21 @@ export interface Stage {
   /** Fractions of a CPU, in 1024ths, and memory in MB, in a combination Fargate offers. */
   apiCpu: number;
   apiMemoryMb: number;
-  /** How many API containers run. Zero stops them, to save money or before a database update. */
+  /**
+   * How many API containers run, or the fewest when `apiMaxTasks` lets more run. Zero stops them,
+   * to save money or before a database update, and turns adding copies off.
+   */
   apiTasks: number;
+  /**
+   * The most API containers that run when it's busy (ADR 123). A copy is added when their average
+   * CPU stays over 60%, and taken away slowly once it's quiet. This caps what the API can cost.
+   */
+  apiMaxTasks: number;
+  /**
+   * The most database connections each container opens. This times `apiMaxTasks`, and a few for a
+   * deploy's one-off tasks, has to stay under what the database allows.
+   */
+  databasePoolSize: number;
   databaseStorageGb: number;
   /** Automatic database backups. These are for recovering from a failure. */
   backupDays: number;
@@ -147,6 +160,8 @@ export const STAGES: Record<string, Stage> = {
     apiCpu: 1024,
     apiMemoryMb: 2048,
     apiTasks: 1,
+    apiMaxTasks: 3,
+    databasePoolSize: 10,
     databaseStorageGb: 20,
     backupDays: 7,
     // So applying and approving can be tried here before production.
@@ -172,7 +187,10 @@ export const STAGES: Record<string, Stage> = {
     availabilityZones: ["us-east-1a", "us-east-1b"],
     apiCpu: 1024,
     apiMemoryMb: 2048,
-    apiTasks: 1,
+    // Two, so one crashing or being replaced in a deploy never takes the site down (ADR 123).
+    apiTasks: 2,
+    apiMaxTasks: 4,
+    databasePoolSize: 10,
     databaseStorageGb: 20,
     databaseSize: "small",
     backupDays: 30,
