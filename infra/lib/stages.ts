@@ -24,7 +24,8 @@ export interface Stage {
   apiTasks: number;
   /**
    * The most API containers that run when it's busy (ADR 123). A copy is added when their average
-   * CPU stays over 60%, and taken away slowly once it's quiet. This caps what the API can cost.
+   * CPU stays over 60%, or each serves over 2,000 requests a minute, and taken away slowly once
+   * it's quiet. This caps what the API can cost.
    */
   apiMaxTasks: number;
   /**
@@ -161,7 +162,7 @@ export const STAGES: Record<string, Stage> = {
     apiMemoryMb: 2048,
     apiTasks: 1,
     apiMaxTasks: 3,
-    databasePoolSize: 10,
+    databasePoolSize: 20,
     databaseStorageGb: 20,
     backupDays: 7,
     // So applying and approving can be tried here before production.
@@ -190,7 +191,7 @@ export const STAGES: Record<string, Stage> = {
     // Two, so one crashing or being replaced in a deploy never takes the site down (ADR 123).
     apiTasks: 2,
     apiMaxTasks: 4,
-    databasePoolSize: 10,
+    databasePoolSize: 20,
     databaseStorageGb: 20,
     databaseSize: "small",
     backupDays: 30,
