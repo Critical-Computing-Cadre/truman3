@@ -889,6 +889,11 @@ describe("adding API copies as people arrive (ADR 123)", () => {
       ScaleInCooldown: 900,
     });
     expect(requests?.PredefinedMetricSpecification.ResourceLabel).toBeDefined();
+    // The third load test: with the database saturated, people wait longer between requests, so
+    // requests per copy fell and a copy was taken away mid-test, dropping 500 live connections.
+    // This rule only adds copies; the CPU rule takes them away.
+    expect(requests?.DisableScaleIn).toBe(true);
+    expect(rule("ECSServiceAverageCPUUtilization")?.DisableScaleIn).not.toBe(true);
     // A deploy sets the fewest, so the API starts again after being stopped, and two run from the
     // first deploy on, not only once it's busy. The rule adds more from there.
     const [service] = resources(production, "AWS::ECS::Service");
