@@ -868,9 +868,10 @@ describe("adding API copies as people arrive (ADR 123)", () => {
       ScaleOutCooldown: 60,
       ScaleInCooldown: 900,
     });
-    // The rule decides how many run, so a deploy never puts it back to a fixed number.
+    // A deploy sets the fewest, so the API starts again after being stopped, and two run from the
+    // first deploy on, not only once it's busy. The rule adds more from there.
     const [service] = resources(production, "AWS::ECS::Service");
-    expect(service?.Properties.DesiredCount).toBeUndefined();
+    expect(service?.Properties.DesiredCount).toBe(2);
   });
 
   it("runs 1 to 3 copies on staging", () => {

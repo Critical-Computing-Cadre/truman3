@@ -626,9 +626,10 @@ export class TrumanStack extends Stack {
       serviceName: `${prefix}-api`,
       cluster,
       taskDefinition: apiTask,
-      // While copies are added and taken away (ADR 123), the rule decides how many run, and a
-      // deploy leaves the number as it is. Stopped, it's a fixed zero.
-      ...(scales ? {} : { desiredCount: stage.apiTasks }),
+      // The fewest that run. A deploy sets it, so the API starts again after being stopped, and
+      // the scaling rule adds copies from there (ADR 123). A deploy while it's busy puts it back to
+      // the fewest, and the rule adds them again within minutes.
+      desiredCount: stage.apiTasks,
       assignPublicIp: true,
       vpcSubnets: publicSubnets,
       securityGroups: [tasksFirewall],
@@ -1071,7 +1072,7 @@ export class TrumanStack extends Stack {
       );
       alarm(
         "database-credits",
-        "The database is running out of CPU credits, and will slow down when they're gone.",
+        "The database is running out of CPU credits. Past them, it's billed for the extra CPU.",
         database.metric("CPUCreditBalance", { ...fiveMinutes, statistic: "Minimum" }),
         small ? 57.6 : 28.8,
         below,

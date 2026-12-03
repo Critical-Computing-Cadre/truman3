@@ -73,4 +73,18 @@ describe("a rate limit", () => {
     );
     expect(left).toEqual([]);
   });
+
+  it("still answers when deleting old counts fails, since the request was counted", async () => {
+    const failing = new Proxy(database.db, {
+      get: (target, property, receiver) =>
+        property === "delete"
+          ? () => {
+              throw new Error("the database is slow");
+            }
+          : Reflect.get(target, property, receiver),
+    });
+    const allow = createRateLimiter(failing, { name: "i", max: 1, windowMs: MINUTE });
+    expect(await allow("1.2.3.4", new Date(START))).toBe(true);
+    expect(await allow("1.2.3.4", new Date(START + 1_000))).toBe(false);
+  });
 });

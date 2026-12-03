@@ -35,9 +35,17 @@ export function createRateLimiter(
       .returning({ count: schema.rateLimits.count });
     if (now.getTime() - sweptAt >= SWEEP_EVERY_MS) {
       sweptAt = now.getTime();
-      await db
-        .delete(schema.rateLimits)
-        .where(lt(schema.rateLimits.windowStart, new Date(now.getTime() - KEEP_MS)));
+      // Housekeeping. The request is already counted, so a failure here is logged, not answered.
+      try {
+        await db
+          .delete(schema.rateLimits)
+          .where(lt(schema.rateLimits.windowStart, new Date(now.getTime() - KEEP_MS)));
+      } catch (error) {
+        console.error(
+          "Old rate limit counts couldn't be deleted:",
+          error instanceof Error ? error.message : error,
+        );
+      }
     }
     return (row?.count ?? max + 1) <= max;
   };

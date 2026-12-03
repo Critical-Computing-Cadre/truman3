@@ -26,7 +26,7 @@ A load test on staging on 2026-12-03 found the first limit. It used one copy (1 
   - 2 to 4 in production, so one copy crashing or being replaced never takes the site down.
 
   A copy is added when the copies' average CPU stays over 60%, with a minute between additions. One is taken away after 15 minutes below that, because each copy holds its viewers' live connections, and they have to connect again when it goes. `apiMaxTasks` caps what the API can cost. `-c apiTasks=0` still stops everything, and turns scaling off.
-- **A deploy leaves the number of copies as the rule set it.** The service has no fixed count while it scales.
+- **A deploy sets the number of copies to the fewest,** and the rule adds more from there. Leaving the count out of the template would keep a busy site's copies through a deploy. But the API would then never start again after a `-c apiTasks=0` deploy, because with no copies running there's no CPU for the rule to see. And production would stay at 1 copy until it was busy. A deploy during a busy hour drops back to the fewest, and the rule adds copies again within minutes.
 - **Each copy's database connections are a setting,** `DATABASE_POOL_SIZE` (from `databasePoolSize`, default 10). Connections per copy times `apiMaxTasks`, plus a few for a deploy's one-off tasks, has to stay under what the database allows.
 - **Rate limits are counted in the database,** in `rate_limits`, so they hold however many copies run. The limits counted there are:
   - joining a study;
@@ -37,7 +37,7 @@ A load test on staging on 2026-12-03 found the first limit. It used one copy (1 
   The key is an address, or an address and an email, and only its SHA-256 hash is written. Each count is deleted once it's an hour old. Windows are fixed minutes, so a key can make up to twice its limit across the edge of two minutes. That's still enough to slow down guessing.
 - **Two new alarms watch the database** that every copy shares:
   - its free memory falls under a tenth of the instance's;
-  - its CPU credits fall under a tenth of what it can bank. A burstable database slows to a fraction of a CPU once they're gone.
+  - its CPU credits fall under a tenth of what it can bank. RDS runs T4g databases in unlimited mode, so past its credits it's billed for the extra CPU rather than slowed. A database that keeps using up its credits wants a larger size.
 
   The `api-busy` alarm (CPU over 85% for 15 minutes) now means the API has every copy it may have and still needs more.
 
@@ -51,6 +51,6 @@ A load test on staging on 2026-12-03 found the first limit. It used one copy (1 
 ## Consequences
 
 - **Production costs one more API container at all times.** At Fargate's listed prices for 1 CPU and 2 GB on ARM, that's roughly $30 a month. More while it's busy, up to `apiMaxTasks`.
-- **Rate limits now cost one database write each.** That only applies to joins, sign-ins and the Long Commons' calls.
+- **Rate limits now cost one database write each.** That only applies to joins, sign-ins and the Long Commons' calls. If deleting old counts fails, it's logged, and the request is answered as usual.
 - **The thresholds here aren't final.** The next test runs 2 and 3 copies on staging, and 20 connections per copy, to set them. Until then they're a starting point.
 - **Simulated worlds still keep their order in one copy's memory** (`inTurn` in `apps/api/src/commons/worlds.ts`). That's fine while the simulation copy runs alone and isn't hosted. It would need a database lock if it ever were.
