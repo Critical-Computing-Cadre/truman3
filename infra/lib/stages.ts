@@ -29,8 +29,8 @@ export interface Stage {
    */
   apiMaxTasks: number;
   /**
-   * The most database connections each container opens. This times `apiMaxTasks`, and a few for a
-   * deploy's one-off tasks, has to stay under what the database allows.
+   * The most database connections each container opens. `mostDatabaseConnections` has to stay
+   * within `DATABASE_CONNECTION_LIMITS` for the stage's database, which a test checks.
    */
   databasePoolSize: number;
   databaseStorageGb: number;
@@ -149,6 +149,26 @@ const COMMONS_APP: NonNullable<Stage["app"]> = {
   apple: { appIds: ["2SY7CXG88J.com.clikbrite.commons"] },
 };
 
+/**
+ * The connections each database size lets Truman open: RDS's `max_connections`, which it sets from
+ * the instance's memory, less the 5 it keeps for administrators (`superuser_reserved_connections`
+ * 3 and `reserved_connections` 2). Read from staging's micro (79) and production's small (181) on
+ * 2026-12-03. Over this, the database refuses a connection and the request that needed it fails.
+ */
+export const DATABASE_CONNECTION_LIMITS = { micro: 74, small: 176 } as const;
+
+/** What the deploy's database update and an admin task each open: the driver's 10. */
+const ONE_OFF_TASK_CONNECTIONS = 10;
+
+/**
+ * The most database connections a stage could have open at once. That's at the worst moment: the
+ * rule has added every copy it may, and a deploy is replacing them, which runs up to twice as many
+ * (`maxHealthyPercent` 200), while the database update and an admin task run too.
+ */
+export function mostDatabaseConnections(stage: Stage): number {
+  return 2 * stage.apiMaxTasks * stage.databasePoolSize + 2 * ONE_OFF_TASK_CONNECTIONS;
+}
+
 export const STAGES: Record<string, Stage> = {
   // No real participants. Everything here can be deleted.
   staging: {
@@ -162,7 +182,7 @@ export const STAGES: Record<string, Stage> = {
     apiMemoryMb: 2048,
     apiTasks: 1,
     apiMaxTasks: 3,
-    databasePoolSize: 20,
+    databasePoolSize: 9,
     databaseStorageGb: 20,
     backupDays: 7,
     // So applying and approving can be tried here before production.
@@ -191,7 +211,7 @@ export const STAGES: Record<string, Stage> = {
     // Two, so one crashing or being replaced in a deploy never takes the site down (ADR 123).
     apiTasks: 2,
     apiMaxTasks: 4,
-    databasePoolSize: 20,
+    databasePoolSize: 19,
     databaseStorageGb: 20,
     databaseSize: "small",
     backupDays: 30,
