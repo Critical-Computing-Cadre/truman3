@@ -166,9 +166,9 @@ All paths in `apps/api/src/commons/` unless another folder is named. The doors w
   - votes (`world_votes`), which it opens, reads, and closes;
   - the motions members may raise (`worlds.motions`).
 
-  Each can carry `only`, the pseudonyms of the people it's for, which is checked against the world's people and echoed back as given.
+  Each can carry `only`, the pseudonyms of the people it's for, which is checked against the world's people and echoed back as given. A vote's `about` has to name a member of the world (a person or a seat), and its closing time can't have passed already by the world's clock.
 - **People choose** at `POST /votes/{id}/choose` and **raise** at `POST /motions/{id}/raise`. Stand-ins use `cast_vote` and `raise_motion`. Residents and the cast can read through `read_votes` and `read_profile`, and never vote.
-- **Counting.** `vote_choices` keeps each person's latest choice per item, so choosing again replaces it. Counts and `voters` are worked out when read (`countsOf`).
+- **Counting.** `vote_choices` keeps each person's latest choice per item, so choosing again replaces it. Counts and `voters` are worked out when read (`countsOf`). A choice locks the world's and the vote's rows and checks again that the vote is open, so none lands after either closes. Two calls closing a vote at once record one close.
 - **Closing.** A vote is closed by a call, by its world closing, or by the world's clock passing its time (`voteState`). Nothing runs at that moment.
 - **What people see.** `GET /community` lists the residents, the votes and motions for this person, and their own choices. Counts are only sent once a vote closes. A vote's subject is sent by name, never by pseudonym. A seat's profile adds its mandate and the motions about it, as far as `only` allows.
 - **Withdrawal** deletes the person's choices, so counts can go down.
@@ -184,7 +184,7 @@ All paths in `apps/api/src/commons/` unless another folder is named. The doors w
 
 - **The page:** `/community` (`apps/participant/src/pages/CommunityPage.tsx`), named by the study, and linked from the menu. It lists open votes to choose in, closed ones with their counts, the motions on offer, and the residents.
 - **The banner:** while a vote is open, a line across the top of the feed (`VoteBanner`) leads to the page.
-- **The notification:** "A vote is open", worked out from the votes when notifications are read, so nothing is stored. It counts in the unread badge.
+- **The notification:** "A vote is open", worked out from the votes when notifications are read, so nothing is stored. It counts in the unread badge. Residents, which can't vote, aren't told.
 - **A resident's profile** shows its mandate under its bio, and a button for each motion about it, which asks once before raising.
 - **Shared parts:** the components are in `packages/ui/src/features/civic.tsx`, and `e2e/tests/civic.spec.ts` goes through it all in a browser.
 
@@ -217,7 +217,6 @@ These are known and left for later, each written up in its pull request:
   - a reused id with different text is silently ignored;
   - there's no builder page for watched items.
 - **Door 4:**
-  - in a world on the real time, a choice can land just after a call closes the vote;
-  - someone who leaves a world, or a removed stand-in, keeps their choices counted.
+  - someone who leaves a world, or a removed stand-in, keeps their choices counted (whether they should is for the Long Commons, which decides who won).
 - **Stand-ins:** they can't put a question aside.
 - **Folding:** a condition can't turn off a fold line the study sets.

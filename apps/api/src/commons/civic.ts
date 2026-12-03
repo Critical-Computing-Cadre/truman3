@@ -67,6 +67,31 @@ export async function peopleIn(
   ]);
 }
 
+/** Whether a pseudonym is a member of the world: one of its people, or any seat in it. */
+async function isMember(
+  db: Database,
+  world: Pick<WorldTimes, "id" | "simulated">,
+  pseudonym: string,
+): Promise<boolean> {
+  if ((await peopleIn(db, world)).has(pseudonym)) {
+    return true;
+  }
+  if (!UUID.test(pseudonym)) {
+    return false;
+  }
+  const [seat] = await db
+    .select({ id: schema.seats.id })
+    .from(schema.seats)
+    .where(
+      and(
+        eq(schema.seats.worldId, world.id),
+        eq(schema.seats.actorId, pseudonym),
+        isNull(schema.seats.removedAt),
+      ),
+    );
+  return seat !== undefined;
+}
+
 const DOOR_OFF =
   "This study doesn't turn on the civic door. It needs worlds: { made: on-request, civic: true }.";
 
@@ -189,6 +214,14 @@ export async function openVote(
   if (world.closesAt && closesAt > world.closesAt) {
     return { problem: `${asked.closesAt} is after this world closes.` };
   }
+  if (closesAt <= now) {
+    return { problem: `${asked.closesAt} has already passed by this world's clock.` };
+  }
+  if (asked.about !== undefined && !(await isMember(db, world, asked.about))) {
+    return {
+      problem: `"${asked.about}" isn't a member of this world. about names a person or a seat, by pseudonym.`,
+    };
+  }
   const problem = await onlyProblem(db, world, asked.only);
   if (problem) {
     return { problem };
@@ -219,27 +252,38 @@ export async function openVote(
   return describeVote(db, vote, world, now);
 }
 
-/** Closes a vote by a call. Closing one that's closed changes nothing. */
+/**
+ * Closes a vote by a call. Closing one that's closed changes nothing, and two calls at once close
+ * it once: only the update that finds it still open records the close.
+ */
 export async function closeVote(
   db: Database,
   world: WorldTimes,
   vote: VoteRow,
   now: Date,
 ): Promise<Vote> {
-  if (voteState(vote, world, now) === "open") {
-    const [closed] = await db
+  if (voteState(vote, world, now) === "closed") {
+    return describeVote(db, vote, world, now);
+  }
+  const closed = await db.transaction(async (tx) => {
+    const [row] = await tx
       .update(schema.worldVotes)
       .set({ closedAt: now })
-      .where(eq(schema.worldVotes.id, vote.id))
+      .where(and(eq(schema.worldVotes.id, vote.id), isNull(schema.worldVotes.closedAt)))
       .returning();
-    await recordEvent(db, {
-      ...platformEvent(world, now),
-      type: "vote.closed",
-      payload: { voteId: vote.id },
-    });
-    return describeVote(db, closed ?? vote, world, now);
-  }
-  return describeVote(db, vote, world, now);
+    if (row) {
+      await recordEvent(tx, {
+        ...platformEvent(world, now),
+        type: "vote.closed",
+        payload: { voteId: vote.id },
+      });
+    }
+    return row;
+  });
+  const [current] = closed
+    ? [closed]
+    : await db.select().from(schema.worldVotes).where(eq(schema.worldVotes.id, vote.id));
+  return describeVote(db, current ?? vote, world, now);
 }
 
 /** Says what members may raise, replacing what was there, and answers it as given. */

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CommunityVotes, MotionButton } from "@truman3/ui";
 import { communityQuery, post } from "../api.ts";
+import { chooseMutation, communityProblem } from "../community.ts";
 
 /**
  * The page for a world's votes and residents, named by the study (ADR 122). It lists the votes and
@@ -11,25 +12,20 @@ import { communityQuery, post } from "../api.ts";
 export function CommunityPage() {
   const client = useQueryClient();
   const community = useQuery({ ...communityQuery, refetchInterval: 30_000 });
-  const choose = useMutation({
-    mutationFn: ({
-      voteId,
-      itemId,
-      choiceId,
-    }: {
-      voteId: string;
-      itemId: string;
-      choiceId: string;
-    }) => post(`/votes/${voteId}/choose`, { itemId, choiceId }),
-    onSettled: () => client.invalidateQueries({ queryKey: communityQuery.queryKey }),
-  });
+  const choose = useMutation(
+    chooseMutation(client, ({ voteId, itemId, choiceId }) =>
+      post(`/votes/${voteId}/choose`, { itemId, choiceId }),
+    ),
+  );
   const raise = useMutation({
     mutationFn: (motionId: string) => post(`/motions/${motionId}/raise`),
   });
   const data = community.data;
   if (community.isError) {
     return (
-      <p className="mx-auto max-w-xl p-6 text-center text-stone-500">This site has no such page.</p>
+      <p role="alert" className="mx-auto max-w-xl p-6 text-center text-stone-500">
+        {communityProblem(community.error)}
+      </p>
     );
   }
   return (
@@ -38,6 +34,7 @@ export function CommunityPage() {
       <section aria-label="Votes" className="space-y-3">
         <CommunityVotes
           votes={data?.votes ?? []}
+          loading={community.isPending}
           onChoose={(voteId, itemId, choiceId) => choose.mutate({ voteId, itemId, choiceId })}
         />
         {choose.isError && (

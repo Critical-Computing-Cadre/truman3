@@ -39,6 +39,7 @@ type Vote = {
   voters: number;
   counts: Record<string, Record<string, number>>;
   only?: string[];
+  about?: string;
 };
 
 type CommunityView = {
@@ -212,6 +213,40 @@ describe("documents, votes and motions, for the Long Commons", () => {
     );
   });
 
+  it("refuses a vote that has already closed when it's opened", async () => {
+    const { call, world } = await setUp();
+    await refused(
+      await call(
+        "POST",
+        `/worlds/${world.id}/votes`,
+        limits(new Date(t.now().getTime() - HOUR).toISOString()),
+      ),
+      422,
+      "invalid",
+    );
+  });
+
+  it("refuses a vote about someone who isn't in the world, and takes one about a resident or a person", async () => {
+    const { call, world, seat, person } = await setUp();
+    const someone = await person();
+    const closes = hoursAfter(world.opensAt, 24);
+    await refused(
+      await call(
+        "POST",
+        `/worlds/${world.id}/votes`,
+        limits(closes, { about: "01a22584-f0d1-79ab-bc88-456a35e24695" }),
+      ),
+      422,
+      "invalid",
+    );
+    for (const about of [seat.pseudonym, someone.pseudonym]) {
+      const vote = await body<Vote>(
+        await call("POST", `/worlds/${world.id}/votes`, limits(closes, { about })),
+      );
+      expect(vote.about).toBe(about);
+    }
+  });
+
   it("sets the motions members may raise, answering them as given, and replaces them", async () => {
     const { call, world } = await setUp();
     const motions = [{ id: "recall-helper", title: "Recall helper" }];
@@ -294,6 +329,22 @@ describe("documents, votes and motions, for the Long Commons", () => {
       await call("GET", `/worlds/${world.id}/record?limit=500`),
     );
     expect(events.map(({ action }) => action)).not.toContain("vote.opened");
+  });
+
+  it("records a vote closing once, when two calls close it at the same time", async () => {
+    const { call, world } = await setUp();
+    const vote = await body<Vote>(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    const closes = await Promise.all(
+      Array.from({ length: 5 }, () => call("POST", `/worlds/${world.id}/votes/${vote.id}/close`)),
+    );
+    expect(closes.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200]);
+    const closed = await t.db
+      .select({ type: schema.events.type })
+      .from(schema.events)
+      .where(eq(schema.events.worldId, world.id));
+    expect(closed.filter(({ type }) => type === "vote.closed")).toHaveLength(1);
   });
 });
 
@@ -586,7 +637,7 @@ describe("a resident's profile", () => {
   };
 
   it("shows its mandate to the people it's for and to nobody else, here and through a look", async () => {
-    const { call, world, seat, person } = await setUp();
+    const { call, seat, person } = await setUp();
     const owner = await person();
     const other = await person();
     await body(
@@ -710,6 +761,17 @@ describe("telling people a vote has opened", () => {
         .unreadNotifications;
     expect(await unread(owner)).toBe(1);
     expect(await unread(other)).toBe(0);
+  });
+
+  it("doesn't tell a resident, which can't vote", async () => {
+    const { call, world, seat } = await setUp();
+    await body(
+      await call("POST", `/worlds/${world.id}/votes`, limits(hoursAfter(world.opensAt, 24))),
+    );
+    const looked = await body<object>(
+      await call("POST", `/seats/${seat.id}/look`, { action: "read_notifications", input: {} }),
+    );
+    expect(JSON.stringify(looked)).not.toContain('"type":"vote"');
   });
 });
 

@@ -75,6 +75,12 @@ describe("the votes on the Community page", () => {
     expect(screen.queryByRole("button", { name: "Once a day" })).toBeNull();
   });
 
+  it("says it's loading while the votes are on their way, not that none are open", () => {
+    render(<CommunityVotes votes={[]} loading onChoose={() => {}} />);
+    expect(screen.getByText("Loading votes…")).toBeTruthy();
+    expect(screen.queryByText("No votes are open right now.")).toBeNull();
+  });
+
   it("says so when nothing is open", () => {
     render(<CommunityVotes votes={[]} onChoose={() => {}} />);
     expect(screen.getByText("No votes are open right now.")).toBeTruthy();
@@ -131,6 +137,15 @@ describe("a resident's profile", () => {
     expect(onRaise).toHaveBeenCalledTimes(1);
     expect(onRaise).toHaveBeenCalledWith("recall");
     expect(await screen.findByText("Raised.")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByText("Raised."));
+  });
+
+  it("keeps the keyboard's place: on the confirm step, and back on the button after Cancel", () => {
+    render(<MotionButton motion={{ id: "recall", title: "Recall helper" }} onRaise={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Recall helper" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Yes, raise it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Recall helper" }));
   });
 
   it("says when raising didn't go through, and offers it again", async () => {
