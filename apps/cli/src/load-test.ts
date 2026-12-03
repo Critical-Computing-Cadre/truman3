@@ -67,8 +67,11 @@ class Participant {
   cookie = "";
   /** Posts already on this person's screen, so each new one's time is counted once. */
   onScreen = new Set<string>();
-  /** Posts they've been told about. */
-  heard = new Set<string>();
+  /**
+   * When they were told of each post, by the "New posts" button. A post from another world is never
+   * on their screen, so its wait is only counted once the post shows up in their feed.
+   */
+  heard = new Map<string, number>();
   /** Whether the "New posts" button is showing, waiting to be pressed. */
   buttonShowing = false;
   stopped = false;
@@ -160,6 +163,10 @@ class Participant {
         const at = posted.get(id)?.at;
         if (at !== undefined) {
           seen.push(now - at);
+          const heardAt = this.heard.get(id);
+          if (heardAt !== undefined) {
+            told.push(heardAt - at);
+          }
         }
       }
     }
@@ -169,10 +176,9 @@ class Participant {
   /** Shows the "New posts" button, and presses it a few seconds later, as a person would. */
   showButton() {
     const now = Date.now();
-    for (const [id, { at, by }] of posted) {
+    for (const [id, { by }] of posted) {
       if (by !== this.n && !this.heard.has(id)) {
-        this.heard.add(id);
-        told.push(now - at);
+        this.heard.set(id, now);
       }
     }
     if (this.buttonShowing) {
@@ -329,10 +335,14 @@ async function main() {
     `${PARTICIPANTS} participants in "${slug}" at ${address}, for ${MINUTES} minutes. Their IDs start with load-${RUN}-.`,
   );
   const people = Array.from({ length: PARTICIPANTS }, (_, n) => new Participant(n));
-  // They arrive over a minute, as people from a recruitment site would.
+  // They arrive over a minute, as people from a recruitment site would, or more slowly for a large
+  // test: they all come from this one address, and a site lets 120 in a minute from one address.
+  const arrivingMs = Math.max(60_000, (PARTICIPANTS / 100) * 60_000);
   await Promise.all(
     people.map(async (person) => {
-      await sleep(Math.random() * 60_000);
+      // Spread evenly, give or take a little, so no minute gets more than its share.
+      const gap = arrivingMs / PARTICIPANTS;
+      await sleep(person.n * gap + Math.random() * gap);
       if (!(await person.enter())) {
         person.stopped = true;
       }
