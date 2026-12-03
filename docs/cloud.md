@@ -159,6 +159,7 @@ Storing a whole address as a secret would keep the password in two places, and o
 
 - **RDS for PostgreSQL 18**, `db.t4g.small` (the same size as production's since ADR 123, so load tests read it fairly; `databaseSize`), 20 GB of gp3 storage, in the private subnets.
 - **One zone** (`multiAz: false`). This is set in the stack, not per stage.
+- **`pg_stat_statements` is on** (migration 0093): Postgres's own record of how much time each query takes. To see which queries use the database's CPU during a load test, read `pg_stat_statements` before and after it, as the API's login, and compare.
 - **Encrypted storage, and no public access.** Connections are encrypted (`sslmode=require`), but don't check the server's certificate. That needs the RDS certificate bundle in the image (ADR 23).
 - **Automatic backups** (`backupDays`): 7 days on staging, 30 on production. A restore has been checked on both, with [Restoring from a backup](guides/restoring.md).
 - **The database is called `truman`.**
