@@ -666,9 +666,13 @@ export class TrumanStack extends Stack {
       });
       const pace = { scaleOutCooldown: Duration.minutes(1), scaleInCooldown: Duration.minutes(15) };
       copies.scaleOnCpuUtilization("Cpu", { targetUtilizationPercent: 60, ...pace });
+      // It only adds copies. When the database is the limit, people wait longer between requests,
+      // so requests per copy falls while pages are slow, and the third load test saw this rule
+      // take a copy away mid-test. The CPU rule takes copies away instead.
       copies.scaleOnRequestCount("Requests", {
         requestsPerTarget: API_REQUESTS_PER_COPY_PER_MINUTE,
         targetGroup: apiTargets,
+        disableScaleIn: true,
         ...pace,
       });
     }
