@@ -744,6 +744,11 @@ export const content = pgTable(
     index("content_world_feed")
       .on(table.worldId, table.visibleAt)
       .where(sql`${table.worldId} is not null`),
+    // A study's scripted content of every kind, which every feed, live update and post page reads
+    // beside the world's own. Without it, Postgres read every row of every study to find them.
+    index("content_scripted")
+      .on(table.studyVersionId, table.offsetMs)
+      .where(sql`${table.worldId} is null`),
     index("content_parent").on(table.parentId),
     // "chat" is a line in a stream's chat, on a live stream site (ADR 113).
     check("content_kind", inList(table.kind, ["post", "comment", "story", "message", "chat"])),

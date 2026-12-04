@@ -1,0 +1,1 @@
+CREATE INDEX "content_scripted" ON "content" USING btree ("study_version_id","offset_ms") WHERE "content"."world_id" is null;
