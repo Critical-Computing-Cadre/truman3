@@ -3,8 +3,8 @@ cff-version: 1.2.0
 message: "If you use Truman 3, please cite the software, and the paper that introduced Truman."
 type: software
 title: "Truman 3"
-version: "3.0.0-beta.2"
-date-released: "2026-11-30"
+version: "3.0.0-beta.3"
+date-released: "2026-12-04"
 abstract: >-
   A social media simulation platform for research. A research team builds a realistic social media
   site with its own posts, people, and rules, brings participants into it, varies what they see by

@@ -1,6 +1,6 @@
 # How Truman 3 is developed and tested
 
-How a change gets from an idea to hosted Truman, and what checks it on the way. The numbers are as of **2026-11-25**, counted from the repository.
+How a change gets from an idea to hosted Truman, and what checks it on the way. The numbers are as of **2026-12-04**, counted from the repository.
 
 ## The model in one paragraph
 
@@ -12,9 +12,9 @@ Every change is a pull request with a plain-language summary and a note of how i
 | ----------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------- |
 | Checks            | Formatting and lint, with Biome                                                                      | Every file                     | `pnpm check`            |
 | Types             | TypeScript's type checker, over every package                                                        | Every package                  | `pnpm typecheck`        |
-| Unit tests        | Pure logic: study validation, feed assembly, schemas, the writer, and components                     | 753 tests in 63 files          | `pnpm test`             |
-| Integration tests | The API against a real Postgres and real file storage, each file in its own throwaway database       | 805 tests in 65 files          | `pnpm test:integration` |
-| Browser tests     | Playwright drives a real browser through whole studies and the admin app, at phone and desktop sizes | 166 tests in 38 files, 115 run | `pnpm test:e2e`         |
+| Unit tests        | Pure logic: study validation, feed assembly, schemas, the writer, and components                     | 1,016 tests in 90 files        | `pnpm test`             |
+| Integration tests | The API against a real Postgres and real file storage, each file in its own throwaway database       | 1,109 tests in 92 files        | `pnpm test:integration` |
+| Browser tests     | Playwright drives a real browser through whole studies and the admin app, at phone and desktop sizes | 184 tests in 42 files, 128 run | `pnpm test:e2e`         |
 | Built apps        | The same browser tests against production builds of the apps                                         | The same                       | `pnpm test:e2e:built`   |
 | Container         | Builds the API's container image and proves it starts and answers, with the limited database login   | One script                     | `pnpm check:container`  |
 | Scenario tests    | Each reference study's own tests: "a participant does this, then that should happen"                 | 4 studies                      | `pnpm study test`       |
@@ -27,7 +27,7 @@ A few things about how the tests are written:
 - **AI features are tested with a stand-in model,** so tests are repeatable and cost nothing. They have not all been run against a real model. Where that's so, the pull request says it.
 - **Every pull request says what wasn't tested,** as well as what was.
 - **Some pure logic has property tests,** in files named `*.property.test.ts` (ADR 118). fast-check makes up hundreds of inputs and checks something that has to hold for all of them, such as a post's pieces putting its text back together, or each block of participants holding every condition in proportion to its weight. They run with the unit tests.
-- **Browser tests are counted across two sizes.** A test that only needs one size skips the other, which is why 115 of the 166 run.
+- **Browser tests are counted across two sizes.** A test that only needs one size skips the other, which is why 128 of the 184 run.
 
 ## Continuous integration
 
@@ -61,12 +61,12 @@ Every workflow starts with no permissions, or read-only ones, and a job asks for
 2. **Production waits for a person,** who approves the run in GitHub. Only the newest merge that deploys can be approved, so production can't be put back by approving an old run. A docs-only merge after it doesn't get in the way.
 3. **GitHub holds no AWS keys.** Each job proves to AWS which repository and environment it's running in, and gets a short-lived role for that stage only. A pull request can't deploy, and neither can a fork.
 4. **A deploy that would widen access is refused in CI.** Changes to permissions or network rules need a person at a terminal, who reads the difference first.
-5. **The database is updated by the deploy,** before the new API starts. Migrations only add things ([ADR 86](adr/0086-a-deploy-updates-the-database-itself.md)), so the old API keeps working on the new tables while the new one starts. There are 75 migrations, and the rule is that one is never edited after it's merged.
+5. **The database is updated by the deploy,** before the new API starts. Migrations only add things ([ADR 86](adr/0086-a-deploy-updates-the-database-itself.md)), so the old API keeps working on the new tables while the new one starts. There are 95 migrations, and the rule is that one is never edited after it's merged.
 6. **Backups** are automatic, kept 7 days on staging and 30 on production, and a restore has been checked on both ([restoring.md](guides/restoring.md)).
 
 ## Decision records
 
-A choice someone might later question gets a short record in [`docs/adr`](adr): the context, the decision, the alternatives considered, and the consequences. There are 109. They're written with the change that makes the decision, in the same pull request, and they aren't rewritten afterwards: a later change of mind gets a new record that says so.
+A choice someone might later question gets a short record in [`docs/adr`](adr): the context, the decision, the alternatives considered, and the consequences. There are 123. They're written with the change that makes the decision, in the same pull request, and they aren't rewritten afterwards: a later change of mind gets a new record that says so.
 
 ## Dependencies
 

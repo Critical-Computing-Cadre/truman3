@@ -2,6 +2,30 @@
 
 What's changed in Truman 3, newest first. Each release's notes are also on [GitHub Releases](https://github.com/Critical-Computing-Cadre/truman3/releases). What Truman 3 does today, in full, is in [FEATURES.md](FEATURES.md).
 
+## 3.0.0-beta.3 (2026-12-04)
+
+Still a beta. Everything merged since 3.0.0-beta.2, pull requests #229 to #243.
+
+### Several participants in one world
+
+- Everyone's votes, likes, poll choices and karma count for everyone in a shared or made world, or only each person's own, by study or by condition. A Forum study can fold comments below a score, with a Show button (ADR 119).
+- Scheduled and placed items: the same watched items, run at set times in every made world, and marked in the record and the export (ADR 120).
+- The civic door: people in a made world read an agent's mandate, vote on its limits, and raise motions such as a recall, from a Community page with a banner and a notification while a vote is open (ADR 122).
+- In a simulated world, stand-ins answer the study's questions as participants would (ADR 121).
+- The Long Commons contract is at version 0.4.
+
+### Running at scale
+
+- The API adds copies as people arrive and takes them away when it's quiet: 2 to 4 in production, on CPU and on requests per copy. Rate limits are counted in the database, so they hold across copies (ADR 123).
+- Database connections are fitted to each database's limit, with a test for every stage and an alarm at 80%.
+- A world's feed finds its posts and its members' votes by index. Before, every feed read every post and every person on the site, so feeds slowed as the whole site grew.
+- Postgres keeps a record of each query's time (`pg_stat_statements`), where the database allows it.
+- The load test votes and opens post pages, with a Forum world of 25 to run it on.
+
+### Documentation
+
+- 123 decision records in `docs/adr`.
+
 ## 3.0.0-beta.2 (2026-11-30)
 
 Still a beta. Everything merged since 3.0.0-beta.1, pull requests #186 to #226.
