@@ -380,10 +380,11 @@ flow: [{ step: feed }, { step: exit }]
     const team = await lab();
     const { files } = await bundleOf(team.cookie, (await bystanderIn(team)).versionId);
     const study = JSON.parse(strFromU8(files["study.json"] as Uint8Array));
-    // As a lab's own copy of Truman might write them (the UCL pilot's, 2026-12-04).
-    study.settings.replyNudges = { classifyBaseline: true };
+    // As a lab's own copy of Truman might write them. The names are made up, so a feature added to
+    // Truman later, or a fork that has one, doesn't make them known.
+    study.settings.notARealSetting = { on: true };
     const feed = study.settings.flow.findIndex((step: { step: string }) => step.step === "feed");
-    study.settings.flow[feed].minRepliedPosts = 6;
+    study.settings.flow[feed].notARealLimit = 6;
     const changed = { ...files, "study.json": strToU8(JSON.stringify(study)) };
     const redone = Object.entries(changed)
       .filter(([name]) => name !== "checksums.txt")
@@ -397,8 +398,8 @@ flow: [{ step: feed }, { step: exit }]
     expect(response.status).toBe(400);
     const { error } = (await response.json()) as { error: string };
     expect(error).toContain("aren't ones this Truman understands");
-    expect(error).toContain("replyNudges");
-    expect(error).toContain(`flow.${feed}.minRepliedPosts`);
+    expect(error).toContain("notARealSetting");
+    expect(error).toContain(`flow.${feed}.notARealLimit`);
   });
 
   it("is only for people on the study's team to download, and not viewers to load", async () => {
