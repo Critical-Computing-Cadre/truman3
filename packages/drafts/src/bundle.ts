@@ -269,6 +269,28 @@ export async function latestVersionId(db: Database, studyId: string) {
 export type BundleProblem = { problem: "not-a-bundle"; message: string };
 
 /**
+ * Which settings a bundle has that this Truman doesn't, named. A bundle from a Truman with features
+ * this one lacks, such as a lab's own copy, fails here, and a bare "not understood" left people
+ * guessing which setting it was.
+ */
+export function settingsProblems(error: z.ZodError): string {
+  const said: string[] = [];
+  for (const issue of error.issues) {
+    const where = issue.path.join(".");
+    if (issue.code === "unrecognized_keys") {
+      for (const key of issue.keys) {
+        said.push(where ? `${where}.${key}` : key);
+      }
+    } else {
+      said.push(where ? `${where} (${issue.message})` : issue.message);
+    }
+  }
+  const shown = said.slice(0, 5);
+  const more = said.length > shown.length ? `, and ${said.length - shown.length} more` : "";
+  return `Not known here or not as expected: ${shown.join(", ")}${more}. It may have been made on a Truman with features this one doesn't have.`;
+}
+
+/**
  * Reads a bundle's files and checks them: that it's a bundle, that nothing in it has changed since
  * it was made, and that what it holds is a study this Truman understands. It trusts nothing in it,
  * since a bundle is a file from somewhere else.
@@ -323,7 +345,9 @@ export function readBundle(files: ReadonlyMap<string, Uint8Array>): Bundle | Bun
 
   const settings = studySettingsSchema.safeParse(bundle.settings);
   if (!settings.success) {
-    return no("The bundle's settings aren't ones this Truman understands.");
+    return no(
+      `The bundle's settings aren't ones this Truman understands. ${settingsProblems(settings.error)}`,
+    );
   }
   for (const item of bundle.items) {
     if (!itemDataSchemas[item.kind].safeParse(item.data).success) {

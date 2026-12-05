@@ -36,3 +36,16 @@ export function simulationDatabaseUrl(url: string): string {
 export function mayDrop(name: string): boolean {
   return /^[a-z][a-z0-9_]*_simulation$/.test(name);
 }
+
+/**
+ * What to say when the database DATABASE_URL names isn't there. The copy's database is made by
+ * connecting to that one, so Postgres refuses with 3D000 before anything is made. Anything else
+ * returns undefined, to be thrown as it is.
+ */
+export function missingDatabaseMessage(error: unknown, base: string): string | undefined {
+  if ((error as { code?: string } | null)?.code !== "3D000") {
+    return undefined;
+  }
+  const name = databaseNameOf(base);
+  return `The database ${name}, which DATABASE_URL names, doesn't exist yet. The simulation copy's database is made through it. Make it first, with createdb ${name}, then run pnpm simulation again.`;
+}

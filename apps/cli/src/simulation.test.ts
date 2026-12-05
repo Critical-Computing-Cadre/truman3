@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { databaseNameOf, mayDrop, simulationDatabaseUrl } from "./simulation.ts";
+import {
+  databaseNameOf,
+  mayDrop,
+  missingDatabaseMessage,
+  simulationDatabaseUrl,
+} from "./simulation.ts";
 
 describe("the simulation copy's database", () => {
   it("is the same server and login as DATABASE_URL, with _simulation on the name", () => {
@@ -33,5 +38,22 @@ describe("the simulation copy's database", () => {
     expect(mayDrop("truman_simulation_old")).toBe(false);
     expect(mayDrop('x"; drop database truman; --_simulation')).toBe(false);
     expect(mayDrop("_simulation")).toBe(false);
+  });
+});
+
+describe("when DATABASE_URL's own database isn't there", () => {
+  it("says which database to make, for Postgres's 3D000", () => {
+    const said = missingDatabaseMessage({ code: "3D000" }, "postgres://u:p@h:5432/truman_lab");
+    expect(said).toContain("The database truman_lab");
+    expect(said).toContain("createdb truman_lab");
+  });
+
+  it("leaves every other error to be thrown as it is", () => {
+    expect(missingDatabaseMessage({ code: "28P01" }, "postgres://u:p@h:5432/truman")).toBe(
+      undefined,
+    );
+    expect(missingDatabaseMessage(new Error("boom"), "postgres://u:p@h:5432/truman")).toBe(
+      undefined,
+    );
   });
 });

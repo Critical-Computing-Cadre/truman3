@@ -17,6 +17,12 @@ Thanks for thinking about contributing. Truman is built to be followed and exten
 
 Before you start, get the local setup from [Run your own Truman](/developers/run-your-own) working.
 
+The whole process, from the issue to review, is in [CONTRIBUTING.md](https://github.com/Critical-Computing-Cadre/truman3/blob/main/CONTRIBUTING.md): what a pull request says, how tests should be written, working with AI agents, and what a reviewer looks for. This page has the commands and the code rules.
+
+## Does it belong in Truman?
+
+Truman takes features other studies could use, off unless a study turns them on. Something only one study needs, or a study that has to run on its own servers, runs on your own copy of Truman instead, a fork that follows `main`. [When your study needs something Truman doesn't do](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/guides/beyond-what-truman-does.md) explains the three ways, and [ADR 124](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/adr/0124-settings-contributions-or-your-own-copy.md) why. For anything larger than a small fix, open an issue first, so the shape is agreed before the code is written.
+
 ## Checks and tests
 
 Run these before you open a pull request. The first three need nothing running, so you can repeat them as you work.
@@ -86,6 +92,10 @@ There are a few rules for features to keep in mind:
 - Never change how a launched layout looks. Add a new one and leave the old one in place.
 
 The full list is in [docs/guides/adding-a-feature.md](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/guides/adding-a-feature.md).
+
+## Working with AI agents
+
+You're welcome to write code with an AI agent, as much of Truman 3 was. You're the author of what you submit: read every line, check that a test fails without your change, run it yourself, and say in the pull request what the agent wrote and what you checked. Agents read [CLAUDE.md](https://github.com/Critical-Computing-Cadre/truman3/blob/main/CLAUDE.md) and [AGENTS.md](https://github.com/Critical-Computing-Cadre/truman3/blob/main/AGENTS.md) for the project's rules. The full list is in [CONTRIBUTING.md](https://github.com/Critical-Computing-Cadre/truman3/blob/main/CONTRIBUTING.md#working-with-ai-agents).
 
 ## Credit
 

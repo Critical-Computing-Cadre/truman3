@@ -68,7 +68,7 @@ To connect a study to Prolific and a survey, see [docs/guides/connecting-prolifi
 
 ## How it's developed
 
-- **Every change is a pull request,** with a plain-language summary and how it was tested.
+- **Every change is a pull request,** with a plain-language summary and how it was tested. [CONTRIBUTING.md](CONTRIBUTING.md) says how to make one, including with an AI agent.
 - **Every pull request is tested** in CI: formatting and lint, type checks, unit tests, integration tests against a real database, and browser tests through whole studies. The API's container is built and checked too.
 - **Choices are recorded.** Each one someone might later question has a short decision record in [docs/adr](docs/adr), with the alternatives considered.
 - **A merge deploys to staging.** Production waits for a person's approval.
