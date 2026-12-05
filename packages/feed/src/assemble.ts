@@ -19,6 +19,7 @@ export function feedSettingsFor(settings: StudySettings, conditionKey: string): 
   return {
     ranker: changes?.ranker ?? base.ranker,
     reshuffleEachVisit: changes?.reshuffleEachVisit ?? base.reshuffleEachVisit,
+    seenLast: changes?.seenLast ?? base.seenLast,
     windowHours: changes?.windowHours ?? base.windowHours,
     pinOwnPostsMinutes: changes?.pinOwnPostsMinutes ?? base.pinOwnPostsMinutes,
     removeFlagged: changes?.removeFlagged ?? base.removeFlagged,
@@ -171,7 +172,12 @@ export function assembleFeed(
   const ranker = RANKERS[settings.ranker];
   const ranked = ranker.rank(
     posts.filter(({ id }) => !pinnedIds.has(id)),
-    { seed, viewedPostIds: viewer.viewedContentIds, nowMs },
+    {
+      seed,
+      // A study can keep each person's order still, so nothing moves while they read.
+      viewedPostIds: settings.seenLast === false ? new Set() : viewer.viewedContentIds,
+      nowMs,
+    },
   );
 
   const commentOrder = COMMENT_ORDERS[settings.commentOrder ?? "scripted"];

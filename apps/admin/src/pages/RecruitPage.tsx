@@ -114,7 +114,9 @@ export function RecruitPage() {
         ...(change.redirect ? { redirect: change.redirect } : {}),
       };
       const flow = hasExit
-        ? value.flow.map((step) => (step.step === "exit" && change.redirect ? exit : step))
+        ? value.flow.map((step) =>
+            step.step === "exit" && change.redirect ? { ...step, ...exit } : step,
+          )
         : [...value.flow, exit];
       await send("PUT", `/admin/drafts/${draftId}/settings`, {
         section: "flow",

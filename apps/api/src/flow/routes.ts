@@ -41,7 +41,7 @@ const flowStateSchema = z.object({
   step: z.enum(["consent", "account", "page", "feed", "exit", "done"]),
   /** Where they are, to send back when moving on. */
   position: z.number(),
-  /** The Markdown text, for steps that show a page. */
+  /** The Markdown text, for steps that show a page, and the exit step's message. */
   pageText: z.string().nullable(),
   /** On the feed step, whether they can choose to finish now. */
   canFinish: z.boolean(),
@@ -442,7 +442,12 @@ export function createFlowRoutes({
       {
         step: step?.step ?? ("done" as const),
         position,
-        pageText: step && "page" in step ? (pages[step.page] ?? "") : null,
+        pageText:
+          step && "page" in step
+            ? (pages[step.page] ?? "")
+            : step?.step === "exit"
+              ? (step.message ?? null)
+              : null,
         canFinish: step ? canLeaveFeed(step, elapsedMs) : false,
         ...(waiting ? { waiting } : {}),
         ...(worldStop(context, clock()) === "paused" ? { paused: true } : {}),

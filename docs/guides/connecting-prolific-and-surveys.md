@@ -72,6 +72,14 @@ flow:
 
 **Include both.** The names in the link are yours to choose, but participants can see them in the address bar, so keep them neutral if your study has a cover story. `USER_ID` is what you'll use to match survey answers to study data without handling Prolific IDs. `pnpm study validate` warns you if the link passes on neither.
 
+People see a thank-you page with a Continue button before they're sent on. To tell them a survey comes next, so they don't close the tab there, give the exit step a `message`:
+
+```yaml
+- step: exit
+  redirect: "https://YOUR-ORG.qualtrics.com/jfe/form/SV_XXXX?PROLIFIC_PID={externalId}&USER_ID={participantId}"
+  message: "One last step: a short survey. Click Continue to open it."
+```
+
 In Qualtrics, so the survey keeps these values:
 
 1. Open **Survey flow**.

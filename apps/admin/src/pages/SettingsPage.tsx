@@ -1607,6 +1607,21 @@ function FeedForm({
           A new order on every visit
         </label>
       )}
+      {feed.ranker === "shuffle" && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={feed.seenLast ?? true}
+            onChange={(event) =>
+              setFeed({ seenLast: event.target.checked ? undefined : false } as Partial<
+                typeof feed
+              >)
+            }
+          />
+          Move posts they've seen below the rest{" "}
+          <Hint>On by default. Off keeps the order still while they read.</Hint>
+        </label>
+      )}
       <OptionalNumber
         label="How far back the feed reaches (hours)"
         hint="Blank means no limit. Default."
@@ -1929,14 +1944,37 @@ function FlowForm({
                 />
               )}
               {step.step === "exit" && (
-                <LinkField
-                  label="Where to send them at the end"
-                  hint="Usually your exit survey. {externalId} fills in their recruitment ID."
-                  value={step.redirect}
-                  onChange={(redirect) =>
-                    setStep(index, withoutUndefined({ ...step, redirect }) as Step)
-                  }
-                />
+                <>
+                  <label className={labelClass}>
+                    A line under the thanks
+                    <textarea
+                      rows={2}
+                      value={step.message ?? ""}
+                      onChange={(event) =>
+                        setStep(
+                          index,
+                          withoutUndefined({
+                            ...step,
+                            message: event.target.value || undefined,
+                          }) as Step,
+                        )
+                      }
+                      className={input}
+                    />
+                    <Hint>
+                      Such as "One last step: a short survey. Click Continue to open it." Leave
+                      blank for none.
+                    </Hint>
+                  </label>
+                  <LinkField
+                    label="Where to send them at the end"
+                    hint="Usually your exit survey. {externalId} fills in their recruitment ID."
+                    value={step.redirect}
+                    onChange={(redirect) =>
+                      setStep(index, withoutUndefined({ ...step, redirect }) as Step)
+                    }
+                  />
+                </>
               )}
             </li>
           ))}

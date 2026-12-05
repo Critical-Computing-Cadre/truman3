@@ -157,6 +157,11 @@ function ExitStep({
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
       <h1 className="text-2xl font-semibold">Thanks for being part of {flow.site.name}!</h1>
+      {!isDone && flow.pageText && (
+        <div className="prose-page">
+          <Markdown>{flow.pageText}</Markdown>
+        </div>
+      )}
       {!isDone && (
         <button
           type="button"
