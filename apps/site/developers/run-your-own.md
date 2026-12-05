@@ -164,3 +164,7 @@ For the commands, see [docs/guides/deploying.md](https://github.com/Critical-Com
 ## Hosting other labs
 
 One Truman can serve more than one lab. Set `HOSTED=true` and labs can apply from the sign-in page. An operator approves them and sets their limits. [docs/guides/hosting.md](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/guides/hosting.md) covers it.
+
+## Changing it for your study
+
+If your study needs something Truman doesn't do, check first whether it's a setting, or something other studies would use, which belongs in Truman as a contribution. If it's only for your study, or has to run where your data agreement says, run a fork of Truman 3 that follows `main`, with your changes on top. [When your study needs something Truman doesn't do](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/guides/beyond-what-truman-does.md) says how to keep a fork healthy.

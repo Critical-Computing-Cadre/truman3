@@ -7,7 +7,12 @@ import {
   dropDatabase,
   runMigrations,
 } from "@truman3/db";
-import { databaseNameOf, mayDrop, simulationDatabaseUrl } from "./simulation.ts";
+import {
+  databaseNameOf,
+  mayDrop,
+  missingDatabaseMessage,
+  simulationDatabaseUrl,
+} from "./simulation.ts";
 
 const USAGE = `Usage:
   pnpm simulation        starts a simulation copy of Truman: its own database, and the API on
@@ -56,8 +61,17 @@ if (command === "url") {
       "HOSTED is on. A simulation copy is never a hosted Truman. Take HOSTED out of the environment.",
     );
   }
-  if (await createDatabaseIfMissing(base, name)) {
-    console.log(`Made the database ${name}.`);
+  try {
+    if (await createDatabaseIfMissing(base, name)) {
+      console.log(`Made the database ${name}.`);
+    }
+  } catch (error) {
+    const message = missingDatabaseMessage(error, base);
+    if (!message) {
+      throw error;
+    }
+    console.error(message);
+    process.exit(1);
   }
   const database = createDb(url);
   await runMigrations(database.db);

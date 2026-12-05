@@ -376,6 +376,31 @@ flow: [{ step: feed }, { step: exit }]
     expect(response.status).toBe(400);
   });
 
+  it("names the settings it doesn't know, from a Truman with features this one lacks", async () => {
+    const team = await lab();
+    const { files } = await bundleOf(team.cookie, (await bystanderIn(team)).versionId);
+    const study = JSON.parse(strFromU8(files["study.json"] as Uint8Array));
+    // As a lab's own copy of Truman might write them (the UCL pilot's, 2026-12-04).
+    study.settings.replyNudges = { classifyBaseline: true };
+    const feed = study.settings.flow.findIndex((step: { step: string }) => step.step === "feed");
+    study.settings.flow[feed].minRepliedPosts = 6;
+    const changed = { ...files, "study.json": strToU8(JSON.stringify(study)) };
+    const redone = Object.entries(changed)
+      .filter(([name]) => name !== "checksums.txt")
+      .map(([name, bytes]) => `${sha256(bytes)}  ${name}`)
+      .join("\n");
+    const response = await load(
+      team.cookie,
+      team.teamId,
+      zipSync({ ...changed, "checksums.txt": strToU8(redone) }),
+    );
+    expect(response.status).toBe(400);
+    const { error } = (await response.json()) as { error: string };
+    expect(error).toContain("aren't ones this Truman understands");
+    expect(error).toContain("replyNudges");
+    expect(error).toContain(`flow.${feed}.minRepliedPosts`);
+  });
+
   it("is only for people on the study's team to download, and not viewers to load", async () => {
     const team = await lab();
     const stranger = await lab();
