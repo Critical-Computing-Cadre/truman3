@@ -12,8 +12,8 @@ Every change is a pull request with a plain-language summary and a note of how i
 | ----------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------- |
 | Checks            | Formatting and lint, with Biome                                                                      | Every file                     | `pnpm check`            |
 | Types             | TypeScript's type checker, over every package                                                        | Every package                  | `pnpm typecheck`        |
-| Unit tests        | Pure logic: study validation, feed assembly, schemas, the writer, and components                     | 1,018 tests in 90 files        | `pnpm test`             |
-| Integration tests | The API against a real Postgres and real file storage, each file in its own throwaway database       | 1,110 tests in 92 files        | `pnpm test:integration` |
+| Unit tests        | Pure logic: study validation, feed assembly, schemas, the writer, and components                     | 1,019 tests in 90 files        | `pnpm test`             |
+| Integration tests | The API against a real Postgres and real file storage, each file in its own throwaway database       | 1,113 tests in 92 files        | `pnpm test:integration` |
 | Browser tests     | Playwright drives a real browser through whole studies and the admin app, at phone and desktop sizes | 184 tests in 42 files, 128 run | `pnpm test:e2e`         |
 | Built apps        | The same browser tests against production builds of the apps                                         | The same                       | `pnpm test:e2e:built`   |
 | Container         | Builds the API's container image and proves it starts and answers, with the limited database login   | One script                     | `pnpm check:container`  |
@@ -66,7 +66,7 @@ Every workflow starts with no permissions, or read-only ones, and a job asks for
 
 ## Decision records
 
-A choice someone might later question gets a short record in [`docs/adr`](adr): the context, the decision, the alternatives considered, and the consequences. There are 124. They're written with the change that makes the decision, in the same pull request, and they aren't rewritten afterwards: a later change of mind gets a new record that says so.
+A choice someone might later question gets a short record in [`docs/adr`](adr): the context, the decision, the alternatives considered, and the consequences. There are 125. They're written with the change that makes the decision, in the same pull request, and they aren't rewritten afterwards: a later change of mind gets a new record that says so.
 
 ## Dependencies
 

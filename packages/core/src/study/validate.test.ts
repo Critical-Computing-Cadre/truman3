@@ -227,6 +227,17 @@ describe("validateStudy", () => {
     ).toContain("reshuffleEachVisit");
   });
 
+  it("warns when seenLast is set but nothing shuffles", () => {
+    const warned = (ranker: "chronological" | "shuffle") =>
+      messages(
+        study({
+          settings: settings({ feed: { ranker, reshuffleEachVisit: false, seenLast: false } }),
+        }),
+      ).join();
+    expect(warned("chronological")).toContain("seenLast");
+    expect(warned("shuffle")).not.toContain("seenLast");
+  });
+
   it("checks the shape of the flow", () => {
     const found = messages(
       study({

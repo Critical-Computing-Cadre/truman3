@@ -328,6 +328,22 @@ flow:
 
     expect(await flow.text()).not.toContain(person.externalId);
   });
+
+  it("can say what comes next, on the thank-you step", async () => {
+    const slug = await importStudy(`
+flow:
+  - { step: feed }
+  - { step: exit, redirect: "https://survey.example.com/s?PROLIFIC_PID={externalId}", message: "One last step: a short survey." }
+`);
+    const person = await enter(slug);
+    await startedAgo(person, 2 * DAY);
+    await advance(person, 0);
+
+    expect(await flowOf(person)).toMatchObject({
+      step: "exit",
+      pageText: "One last step: a short survey.",
+    });
+  });
 });
 
 describe("declining consent", () => {

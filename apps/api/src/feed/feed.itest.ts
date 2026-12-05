@@ -249,6 +249,48 @@ describe("GET /feed", () => {
     expect(first.length).toBeGreaterThan(1);
   });
 
+  describe("posts someone has seen", () => {
+    const see = (cookie: string, id: string) =>
+      app.request("/events", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({
+          events: [
+            {
+              clientEventId: crypto.randomUUID(),
+              occurredAt: new Date().toISOString(),
+              type: "content.viewed",
+              targetContentId: id,
+              payload: { dwellMs: 3000, surface: "feed" },
+            },
+          ],
+        }),
+      });
+
+    it("move below the rest in a shuffled feed, by default", async () => {
+      const slug = await importStudy("{ ranker: shuffle }");
+      const person = await enter(slug, uniqueId());
+      const before = (await feedOf(person.cookie)).map((post) => post.id);
+      const [top] = before;
+
+      expect((await see(person.cookie, top as string)).status).toBe(200);
+
+      const after = (await feedOf(person.cookie)).map((post) => post.id);
+      expect(after.at(-1)).toBe(top);
+      expect(after).not.toEqual(before);
+    });
+
+    it("stay where they were when the study turns seenLast off", async () => {
+      const slug = await importStudy("{ ranker: shuffle, seenLast: false }");
+      const person = await enter(slug, uniqueId());
+      const before = (await feedOf(person.cookie)).map((post) => post.id);
+
+      expect((await see(person.cookie, before[0] as string)).status).toBe(200);
+
+      expect((await feedOf(person.cookie)).map((post) => post.id)).toEqual(before);
+    });
+  });
+
   describe("reshuffling", () => {
     const visit = async (cookie: string, number: number) => {
       const response = await app.request(`/feed?visit=${number}`, { headers: { cookie } });

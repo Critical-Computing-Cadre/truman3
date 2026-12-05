@@ -64,6 +64,17 @@ export function JoinPage() {
   if (!entry.data) {
     return null;
   }
+  // With the ID in the link, say so while it's checked, rather than showing an empty box for a moment.
+  const fromLink = new URLSearchParams(window.location.search).get(entry.data.idParam);
+  if (fromLink && !join.isError) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-6">
+        <p role="status" className="text-center text-stone-600">
+          Signing you in…
+        </p>
+      </main>
+    );
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

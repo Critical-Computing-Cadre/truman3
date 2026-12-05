@@ -1119,6 +1119,12 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   if (asksReshuffle && !usesShuffle) {
     warning("reshuffleEachVisit does nothing unless a condition uses the shuffle ranker.");
   }
+  const asksSeenInPlace =
+    settings.feed.seenLast !== undefined ||
+    settings.conditions.arms.some((arm) => arm.feed?.seenLast !== undefined);
+  if (asksSeenInPlace && !usesShuffle) {
+    warning("seenLast does nothing unless a condition uses the shuffle ranker.");
+  }
 
   const lengthMs = settings.length.days * 24 * HOUR_MS;
   const windows = [settings.feed.windowHours];
