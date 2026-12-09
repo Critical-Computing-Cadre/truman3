@@ -21,6 +21,7 @@ bake,Bake sale Friday,ann,-5:00,
 b_only,Bake in b only,ann,-5:00,b
 later,Bake much later,ann,50:00,
 other,The moon is cheese,ann,-5:00,
+scrap,Scrap metal for sale,ann,-5:00,
 `;
 
 async function study({
@@ -56,6 +57,7 @@ dan,Dan Bakeman,,,b
 `,
     "spaces.csv": "key,name,description\nbaking,Baking Club,Bread and cakes\nchess,Chess,Moves\n",
     "posts.csv": POSTS,
+    "removals.csv": "on,target,actor,time,reason,condition\npost,scrap,sam,-1:00,Rule 2,\n",
     ...(reactions ? { "reactions.csv": reactions } : {}),
   };
   for (const [name, text] of Object.entries(files)) {
@@ -173,6 +175,17 @@ describe("search", () => {
     expect(mine.map((post) => post.id)).toEqual([id]);
     expect(mine[0]?.removed).toBeDefined();
     expect((await search(other, "?q=cake&tab=posts")).body.posts).toEqual([]);
+  });
+
+  it("leaves out a post a moderator removed, which the feed shows only as a placeholder", async () => {
+    const { slug, versionId } = await study();
+    const cookie = await join(slug);
+    const id = await withId(versionId, "scrap");
+    const feed = (await (await call(cookie, "GET", "/feed")).json()) as {
+      posts: { id: string; removed?: object }[];
+    };
+    expect(feed.posts.find((post) => post.id === id)?.removed).toBeDefined();
+    expect((await search(cookie, "?q=scrap&tab=posts")).body.posts).toEqual([]);
   });
 
   it("finds people by name, username and bio, within their condition", async () => {
