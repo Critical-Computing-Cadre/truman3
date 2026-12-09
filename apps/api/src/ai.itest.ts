@@ -6,7 +6,7 @@ import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { NothingWritten, type Writer } from "@truman3/writer";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAi, writerFor } from "./ai.ts";
+import { createAi, hasHostKey, writerFor } from "./ai.ts";
 import { createApp } from "./app.ts";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -125,7 +125,12 @@ describe("whose Claude key pays (ADR 71)", () => {
     const stored = await put(apiKey);
     expect(stored.status).toBe(200);
     const shown = await stored.json();
-    expect(shown).toMatchObject({ canStore: true, keyHint: `…${apiKey.slice(-4)}` });
+    // This app has no key of its own, so a lab without one has nothing to use; the lab page says so.
+    expect(shown).toMatchObject({
+      canStore: true,
+      hostKey: false,
+      keyHint: `…${apiKey.slice(-4)}`,
+    });
     expect(JSON.stringify(shown)).not.toContain(apiKey);
     // Kept encrypted, so a copy of the database alone doesn't give it away.
     const [row] = await database.db
@@ -198,5 +203,16 @@ describe("whose Claude key pays (ADR 71)", () => {
     );
     expect(await spending(lab.teamId)).toHaveLength(1);
     expect(createAi({ db: database.db, host: null, hosted: false, secretKey: SECRET })).toBeNull();
+  });
+
+  it("says whether this Truman has a key of its own, for labs without one", () => {
+    expect(hasHostKey(createAi({ db: database.db, host, hosted: true, secretKey: SECRET }))).toBe(
+      true,
+    );
+    expect(
+      hasHostKey(createAi({ db: database.db, host: null, hosted: true, secretKey: SECRET })),
+    ).toBe(false);
+    expect(hasHostKey(host)).toBe(true);
+    expect(hasHostKey(null)).toBe(false);
   });
 });

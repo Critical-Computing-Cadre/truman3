@@ -87,11 +87,19 @@ export function PostTimeline({
 
   return (
     <div className="pt-2 text-xs">
-      <div className="relative mb-1 h-4 text-stone-500">
+      <div className="relative mb-1 h-4 text-stone-600">
         {days.map((day) => (
+          // The first label starts at the timeline's edge and the last ends at it, so neither
+          // hangs past the page's margin.
           <span
             key={day}
-            className="absolute -translate-x-1/2"
+            className={`absolute ${
+              day === 0
+                ? ""
+                : day * 24 >= lengthMs / 3_600_000
+                  ? "-translate-x-full"
+                  : "-translate-x-1/2"
+            }`}
             style={{ left: `${toPercent(day * 86_400_000)}%` }}
           >
             {day * 24 >= lengthMs / 3_600_000 ? "End" : `Day ${day + 1}`}
@@ -205,7 +213,7 @@ export function PostTimeline({
             </p>
           </>
         ) : (
-          <p className="text-stone-500">
+          <p className="text-stone-600">
             {canEdit
               ? "Drag a post to change when it appears, or click it to see it."
               : "Click a post to see it."}{" "}

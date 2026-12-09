@@ -51,7 +51,7 @@ function FeedColumn({
     >
       <h2 className="font-semibold">
         {condition}{" "}
-        <span className="font-normal text-stone-500">({feed.data?.posts.length ?? 0} posts)</span>
+        <span className="font-normal text-stone-600">({feed.data?.posts.length ?? 0} posts)</span>
       </h2>
       {opened ? (
         <button type="button" onClick={() => setOpenId(null)} className="text-sm underline">
@@ -67,7 +67,7 @@ function FeedColumn({
         )
       )}
       {feed.data?.posts.length === 0 && (
-        <p className="rounded-lg bg-white p-6 text-center text-stone-500">No posts to show.</p>
+        <p className="rounded-lg bg-white p-6 text-center text-stone-600">No posts to show.</p>
       )}
       <PlatformProvider platform={platform}>
         {(opened ? [opened] : (feed.data?.posts ?? [])).map((post) => (

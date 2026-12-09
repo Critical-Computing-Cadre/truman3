@@ -18,10 +18,20 @@ import {
   TEMPLATES,
   type TemplateDefinition,
 } from "@truman3/core";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import Markdown from "react-markdown";
 import { type DraftSections, type DraftSettings, get, send } from "../api.ts";
+import { DraftCrumbs, PageHead, useLeaveWarning } from "../components/PageHead.tsx";
 import { PrerollAds } from "../components/PrerollAds.tsx";
+import { featureGroups } from "../feature-groups.ts";
 import { foldBelowFrom, REACTION_CHOICES, sharesWorlds } from "../reactions-settings.ts";
 import { RecentChanges, useDraftPresence } from "./DraftPage.tsx";
 
@@ -34,7 +44,7 @@ const smallButton = "rounded border border-stone-300 px-2 py-1 text-xs disabled:
 const labelClass = "flex flex-col gap-1 text-sm font-medium";
 
 function Hint({ children }: { children: ReactNode }) {
-  return <span className="text-xs font-normal text-stone-500">{children}</span>;
+  return <span className="text-xs font-normal text-stone-600">{children}</span>;
 }
 
 /**
@@ -169,6 +179,12 @@ function useEdit<T>(saved: { revision: number; value: T }) {
   };
 }
 
+/**
+ * Each save bar says here whether it has unsaved edits, so the page can ask before someone leaves
+ * with any.
+ */
+const ReportUnsaved = createContext<(key: string, unsaved: boolean) => void>(() => {});
+
 function SaveBar({
   dirty,
   overtaken,
@@ -186,8 +202,28 @@ function SaveBar({
   onSave: () => void;
   onDiscard: () => void;
 }) {
+  const report = useContext(ReportUnsaved);
+  const key = useId();
+  // Once Save is pressed, leaving doesn't stop the save, so it doesn't need to ask.
+  const unsaved = dirty && !saving;
+  useEffect(() => {
+    report(key, unsaved);
+    return () => report(key, false);
+  }, [report, key, unsaved]);
+
   return (
-    <div className="space-y-2 border-t border-stone-200 pt-3">
+    // With unsaved edits it stays at the bottom of the screen, so it can be found from the top of
+    // a long section.
+    <div
+      className={`space-y-2 border-t border-stone-200 pt-3 ${
+        dirty || overtaken
+          ? "sticky bottom-0 z-10 bg-white pb-3 shadow-[0_-6px_8px_-6px_rgb(0_0_0/0.15)]"
+          : ""
+      }`}
+    >
+      {dirty && !overtaken && (
+        <p className="text-sm font-medium text-amber-800">This section has unsaved changes.</p>
+      )}
       {overtaken && (
         <p role="alert" className="rounded bg-amber-50 p-2 text-sm text-amber-900">
           Someone else saved this while you were editing it. Discard your changes to see theirs.
@@ -272,7 +308,7 @@ function Section<K extends keyof DraftSections>({
     >
       <header>
         <h2 className="font-semibold">{title}</h2>
-        <p className="text-sm text-stone-500">{intro}</p>
+        <p className="text-sm text-stone-600">{intro}</p>
         {editors.length > 0 && (
           <p className="mt-1 inline-block rounded bg-sky-100 px-2 py-0.5 text-xs text-sky-900">
             {editors.map((person) => person.name).join(", ")} editing this
@@ -305,6 +341,73 @@ function Section<K extends keyof DraftSections>({
         )}
       </form>
     </section>
+  );
+}
+
+/**
+ * The features a platform has, in groups, with a box to find one by name or by what it does: there
+ * are about sixty.
+ */
+function FeatureList({
+  isOn,
+  onChange,
+}: {
+  isOn: (key: FeatureKey) => boolean;
+  onChange: (key: FeatureKey, on: boolean) => void;
+}) {
+  const [find, setFind] = useState("");
+  const wanted = find.trim().toLowerCase();
+  const matches = (key: FeatureKey) =>
+    !wanted ||
+    FEATURES[key].name.toLowerCase().includes(wanted) ||
+    FEATURES[key].description.toLowerCase().includes(wanted);
+  const groups = featureGroups()
+    .map(({ name, keys }) => ({ name, keys: keys.filter(matches) }))
+    .filter(({ keys }) => keys.length > 0);
+
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-sm font-medium">What's on this platform?</legend>
+      <label className="flex max-w-sm flex-col gap-1 text-sm">
+        Find a feature
+        <input
+          type="search"
+          value={find}
+          onChange={(event) => setFind(event.target.value)}
+          placeholder="Like replies, or blocking"
+          className="rounded border border-stone-300 px-2 py-1"
+        />
+      </label>
+      {groups.length === 0 && <p className="text-sm text-stone-600">No feature matches that.</p>}
+      {groups.map(({ name, keys }) => (
+        <fieldset key={name}>
+          <legend className="mb-1 text-xs font-semibold tracking-wide text-stone-600 uppercase">
+            {name}{" "}
+            <span className="font-normal normal-case">
+              ({keys.filter(isOn).length} of {keys.length} on)
+            </span>
+          </legend>
+          {/* Two columns where there's room. */}
+          <div className="lg:columns-2 lg:gap-x-8">
+            {keys.map((key) => (
+              <label
+                key={key}
+                className="mb-1 flex break-inside-avoid items-baseline gap-2 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  checked={isOn(key)}
+                  onChange={(event) => onChange(key, event.target.checked)}
+                />
+                <span>
+                  {FEATURES[key].name} <Hint>{FEATURES[key].description}</Hint>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+    </fieldset>
   );
 }
 
@@ -573,35 +676,21 @@ function StudyForm({
           }
         />
       )}
-      <fieldset className="space-y-1">
-        <legend className="text-sm font-medium">What's on this platform?</legend>
-        {/* A long list, so it's two columns where there's room. */}
-        <div className="lg:columns-2 lg:gap-x-8">
-          {FEATURE_KEYS.map((key) => (
-            <label key={key} className="mb-1 flex break-inside-avoid items-baseline gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={
-                  value.platform.features?.[key] ??
-                  TEMPLATES[value.platform.template ?? DEFAULT_TEMPLATE].features[key]
-                }
-                onChange={(event) =>
-                  set({
-                    ...value,
-                    platform: {
-                      ...value.platform,
-                      features: { ...value.platform.features, [key]: event.target.checked },
-                    },
-                  })
-                }
-              />
-              <span>
-                {FEATURES[key].name} <Hint>{FEATURES[key].description}</Hint>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <FeatureList
+        isOn={(key) =>
+          value.platform.features?.[key] ??
+          TEMPLATES[value.platform.template ?? DEFAULT_TEMPLATE].features[key]
+        }
+        onChange={(key, on) =>
+          set({
+            ...value,
+            platform: {
+              ...value.platform,
+              features: { ...value.platform.features, [key]: on },
+            },
+          })
+        }
+      />
       {(value.platform.features?.decor ??
         TEMPLATES[value.platform.template ?? DEFAULT_TEMPLATE].features.decor) && (
         <ForShow
@@ -658,7 +747,7 @@ function ForShow({
       </Hint>
       {places.map((place) => (
         <div key={place}>
-          <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">{place}</p>
+          <p className="text-xs font-semibold tracking-wide text-stone-600 uppercase">{place}</p>
           <div className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
             {DECOR_ITEMS[layout]
               .filter(({ where }) => where === place)
@@ -685,7 +774,7 @@ function ForShow({
         </div>
       ))}
       <div>
-        <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">Your own</p>
+        <p className="text-xs font-semibold tracking-wide text-stone-600 uppercase">Your own</p>
         <Hint>
           Added to the menu, with its first letter as its icon. It's recorded like the others.
         </Hint>
@@ -1100,7 +1189,7 @@ function ConditionsForm({
                   className={`${input} w-20`}
                 />
               </label>
-              <p className="pb-2 text-xs text-stone-500">
+              <p className="pb-2 text-xs text-stone-600">
                 {arm.weight === 0
                   ? "Only at a decision point"
                   : totalWeight > 0
@@ -1980,7 +2069,7 @@ function FlowForm({
           ))}
         </ol>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-stone-500">Add:</span>
+          <span className="text-xs text-stone-600">Add:</span>
           {canAdd.map((kind) => (
             <button
               key={kind}
@@ -2110,6 +2199,21 @@ export function SettingsPage() {
   });
   const [section, setSection] = useState<string | null>(null);
   const others = useDraftPresence(draftId, null, section);
+  const [unsaved, setUnsaved] = useState<string[]>([]);
+  const report = useCallback(
+    (key: string, isUnsaved: boolean) =>
+      setUnsaved((keys) =>
+        isUnsaved
+          ? keys.includes(key)
+            ? keys
+            : [...keys, key]
+          : keys.includes(key)
+            ? keys.filter((other) => other !== key)
+            : keys,
+      ),
+    [],
+  );
+  useLeaveWarning(unsaved.length > 0);
 
   if (!settings.data) {
     return null;
@@ -2120,134 +2224,134 @@ export function SettingsPage() {
   const shared = { draftId, settings: data, others, onFocus: setSection };
 
   return (
-    <div className="mx-auto max-w-5xl p-4 md:p-6 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-6">
-      <SectionMenu />
-      <div className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">Settings for {data.title}</h1>
-        </div>
-        <p className="text-sm text-stone-500">
-          Saving here changes the draft. Participants get these once you save the draft as a version
-          and launch it.
-        </p>
-        {others.length > 0 && (
-          <p className="text-xs" data-testid="also-here">
-            <span className="rounded bg-sky-100 px-2 py-0.5 text-sky-900">
-              Also here: {others.map(({ name }) => name).join(", ")}
-            </span>
-          </p>
-        )}
-        {errors.length > 0 && (
-          <ul aria-label="Problems to fix before saving a version" className="space-y-1 text-sm">
-            {errors.map(({ message }) => (
-              <li key={message} className="rounded bg-rose-50 p-2 text-rose-800">
-                {message}
-              </li>
-            ))}
-          </ul>
-        )}
-        {warnings.length > 0 && (
-          <ul aria-label="Things to check" className="space-y-1 text-sm">
-            {warnings.slice(0, WARNINGS_SHOWN).map(({ message }) => (
-              <li key={message} className="rounded bg-amber-50 p-2 text-amber-900">
-                {message}
-              </li>
-            ))}
-            {warnings.length > WARNINGS_SHOWN && (
-              <li className="p-2 text-stone-500">And {warnings.length - WARNINGS_SHOWN} more.</li>
-            )}
-          </ul>
-        )}
-
-        <Section
-          {...shared}
-          name="study"
-          title="Study and platform"
-          intro="What this platform is like."
-        >
-          {(value, set) => (
-            <StudyForm
-              value={value}
-              set={set}
-              draftId={draftId}
-              conditions={(
-                data.sections.conditions.value as { conditions: { arms: { key: string }[] } }
-              ).conditions.arms.map(({ key }) => key)}
-            />
+    <ReportUnsaved.Provider value={report}>
+      <div className="page lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-6">
+        <SectionMenu />
+        <div className="min-w-0 space-y-4">
+          <PageHead
+            crumbs={<DraftCrumbs draftId={draftId} />}
+            title="Settings"
+            intro="Each section saves with its own button. Participants get these once you save the draft as a version and launch it."
+          />
+          {others.length > 0 && (
+            <p className="text-xs" data-testid="also-here">
+              <span className="rounded bg-sky-100 px-2 py-0.5 text-sky-900">
+                Also here: {others.map(({ name }) => name).join(", ")}
+              </span>
+            </p>
           )}
-        </Section>
-        <Section
-          {...shared}
-          name="conditions"
-          title="Conditions"
-          intro="Who gets what. Renaming a condition keeps the posts and comments limited to it."
-          check={checkConditions}
-          toSave={conditionsToSave}
-        >
-          {(value, set) => <ConditionsForm value={value} set={set} />}
-        </Section>
-        <Section {...shared} name="feed" title="Feed" intro="How the feed behaves for everyone.">
-          {(value, set) => (
-            <FeedForm
-              value={value}
-              set={set}
-              sharedWorlds={sharesWorlds(
-                (data.sections.conditions.value as { worlds?: unknown }).worlds,
+          {errors.length > 0 && (
+            <ul aria-label="Problems to fix before saving a version" className="space-y-1 text-sm">
+              {errors.map(({ message }) => (
+                <li key={message} className="rounded bg-rose-50 p-2 text-rose-800">
+                  {message}
+                </li>
+              ))}
+            </ul>
+          )}
+          {warnings.length > 0 && (
+            <ul aria-label="Things to check" className="space-y-1 text-sm">
+              {warnings.slice(0, WARNINGS_SHOWN).map(({ message }) => (
+                <li key={message} className="rounded bg-amber-50 p-2 text-amber-900">
+                  {message}
+                </li>
+              ))}
+              {warnings.length > WARNINGS_SHOWN && (
+                <li className="p-2 text-stone-600">And {warnings.length - WARNINGS_SHOWN} more.</li>
               )}
-              defaultCommentOrder={
-                (
-                  TEMPLATES[
-                    data.sections.study.value.platform.template ?? DEFAULT_TEMPLATE
-                  ] as TemplateDefinition
-                ).feed?.commentOrder ?? "scripted"
-              }
-              adsOn={[
-                data.sections.study.value.platform.features?.ads ??
-                  TEMPLATES[data.sections.study.value.platform.template ?? DEFAULT_TEMPLATE]
-                    .features.ads,
-                ...data.sections.conditions.value.conditions.arms.map(
-                  (arm) => arm.platform?.features?.ads,
-                ),
-              ].includes(true)}
-              followingFeedOn={[
-                data.sections.study.value.platform.features?.followingFeed ??
-                  TEMPLATES[data.sections.study.value.platform.template ?? DEFAULT_TEMPLATE]
-                    .features.followingFeed,
-                ...data.sections.conditions.value.conditions.arms.map(
-                  (arm) => arm.platform?.features?.followingFeed,
-                ),
-              ].includes(true)}
-              spacesOn={[
-                data.sections.study.value.platform.features?.spaces ??
-                  TEMPLATES[data.sections.study.value.platform.template ?? DEFAULT_TEMPLATE]
-                    .features.spaces,
-                ...data.sections.conditions.value.conditions.arms.map(
-                  (arm) => arm.platform?.features?.spaces,
-                ),
-              ].includes(true)}
-            />
+            </ul>
           )}
-        </Section>
-        <Section
-          {...shared}
-          name="flow"
-          title="Study flow"
-          intro="The steps from arriving to finishing."
-        >
-          {(value, set) => (
-            <FlowForm
-              draftId={draftId}
-              value={value}
-              set={set}
-              settings={data}
-              others={others}
-              onFocus={setSection}
-            />
-          )}
-        </Section>
 
-        <RecentChanges draftId={draftId} canEdit={data.canEdit} />
+          <Section
+            {...shared}
+            name="study"
+            title="Study and platform"
+            intro="What this platform is like."
+          >
+            {(value, set) => (
+              <StudyForm
+                value={value}
+                set={set}
+                draftId={draftId}
+                conditions={(
+                  data.sections.conditions.value as { conditions: { arms: { key: string }[] } }
+                ).conditions.arms.map(({ key }) => key)}
+              />
+            )}
+          </Section>
+          <Section
+            {...shared}
+            name="conditions"
+            title="Conditions"
+            intro="Who gets what. Renaming a condition keeps the posts and comments limited to it."
+            check={checkConditions}
+            toSave={conditionsToSave}
+          >
+            {(value, set) => <ConditionsForm value={value} set={set} />}
+          </Section>
+          <Section {...shared} name="feed" title="Feed" intro="How the feed behaves for everyone.">
+            {(value, set) => (
+              <FeedForm
+                value={value}
+                set={set}
+                sharedWorlds={sharesWorlds(
+                  (data.sections.conditions.value as { worlds?: unknown }).worlds,
+                )}
+                defaultCommentOrder={
+                  (
+                    TEMPLATES[
+                      data.sections.study.value.platform.template ?? DEFAULT_TEMPLATE
+                    ] as TemplateDefinition
+                  ).feed?.commentOrder ?? "scripted"
+                }
+                adsOn={[
+                  data.sections.study.value.platform.features?.ads ??
+                    TEMPLATES[data.sections.study.value.platform.template ?? DEFAULT_TEMPLATE]
+                      .features.ads,
+                  ...data.sections.conditions.value.conditions.arms.map(
+                    (arm) => arm.platform?.features?.ads,
+                  ),
+                ].includes(true)}
+                followingFeedOn={[
+                  data.sections.study.value.platform.features?.followingFeed ??
+                    TEMPLATES[data.sections.study.value.platform.template ?? DEFAULT_TEMPLATE]
+                      .features.followingFeed,
+                  ...data.sections.conditions.value.conditions.arms.map(
+                    (arm) => arm.platform?.features?.followingFeed,
+                  ),
+                ].includes(true)}
+                spacesOn={[
+                  data.sections.study.value.platform.features?.spaces ??
+                    TEMPLATES[data.sections.study.value.platform.template ?? DEFAULT_TEMPLATE]
+                      .features.spaces,
+                  ...data.sections.conditions.value.conditions.arms.map(
+                    (arm) => arm.platform?.features?.spaces,
+                  ),
+                ].includes(true)}
+              />
+            )}
+          </Section>
+          <Section
+            {...shared}
+            name="flow"
+            title="Study flow"
+            intro="The steps from arriving to finishing."
+          >
+            {(value, set) => (
+              <FlowForm
+                draftId={draftId}
+                value={value}
+                set={set}
+                settings={data}
+                others={others}
+                onFocus={setSection}
+              />
+            )}
+          </Section>
+
+          <RecentChanges draftId={draftId} canEdit={data.canEdit} />
+        </div>
       </div>
-    </div>
+    </ReportUnsaved.Provider>
   );
 }

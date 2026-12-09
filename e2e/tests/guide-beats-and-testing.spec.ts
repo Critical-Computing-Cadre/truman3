@@ -99,7 +99,7 @@ test("the guide's pages on beats and on testing can be followed as written", asy
   await expect(page.getByText("Red can never appear.")).toBeVisible();
 
   // Scenario tests
-  await page.getByRole("link", { name: "Tests", exact: true }).click();
+  await page.getByRole("link", { name: "Scenario tests", exact: true }).click();
   await expect(page.getByText("How scenarios work")).toBeVisible();
   await page.getByRole("textbox", { name: "Scenarios" }).fill(SCENARIO);
   await page.getByRole("button", { name: "Save scenarios" }).click();

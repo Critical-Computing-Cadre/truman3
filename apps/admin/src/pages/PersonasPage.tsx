@@ -19,11 +19,11 @@ personas:
 `;
 
 function Reference() {
-  const row = "border-t border-stone-200 py-1 align-top";
+  const row = "align-top";
   return (
     <details className="card p-3 text-sm" open>
       <summary className="cursor-pointer font-medium">How personas work</summary>
-      <table className="mt-2 w-full text-left text-xs">
+      <table className="mt-2 w-full text-left text-xs [&_td]:block [&_td]:pt-0 [&_th]:block [&_th]:w-auto [&_th]:pb-0.5 [&_tr]:block [&_tr]:border-t [&_tr]:border-stone-200 [&_tr]:py-1.5">
         <tbody>
           <tr>
             <th className={`${row} w-24 font-mono`}>model</th>
@@ -63,7 +63,7 @@ export function PersonasPage() {
     <YamlPage
       draftId={draftId}
       file={PERSONAS_FILE}
-      heading="Personas in"
+      heading="Personas"
       intro={
         <>
           A persona is someone a model plays as a simulated participant, to pilot the study before

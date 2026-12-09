@@ -256,7 +256,7 @@ export function SaveStatus({ draftId, editing = false }: { draftId: string; edit
     <span
       role="status"
       data-testid="save-status"
-      className={`text-xs ${last === "error" && !saving && !editing ? "text-rose-700" : "text-stone-500"}`}
+      className={`text-xs ${last === "error" && !saving && !editing ? "text-rose-700" : "text-stone-600"}`}
     >
       {text}
     </span>
@@ -346,14 +346,14 @@ export function RecentChanges({ draftId, canEdit }: { draftId: string; canEdit: 
           {undo.error.message}
         </p>
       )}
-      {list.length === 0 && <p className="mt-1 text-stone-500">Nothing yet.</p>}
+      {list.length === 0 && <p className="mt-1 text-stone-600">Nothing yet.</p>}
       <ul className="mt-1 max-h-48 divide-y divide-stone-200 overflow-y-auto">
         {list.map((change) => (
           <li key={change.changeId} className="flex items-center gap-2 py-1">
             <span className="min-w-0 flex-1 truncate">
               <strong>{change.mine ? "You" : change.who}</strong> {change.summary}
             </span>
-            <span className="text-stone-500">{shortTime(change.at)}</span>
+            <span className="text-stone-600">{shortTime(change.at)}</span>
             {canEdit && change.canUndo && (
               <button
                 type="button"
@@ -409,7 +409,7 @@ function EditableText({
         }}
         className="block w-full cursor-text rounded text-left break-words whitespace-pre-wrap hover:bg-amber-50 hover:outline hover:outline-amber-300"
       >
-        {value || <span className="text-stone-400">Click to write something</span>}
+        {value || <span className="text-stone-500">Click to write something</span>}
       </button>
     );
   }
@@ -520,7 +520,7 @@ function ImageDrop({
       className={`group relative ${over ? "outline-4 -outline-offset-4 outline-amber-400" : ""}`}
     >
       {image ?? (
-        <div className="m-3 mb-0 flex flex-col items-center gap-1 rounded border-2 border-dashed border-stone-300 p-5 text-sm text-stone-500">
+        <div className="m-3 mb-0 flex flex-col items-center gap-1 rounded border-2 border-dashed border-stone-300 p-5 text-sm text-stone-600">
           <span>
             {progress !== null
               ? progress < 1
@@ -1316,7 +1316,7 @@ function PostExtras({
           >
             Adult content, covered until clicked
           </SavedCheckbox>
-          <p className="text-stone-500">There's no age check, so talk to your IRB first.</p>
+          <p className="text-stone-600">There's no age check, so talk to your IRB first.</p>
         </div>
       )}
     </>
@@ -1517,6 +1517,30 @@ function AddComment({
 
 const SCROLL_CORRECTIONS_MS = [250, 700, 1500];
 
+/**
+ * What to do first in a study with no posts yet, in order, so an empty feed isn't a dead end. It
+ * names the pages in the menu, rather than linking to them again.
+ */
+function FirstSteps({ info }: { info: DraftInfo }) {
+  return (
+    <div className="space-y-3 rounded-lg bg-white p-5 text-sm" data-testid="first-steps">
+      <p className="font-semibold">To get this study started</p>
+      <ol className="list-decimal space-y-2 pl-5">
+        <li className={info.actors.length > 0 ? "text-stone-600 line-through" : ""}>
+          Add people on the <strong>Cast</strong> page. They write the posts participants see.
+        </li>
+        <li>
+          Write posts here with <strong>New post here</strong>, or have a model write them on the{" "}
+          <strong>Written posts</strong> page.
+        </li>
+        <li>
+          Replace the consent text, and set up the study's steps, in <strong>Settings</strong>.
+        </li>
+      </ol>
+    </div>
+  );
+}
+
 /** The feed in one condition, where anything can be clicked and changed. */
 function EditableFeed({
   draftId,
@@ -1635,14 +1659,10 @@ function EditableFeed({
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">
           {condition}{" "}
-          <span className="font-normal text-stone-500">({feed.data?.posts.length ?? 0} posts)</span>
+          <span className="font-normal text-stone-600">({feed.data?.posts.length ?? 0} posts)</span>
         </h2>
         {info.canEdit && info.actors.length === 0 && (
-          <Link
-            to="/drafts/$draftId/cast"
-            params={{ draftId }}
-            className="rounded border border-stone-300 bg-white px-3 py-1 text-sm"
-          >
+          <Link to="/drafts/$draftId/cast" params={{ draftId }} className="btn btn-primary">
             Add someone to the cast first
           </Link>
         )}
@@ -1651,15 +1671,18 @@ function EditableFeed({
             type="button"
             onClick={addPost}
             disabled={edits.create.isPending}
-            className="rounded border border-stone-300 bg-white px-3 py-1 text-sm disabled:opacity-40"
+            className={`btn ${info.posts.length === 0 ? "btn-primary" : ""}`}
           >
             New post here
           </button>
         )}
       </div>
-      {feed.data?.posts.length === 0 && (
-        <p className="rounded-lg bg-white p-6 text-center text-stone-500">No posts to show.</p>
-      )}
+      {feed.data?.posts.length === 0 &&
+        (info.posts.length === 0 && info.canEdit ? (
+          <FirstSteps info={info} />
+        ) : (
+          <p className="rounded-lg bg-white p-6 text-center text-stone-600">No posts to show.</p>
+        ))}
       {feed.data?.posts.map((shown) => (
         <div
           key={shown.id}
@@ -1676,7 +1699,7 @@ function EditableFeed({
                     kinds.get(contentId) === "comment" &&
                     info.conditions.find(({ key }) => key === condition)?.features.threads && (
                       <details className="mt-1 text-xs">
-                        <summary className="cursor-pointer text-stone-500">Add a reply</summary>
+                        <summary className="cursor-pointer text-stone-600">Add a reply</summary>
                         <div className="mt-1">
                           <AddComment
                             postId={shown.id}
@@ -2006,15 +2029,17 @@ export function DraftPage() {
               </span>
             </p>
           )}
-          <button
-            type="button"
-            aria-expanded={arranging}
-            onClick={() => setArranging(!arranging)}
-            className="text-xs underline"
-          >
-            {arranging ? "Hide posts on the timeline" : "Show posts on the timeline"}
-          </button>
-          {arranging && (
+          {info.data.posts.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={arranging}
+              onClick={() => setArranging(!arranging)}
+              className="text-xs underline"
+            >
+              {arranging ? "Hide posts on the timeline" : "Show posts on the timeline"}
+            </button>
+          )}
+          {arranging && info.data.posts.length > 0 && (
             <PostTimeline
               posts={info.data.posts}
               lengthMs={lengthMs}
@@ -2059,7 +2084,11 @@ export function DraftPage() {
           </div>
         )}
         {warnings.length > 0 && (
-          <details className="mt-2 rounded bg-amber-50 p-3 text-amber-900">
+          // Open when there are only a few, so they're read rather than skipped.
+          <details
+            className="mt-2 rounded bg-amber-50 p-3 text-amber-900"
+            open={warnings.length <= 3}
+          >
             <summary className="cursor-pointer font-medium">
               {warnings.length === 1 ? "1 thing" : `${warnings.length} things`} to check
             </summary>

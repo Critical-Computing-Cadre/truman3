@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { type DraftInfo, get, post, send } from "../api.ts";
+import { DraftCrumbs, PageHead } from "../components/PageHead.tsx";
 
 interface Run {
   id: string;
@@ -149,16 +150,12 @@ export function CommunityPage() {
   const canEdit = info.data?.canEdit && !info.data.closed;
 
   return (
-    <main className="page max-w-4xl space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Community</h1>
-        <p className="text-stone-600">
-          Describe the community, and a model writes days of posts and replies by your cast, before
-          participants arrive and while they're there. It can be drafted now, for you to read and
-          change before you save a version, or written while the study runs. The moments that matter
-          stay as beats.
-        </p>
-      </div>
+    <main className="page page-narrow space-y-4">
+      <PageHead
+        crumbs={<DraftCrumbs draftId={draftId} />}
+        title="Written posts"
+        intro="Describe the community, and a model writes days of posts and replies by your cast, before participants arrive and while they're there. It can be drafted now, for you to read and change before you save a version, or written while the study runs. The moments that matter stay as beats."
+      />
 
       {saved?.live && (
         <section aria-label="Live community" className="card space-y-2 p-4">
@@ -433,6 +430,11 @@ export function CommunityPage() {
           {(mode === "live" ? saveLive.error : start.error) && (
             <p role="alert" className="text-sm text-rose-800">
               {(mode === "live" ? saveLive.error : start.error)?.message}
+            </p>
+          )}
+          {about.trim().length < 20 && (
+            <p className="text-sm text-stone-600">
+              Describe the community in a sentence or two first, at least 20 characters.
             </p>
           )}
           {mode === "live" ? (

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { formatStudyTime, parseStudyTime, ruleMatches } from "@truman3/core";
 import { useState } from "react";
 import { type DraftInfo, get } from "../api.ts";
+import { Crumbs, DraftCrumbs } from "../components/PageHead.tsx";
 import { SavedCheckbox } from "../components/SavedCheckbox.tsx";
 import { CastField } from "./CastPage.tsx";
 import { type DraftEdits, SaveStatus, useDraftEdits, useDraftPresence } from "./DraftPage.tsx";
@@ -87,7 +88,7 @@ function TimeField({
         onBlur={finish}
         className={INPUT}
       />
-      <span className={`font-normal ${problem ? "text-rose-700" : "text-stone-500"}`}>
+      <span className={`font-normal ${problem ? "text-rose-700" : "text-stone-600"}`}>
         {problem ? "Use hours:minutes, like 2:05" : help}
       </span>
     </label>
@@ -801,7 +802,7 @@ function AutoRuleCard({
         {trying && (
           <span
             data-testid="rule-try"
-            className={`font-normal ${ruleMatches(rule.match, trying) ? "text-rose-700" : "text-stone-500"}`}
+            className={`font-normal ${ruleMatches(rule.match, trying) ? "text-rose-700" : "text-stone-600"}`}
           >
             {ruleMatches(rule.match, trying)
               ? "This rule catches that."
@@ -1119,16 +1120,49 @@ export function ModerationPage() {
 
   return (
     <div className="page page-narrow space-y-4">
+      <Crumbs>
+        <DraftCrumbs draftId={draftId} />
+      </Crumbs>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold">Moderation in {data.title}</h1>
+        <h1 className="mr-auto text-2xl font-semibold">Moderation</h1>
         {data.canEdit && <SaveStatus draftId={draftId} />}
       </div>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-stone-600">
         Nobody real moderates anything here. You write what a moderator does, and it can differ
         between conditions. A moderator can be anyone in the cast, including an account named as
         automatic. Telling a real person they broke a rule is a deception to raise with your IRB and
         in a debriefing.
       </p>
+      {data.canEdit && (!moderator || !firstPost) && (
+        // Said here, rather than only on a disabled button, so it shows on a touchscreen and to a
+        // keyboard too.
+        <p
+          className="rounded bg-amber-50 p-3 text-sm text-amber-900"
+          data-testid="moderation-needs"
+        >
+          {!moderator ? (
+            <>
+              Everything here is done by someone in the cast, so{" "}
+              <Link
+                to="/drafts/$draftId/cast"
+                params={{ draftId }}
+                className="font-medium underline"
+              >
+                add someone to the cast
+              </Link>{" "}
+              first.
+            </>
+          ) : (
+            <>
+              Removals, answers to flags, and context notes are about a post, so{" "}
+              <Link to="/drafts/$draftId" params={{ draftId }} className="font-medium underline">
+                write a post on the feed
+              </Link>{" "}
+              first.
+            </>
+          )}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="text-sm text-rose-700">
           {problem}
@@ -1142,7 +1176,7 @@ export function ModerationPage() {
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
           <div>
             <h2 className="font-semibold">Removing what the study wrote</h2>
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-stone-600">
               Someone can watch this happen to another person's post or comment.
             </p>
           </div>
@@ -1150,7 +1184,6 @@ export function ModerationPage() {
             <button
               type="button"
               disabled={!firstPost || !moderator || edits.create.isPending}
-              title={!firstPost ? "Write a post first." : undefined}
               onClick={() =>
                 add("removal", {
                   on: "post",
@@ -1183,7 +1216,7 @@ export function ModerationPage() {
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
             <div>
               <h2 className="font-semibold">Labeling what the study wrote</h2>
-              <p className="text-sm text-stone-500">
+              <p className="text-sm text-stone-600">
                 A label, such as Spam or Misleading, can sit above a post or comment, or cover it
                 until someone presses Show. Pressing Show is recorded.
               </p>
@@ -1192,7 +1225,6 @@ export function ModerationPage() {
               <button
                 type="button"
                 disabled={!firstPost || !moderator || edits.create.isPending}
-                title={!firstPost ? "Write a post first." : undefined}
                 onClick={() =>
                   add("label", {
                     on: "post",
@@ -1227,7 +1259,7 @@ export function ModerationPage() {
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
           <div>
             <h2 className="font-semibold">Answering what someone flags</h2>
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-stone-600">
               One naming a post or comment comes before one for anything else. Each person hears
               once for each thing they flag.
             </p>
@@ -1262,7 +1294,7 @@ export function ModerationPage() {
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
           <div>
             <h2 className="font-semibold">Context notes</h2>
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-stone-600">
               A note on a post, as if readers had added context. People can rate whether it helps.
             </p>
           </div>
@@ -1270,7 +1302,6 @@ export function ModerationPage() {
             <button
               type="button"
               disabled={!firstPost || edits.create.isPending}
-              title={!firstPost ? "Write a post first." : undefined}
               onClick={() =>
                 add("contextNote", {
                   targetId: firstPost?.id,
@@ -1296,7 +1327,7 @@ export function ModerationPage() {
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
           <div>
             <h2 className="font-semibold">Automatic rules</h2>
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-stone-600">
               Words in what a participant writes bring a response. The first rule that matches
               applies, in this order. A word list can catch someone disclosing something serious, so
               try yours out, and raise it with your IRB.
@@ -1334,7 +1365,7 @@ export function ModerationPage() {
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
           <div>
             <h2 className="font-semibold">Answering appeals</h2>
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-stone-600">
               When someone appeals a removal of what they wrote. The first that applies to their
               condition is used. With none, they get no answer.
             </p>
@@ -1369,7 +1400,7 @@ export function ModerationPage() {
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
           <div>
             <h2 className="font-semibold">Banning someone in the cast</h2>
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-stone-600">
               What they wrote before stays. What they're written to post after doesn't appear, and
               their scripted reactions stop. Participants are never banned themselves.
             </p>
@@ -1407,7 +1438,7 @@ export function ModerationPage() {
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
           <div>
             <h2 className="font-semibold">Answering when someone reports a person</h2>
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-stone-600">
               One naming a person comes before one for anyone else. A ban from a report only applies
               for the person who reported them.
             </p>
@@ -1445,7 +1476,7 @@ export function ModerationPage() {
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
           <div>
             <h2 className="font-semibold">Responding to what a participant writes</h2>
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-stone-600">
               This happens after their first post, say, or their third comment. A warning stays on
               their screen until they press its button.
             </p>

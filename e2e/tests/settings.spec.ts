@@ -16,7 +16,7 @@ async function openSettings(page: Page, who = email, secret = password) {
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: /Edit a copy of version|Keep editing/ }).click();
   await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: /Settings for/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 }
 
 test("a researcher changes settings, and a new participant gets them", async ({
@@ -32,6 +32,18 @@ test("a researcher changes settings, and a new participant gets them", async ({
   // Each section shows its current value and saves by itself. Undo brings it back.
   const study = page.getByRole("region", { name: "Study and platform" });
   await study.getByLabel(/^Text/).check();
+
+  // With a change not yet saved, the section says so, and leaving by the menu asks first.
+  await expect(study.getByText("This section has unsaved changes.")).toBeVisible();
+  let asked = "";
+  page.once("dialog", async (dialog) => {
+    asked = dialog.message();
+    await dialog.dismiss();
+  });
+  await page.getByRole("link", { name: "Cast", exact: true }).click();
+  await expect.poll(() => asked).toContain("aren't saved");
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(study.getByLabel(/^Text/)).toBeChecked();
   await study.getByRole("button", { name: "Save changes" }).click();
   await expect(study.getByRole("button", { name: "Save changes" })).toBeDisabled();
   await page.getByText(/^Recent changes/).click();
@@ -107,6 +119,8 @@ test("a researcher changes settings, and a new participant gets them", async ({
     "https://example.com/survey?pid=TEST_ID",
   );
   await flow.getByRole("button", { name: "Save changes" }).last().click();
+  // Saved before moving on: leaving with it unsaved would ask first.
+  await expect(flow.getByText("This section has unsaved changes.")).toHaveCount(0);
   await expect(exit.getByLabel("Where to send them at the end")).toHaveValue(
     "https://example.com/survey?pid={externalId}",
   );

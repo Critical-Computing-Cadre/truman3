@@ -12,7 +12,7 @@ Use scenarios to check a study's logic before anyone real sees it. For example:
 
 ### In the admin app
 
-1. **Write them:** in the builder, open **Tests** and write them there. They're checked as you save, like beats.
+1. **Write them:** in the builder, open **Scenario tests** and write them there. They're checked as you save, like beats.
 2. **Save a version:** they run by themselves on the server when the version is saved.
 3. **See the results:** they're on the Studies page beside the version, with what failed. **Run tests again** reruns them.
 4. **Launch:** if a version's tests haven't all passed, the Launch window warns you. You can still launch it. "Don't warn me about tests for this study" turns the warning off, and **Warn me again** on the Studies page turns it back on.

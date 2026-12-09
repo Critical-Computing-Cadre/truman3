@@ -146,7 +146,7 @@ function PublishButton({ version }: { version: StudyVersion }) {
                 onChange={(event) => setSummary(event.target.value)}
                 className="rounded border border-stone-300 p-2 font-normal"
               />
-              <span className="text-xs font-normal text-stone-500">
+              <span className="text-xs font-normal text-stone-600">
                 A few sentences, for someone deciding whether to copy it.
               </span>
             </label>
@@ -188,7 +188,7 @@ function PublishButton({ version }: { version: StudyVersion }) {
               />
               <span>
                 Let anyone see it and download it, without an account{" "}
-                <span className="text-stone-500">
+                <span className="text-stone-600">
                   It's listed on truman-research.org/library once it's in the library. You can
                   change this later.
                 </span>
@@ -240,7 +240,18 @@ function TryIt({ version, participantUrl }: { version: StudyVersion; participant
   }
 
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => start.mutate()}
+        disabled={start.isPending}
+        className="btn"
+      >
+        Try as a participant
+      </button>
+      <span aria-hidden="true" className="text-stone-600">
+        in
+      </span>
       <select
         aria-label={`Condition to try in version ${version.version}`}
         value={condition}
@@ -251,14 +262,6 @@ function TryIt({ version, participantUrl }: { version: StudyVersion; participant
           <option key={key}>{key}</option>
         ))}
       </select>
-      <button
-        type="button"
-        onClick={() => start.mutate()}
-        disabled={start.isPending}
-        className="btn"
-      >
-        Try as a participant
-      </button>
     </span>
   );
 }
@@ -304,7 +307,7 @@ function Tests({ version, canRun }: { version: StudyVersion; canRun: boolean }) 
           {latest?.status === "failed" && passed > 0 && ` (${passed} passed)`}
         </span>
         {latest && latest.status !== "running" && (
-          <span className="text-xs text-stone-500">
+          <span className="text-xs text-stone-600">
             {latest.startedBy === "saving the version"
               ? "when the version was saved"
               : `run by ${latest.startedBy}`}
@@ -450,7 +453,7 @@ function DeleteButton({ study }: { study: StudySummary }) {
 function WarningsOff({ study }: { study: StudySummary }) {
   const warning = useTestWarning(study);
   return (
-    <p className="mt-1 text-xs text-stone-500">
+    <p className="mt-1 text-xs text-stone-600">
       Launching doesn't warn about scenario tests for this study.{" "}
       <button
         type="button"
@@ -609,7 +612,11 @@ function StopButton({ study }: { study: StudySummary }) {
 
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()} className="btn">
+      <button
+        type="button"
+        onClick={() => dialog.current?.showModal()}
+        className="btn btn-danger-quiet"
+      >
         Stop new participants
       </button>
       <dialog
@@ -717,7 +724,7 @@ export function StudiesPage() {
         <h1 className="mr-auto text-2xl font-semibold">
           {showArchived ? "Archived studies" : "Studies"}
           {list.data && (
-            <span className="ml-2 text-lg font-normal text-stone-500">
+            <span className="ml-2 text-lg font-normal text-stone-600">
               ({list.data.studies.length})
             </span>
           )}
@@ -747,7 +754,7 @@ export function StudiesPage() {
             {showArchived ? "No archived studies." : "No studies yet."}
           </p>
           {!showArchived && (
-            <p className="mt-1 text-sm text-stone-500">
+            <p className="mt-1 text-sm text-stone-600">
               A new study can start from a sample, an example study, or nothing at all.
             </p>
           )}
@@ -802,7 +809,7 @@ export function StudiesPage() {
                 </p>
                 <AddressPicker study={study} />
                 {study.archived && study.notDeletable && (
-                  <p className="text-xs text-stone-500">{study.notDeletable}</p>
+                  <p className="text-xs text-stone-600">{study.notDeletable}</p>
                 )}
                 {!study.warnUntested && canChange && <WarningsOff study={study} />}
               </div>
@@ -818,52 +825,64 @@ export function StudiesPage() {
                     <li
                       key={version.id}
                       aria-label={`Version ${version.version}`}
-                      className="flex flex-wrap items-center gap-2 px-4 py-2.5"
+                      className="space-y-2 px-4 py-2.5"
                     >
-                      <span className="mr-auto flex items-center gap-2 text-sm">
-                        <span>
-                          <strong>Version {version.version}</strong> · {version.participants}{" "}
-                          participants
+                      {/* Running it first, then checking it, then sharing it, so the buttons
+                          that change what participants get stand apart from the rest. */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="mr-auto flex items-center gap-2 text-sm">
+                          <span>
+                            <strong>Version {version.version}</strong> · {version.participants}{" "}
+                            participants
+                          </span>
+                          {isLive && <span className="badge badge-good">Live</span>}
                         </span>
-                        {isLive && <span className="badge badge-good">Live</span>}
-                      </span>
-                      <Link
-                        to="/preview/$versionId"
-                        params={{ versionId: version.id }}
-                        className="btn"
-                      >
-                        See the feed
-                      </Link>
-                      <Link
-                        to="/versions/$versionId/simulate"
-                        params={{ versionId: version.id }}
-                        className="btn"
-                      >
-                        Simulate
-                      </Link>
-                      <BundleButton version={version} />
-                      {canChange && <PublishButton version={version} />}
-                      <TryIt version={version} participantUrl={study.participantUrl} />
-                      {canChange && !isLive && <LaunchButton study={study} version={version} />}
-                      {canChange && isLive && <StopButton study={study} />}
-                      {canChange && recruits && (
-                        <Link
-                          to="/studies/$studyId/recruit"
-                          params={{ studyId: study.id }}
-                          className="btn"
-                        >
-                          Recruit
-                        </Link>
-                      )}
-                      {version.madeOnRequest && (
-                        <Link
-                          to="/studies/$studyId/commons"
-                          params={{ studyId: study.id }}
-                          className="btn"
-                        >
-                          Commons
-                        </Link>
-                      )}
+                        {canChange && !isLive && <LaunchButton study={study} version={version} />}
+                        {canChange && recruits && (
+                          <Link
+                            to="/studies/$studyId/recruit"
+                            params={{ studyId: study.id }}
+                            className="btn"
+                          >
+                            Recruit
+                          </Link>
+                        )}
+                        {canChange && isLive && <StopButton study={study} />}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                        <fieldset className="flex flex-wrap items-center gap-2">
+                          <legend className="float-left mr-2 text-stone-600">Check it:</legend>
+                          <Link
+                            to="/preview/$versionId"
+                            params={{ versionId: version.id }}
+                            className="btn"
+                          >
+                            See the feed
+                          </Link>
+                          <Link
+                            to="/versions/$versionId/simulate"
+                            params={{ versionId: version.id }}
+                            className="btn"
+                          >
+                            Simulate
+                          </Link>
+                          <TryIt version={version} participantUrl={study.participantUrl} />
+                        </fieldset>
+                        <fieldset className="flex flex-wrap items-center gap-2">
+                          <legend className="float-left mr-2 text-stone-600">Share it:</legend>
+                          <BundleButton version={version} />
+                          {canChange && <PublishButton version={version} />}
+                          {version.madeOnRequest && (
+                            <Link
+                              to="/studies/$studyId/commons"
+                              params={{ studyId: study.id }}
+                              className="btn"
+                            >
+                              Commons
+                            </Link>
+                          )}
+                        </fieldset>
+                      </div>
                       <Tests version={version} canRun={canChange} />
                     </li>
                   );

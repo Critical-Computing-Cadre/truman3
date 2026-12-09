@@ -146,7 +146,7 @@ export function CommunityCard({ studyId, canEdit }: { studyId: string; canEdit: 
                     >
                       <p>
                         <span className="font-medium">@{item.actor}</span>{" "}
-                        <span className="text-stone-500">{clock(item.minute)}</span>
+                        <span className="text-stone-600">{clock(item.minute)}</span>
                         {item.removed && <span className="ml-2 text-rose-800">Taken out</span>}
                       </p>
                       {item.title && <p className="font-medium">{item.title}</p>}

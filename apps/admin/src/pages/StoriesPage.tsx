@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { formatStudyTime, parseStudyTime } from "@truman3/core";
 import { useRef, useState } from "react";
 import { type DraftInfo, get } from "../api.ts";
+import { Crumbs, DraftCrumbs } from "../components/PageHead.tsx";
 import { SavedCheckbox } from "../components/SavedCheckbox.tsx";
 import { CastField } from "./CastPage.tsx";
 import { type DraftEdits, SaveStatus, useDraftEdits, useDraftPresence } from "./DraftPage.tsx";
@@ -204,14 +205,16 @@ export function StoriesPage() {
   const sorted = [...data.stories].sort((a, b) => a.timeMs - b.timeMs);
   return (
     <div className="page page-narrow space-y-4">
+      <Crumbs>
+        <DraftCrumbs draftId={draftId} />
+      </Crumbs>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold">Stories in {data.title}</h1>
+        <h1 className="mr-auto text-2xl font-semibold">Stories</h1>
         {data.canEdit && <SaveStatus draftId={draftId} />}
         {data.canEdit && (
           <button
             type="button"
             disabled={data.actors.length === 0 || edits.create.isPending}
-            title={data.actors.length === 0 ? "Add someone to the cast first." : undefined}
             onClick={() => {
               setProblem(null);
               edits.create.mutate(
@@ -228,17 +231,26 @@ export function StoriesPage() {
           </button>
         )}
       </div>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-stone-600">
         A photo across the top of the feed, which lasts a set time. Participants can post their own.
         Who views theirs is written as a reaction, on their nth story.
       </p>
+      {data.canEdit && data.actors.length === 0 && (
+        <p className="rounded bg-amber-50 p-3 text-sm text-amber-900">
+          A story is posted by someone in the cast, so{" "}
+          <Link to="/drafts/$draftId/cast" params={{ draftId }} className="font-medium underline">
+            add someone to the cast
+          </Link>{" "}
+          first.
+        </p>
+      )}
       {problem && (
         <p role="alert" className="text-sm text-rose-700">
           {problem}
         </p>
       )}
       {sorted.length === 0 && (
-        <p className="rounded-lg bg-white p-6 text-center text-stone-500">No stories yet.</p>
+        <p className="rounded-lg bg-white p-6 text-center text-stone-600">No stories yet.</p>
       )}
       <ul className="space-y-3">
         {sorted.map((story) => (

@@ -3,7 +3,8 @@ import { useParams } from "@tanstack/react-router";
 import { BEATS_FILE } from "@truman3/core";
 import { useState } from "react";
 import { type DraftSettings, get, post, send } from "../api.ts";
-import { SaveStatus, useDraftPresence } from "./DraftPage.tsx";
+import { DraftCrumbs, PageHead, UnsavedStatus, useLeaveWarning } from "../components/PageHead.tsx";
+import { useDraftPresence } from "./DraftPage.tsx";
 
 /** What a study with no beats starts from: one beat to copy, which does nothing until it's saved. */
 const EXAMPLE = `# What Christof, the director, makes happen in each participant's world.
@@ -22,11 +23,11 @@ beats:
 
 /** The short version of the guide, beside the editor. */
 function Reference() {
-  const row = "border-t border-stone-200 py-1 align-top";
+  const row = "align-top";
   return (
     <details className="card p-3 text-sm" open>
       <summary className="cursor-pointer font-medium">How beats work</summary>
-      <table className="mt-2 w-full text-left text-xs">
+      <table className="mt-2 w-full text-left text-xs [&_td]:block [&_td]:pt-0 [&_th]:block [&_th]:w-auto [&_th]:pb-0.5 [&_tr]:block [&_tr]:border-t [&_tr]:border-stone-200 [&_tr]:py-1.5">
         <tbody>
           <tr>
             <th className={`${row} w-40 font-mono`}>when: time</th>
@@ -151,7 +152,7 @@ function Rehearse({ draftId, disabled }: { draftId: string; disabled: boolean })
   return (
     <section aria-label="Rehearse" className="card space-y-2 p-3 text-sm">
       <h2 className="font-medium">Rehearse lines</h2>
-      <p className="text-xs text-stone-500">
+      <p className="text-xs text-stone-600">
         The actor's model drafts five lines for a beat that improvises. They're added to its{" "}
         <code>lines</code> above, for you to read and change. In the study, the model picks the one
         that fits, or, with live writing off, one is picked at random.
@@ -166,7 +167,7 @@ function Rehearse({ draftId, disabled }: { draftId: string; disabled: boolean })
           <li key={beat.id} className="flex items-center gap-2">
             <span className="mr-auto">
               <span className="font-mono">{beat.id}</span>{" "}
-              <span className="text-xs text-stone-500">
+              <span className="text-xs text-stone-600">
                 {beat.action} by {beat.actor}, {beat.lines} {beat.lines === 1 ? "line" : "lines"}
               </span>
             </span>
@@ -225,31 +226,33 @@ export function BeatsPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["draft", draftId] }),
   });
 
+  // Once Save is pressed, leaving doesn't stop the save, so it doesn't need to ask.
+  useLeaveWarning(text !== null && text !== (saved?.text ?? EXAMPLE) && !save.isPending);
+
   if (!settings.data) {
     return null;
   }
-  const { canEdit, title, issues } = settings.data;
+  const { canEdit, issues } = settings.data;
   const shown = text ?? saved?.text ?? EXAMPLE;
   const dirty = text !== null && text !== (saved?.text ?? EXAMPLE);
   const problems = issues.filter(({ file }) => file === BEATS_FILE);
 
   return (
     <div className="page space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold">Beats in {title}</h1>
-        {canEdit && <SaveStatus draftId={draftId} />}
-      </div>
-      <p className="text-sm text-stone-500">
-        Beats are what Christof, the director, makes happen in each participant's world, and when:
-        someone replying to their first post, a pile-on three minutes in, a bystander stepping in.
-        Each decision is recorded, and in the export.
-      </p>
+      <PageHead
+        crumbs={<DraftCrumbs draftId={draftId} />}
+        title="Beats"
+        status={
+          canEdit && <UnsavedStatus unsaved={dirty} saving={save.isPending} nothingSaved={!saved} />
+        }
+        intro="Beats are what Christof, the director, makes happen in each participant's world, and when: someone replying to their first post, a pile-on three minutes in, a bystander stepping in. Each decision is recorded, and in the export."
+      />
       {!saved && (
         <p className="rounded bg-sky-50 p-2 text-sm text-sky-900">
           This study has no beats yet. Here's one to start from. Nothing happens until it's saved.
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-2">
           <textarea
             aria-label="Beats"

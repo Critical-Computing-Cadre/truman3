@@ -28,7 +28,7 @@ All four are covered in [A cast that writes for itself](/guide/live-writing). Wh
 
 ## A whole community, drafted ahead
 
-The cast can talk among themselves, not only in the moments your beats set up. On the **Community** page in the builder, describe the community: what it is and what it's like, what people talk about, how many posts a day and how many replies, who in the cast takes part, and the days before participants arrive and while they're there. Add anything that must never be said.
+The cast can talk among themselves, not only in the moments your beats set up. On the **Written posts** page in the builder, describe the community: what it is and what it's like, what people talk about, how many posts a day and how many replies, who in the cast takes part, and the days before participants arrive and while they're there. Add anything that must never be said.
 
 Press **Draft the community**, and the model writes it a day at a time, each day following from the ones before. Every line is checked against your limits and Truman's, and anything that fails is left out. It lands in your draft as ordinary posts and replies, marked as generated. Read them on the **Feed** page, and change or delete any of them, as with anything else. **Take out what this wrote** removes a whole draft if it isn't what you wanted.
 

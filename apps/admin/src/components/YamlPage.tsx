@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { type DraftSettings, get, send } from "../api.ts";
-import { SaveStatus, useDraftPresence } from "../pages/DraftPage.tsx";
+import { useDraftPresence } from "../pages/DraftPage.tsx";
+import { DraftCrumbs, PageHead, UnsavedStatus, useLeaveWarning } from "./PageHead.tsx";
 
 /**
  * A YAML file of the draft, like scenarios.yaml or personas.yaml, written beside its reference,
@@ -21,7 +22,6 @@ export function YamlPage({
 }: {
   draftId: string;
   file: string;
-  /** Followed by the study's title. */
   heading: string;
   intro: ReactNode;
   /** Shown when nothing is saved yet, above the example. */
@@ -56,25 +56,29 @@ export function YamlPage({
     onSuccess: () => client.invalidateQueries({ queryKey: ["draft", draftId] }),
   });
 
+  // Once Save is pressed, leaving doesn't stop the save, so it doesn't need to ask.
+  useLeaveWarning(text !== null && text !== (saved?.text ?? example) && !save.isPending);
+
   if (!settings.data) {
     return null;
   }
-  const { canEdit, title, issues } = settings.data;
+  const { canEdit, issues } = settings.data;
   const shown = text ?? saved?.text ?? example;
   const dirty = text !== null && text !== (saved?.text ?? example);
   const problems = issues.filter((issue) => issue.file === file);
 
   return (
     <div className="page space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold">
-          {heading} {title}
-        </h1>
-        {canEdit && <SaveStatus draftId={draftId} />}
-      </div>
-      <p className="text-sm text-stone-500">{intro}</p>
+      <PageHead
+        crumbs={<DraftCrumbs draftId={draftId} />}
+        title={heading}
+        status={
+          canEdit && <UnsavedStatus unsaved={dirty} saving={save.isPending} nothingSaved={!saved} />
+        }
+        intro={intro}
+      />
       {!saved && <p className="rounded bg-sky-50 p-2 text-sm text-sky-900">{empty}</p>}
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-2">
           <textarea
             aria-label={label}

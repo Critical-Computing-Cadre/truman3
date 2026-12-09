@@ -3,7 +3,7 @@ import { teamLimitsSchema } from "@truman3/core";
 import { schema } from "@truman3/db";
 import { encryptSecret, parseSecretKey } from "@truman3/recruit";
 import { and, eq } from "drizzle-orm";
-import { keyHint, teamSpending } from "../ai.ts";
+import { hasHostKey, keyHint, teamSpending } from "../ai.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { researcherFromRequest } from "./session.ts";
 
@@ -20,6 +20,8 @@ const aiSchema = z.object({
   canStore: z.boolean(),
   /** The end of the stored key, such as "…a1b2", or null if there's none. */
   keyHint: z.string().nullable(),
+  /** Whether this Truman has a Claude key of its own, for a lab without one to use. */
+  hostKey: z.boolean(),
   /** What the lab may spend on the host's key, or null for no limit. */
   starterBudgetUsd: z.number().nullable(),
   /** Spent on the host's key, in all. */
@@ -86,6 +88,7 @@ export function createTeamAiRoutes({
   db,
   hosted = false,
   secretKey,
+  writer,
 }: ParticipantRouteDependencies) {
   const app = new OpenAPIHono();
   const key = parseSecretKey(secretKey);
@@ -120,6 +123,7 @@ export function createTeamAiRoutes({
     return {
       canStore,
       keyHint: team?.hint ?? null,
+      hostKey: hasHostKey(writer),
       starterBudgetUsd: teamLimitsSchema.parse(team?.limits ?? {}).starterBudgetUsd ?? null,
       hostUsd: spent.hostUsd,
       labUsd: spent.labUsd,

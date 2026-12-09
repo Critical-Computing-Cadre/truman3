@@ -3,6 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { type Flair, textOnAccent } from "@truman3/core";
 import { useRef, useState } from "react";
 import { type DraftInfo, get } from "../api.ts";
+import { Crumbs, DraftCrumbs } from "../components/PageHead.tsx";
 import { CastField, SavedCheckbox } from "./CastPage.tsx";
 import { type DraftEdits, SaveStatus, useDraftEdits, useDraftPresence } from "./DraftPage.tsx";
 
@@ -54,7 +55,7 @@ function FlairList({
             )}
           </li>
         ))}
-        {flair.length === 0 && <li className="text-xs text-stone-500">None yet.</li>}
+        {flair.length === 0 && <li className="text-xs text-stone-600">None yet.</li>}
       </ul>
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -181,7 +182,7 @@ function Space({
             canEdit={canEdit && !space.keyLocked}
             onSave={(key) => save({ key })}
           />
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-stone-600">
             {space.keyLocked
               ? "It's in a saved version, so this stays the same, and data reads the same across versions."
               : `Participants see /spaces/${space.key}. It follows the name until you change it.`}
@@ -251,7 +252,7 @@ function Space({
               Remove color
             </button>
           )}
-          <span className="text-stone-500">
+          <span className="text-stone-600">
             {space.accent
               ? "Used for its Join button, and across its page if it has no banner."
               : "None yet. Any color works, since what goes on it is chosen to be readable."}
@@ -285,7 +286,7 @@ function Space({
           }}
           className="w-28 rounded border border-stone-300 px-2 py-1"
         />
-        <span className="text-xs text-stone-500">
+        <span className="text-xs text-stone-600">
           Blank shows no number. A participant adds one while they're in it.
         </span>
       </label>
@@ -336,7 +337,7 @@ function Space({
               {key}
             </SavedCheckbox>
           ))}
-          <span className="text-xs text-stone-500">None ticked means everyone sees it.</span>
+          <span className="text-xs text-stone-600">None ticked means everyone sees it.</span>
         </fieldset>
       )}
       {problem && (
@@ -345,7 +346,7 @@ function Space({
         </p>
       )}
       {canEdit && (
-        <div className="flex items-center justify-end gap-2 text-xs text-stone-500">
+        <div className="flex items-center justify-end gap-2 text-xs text-stone-600">
           {space.usedBy > 0 && <span>{space.usedBy} posts</span>}
           <button
             type="button"
@@ -376,7 +377,7 @@ export function SpacesPage() {
   if (!info.data) {
     return null;
   }
-  const { spaces, canEdit, title, conditions } = info.data;
+  const { spaces, canEdit, conditions } = info.data;
 
   const addSpace = () => {
     setProblem(null);
@@ -388,9 +389,12 @@ export function SpacesPage() {
 
   return (
     <div className="page page-narrow space-y-4">
+      <Crumbs>
+        <DraftCrumbs draftId={draftId} />
+      </Crumbs>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-semibold">
-          Spaces in {title} <span className="font-normal text-stone-500">({spaces.length})</span>
+          Spaces <span className="font-normal text-stone-600">({spaces.length})</span>
         </h1>
         {canEdit && <SaveStatus draftId={draftId} />}
         {canEdit && (
@@ -404,9 +408,9 @@ export function SpacesPage() {
           </button>
         )}
       </div>
-      <p className="text-sm text-stone-500">
-        Communities posts can belong to. Put a post in one from the feed. Whether people can join
-        and leave them is in Settings.
+      <p className="text-sm text-stone-600">
+        Named places that posts belong to, like a subreddit or a group. Put a post in one from the
+        feed. Whether people can join and leave them is in Settings.
       </p>
       {problem && (
         <p role="alert" className="text-sm text-rose-700">
@@ -414,7 +418,7 @@ export function SpacesPage() {
         </p>
       )}
       {spaces.length === 0 && (
-        <p className="rounded-lg bg-white p-6 text-center text-stone-500">No spaces yet.</p>
+        <p className="rounded-lg bg-white p-6 text-center text-stone-600">No spaces yet.</p>
       )}
       <ul className="space-y-3">
         {spaces.map((space) => (

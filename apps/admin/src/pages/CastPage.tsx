@@ -3,6 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { Avatar } from "@truman3/ui";
 import { useRef, useState } from "react";
 import { type DraftInfo, get } from "../api.ts";
+import { Crumbs, DraftCrumbs } from "../components/PageHead.tsx";
 import { type Persona, PersonaCard } from "../components/PersonaCard.tsx";
 import { SavedCheckbox } from "../components/SavedCheckbox.tsx";
 import { type DraftEdits, SaveStatus, useDraftEdits, useDraftPresence } from "./DraftPage.tsx";
@@ -234,7 +235,7 @@ function Person({
                   className="h-12 w-40 rounded object-cover"
                 />
               ) : (
-                <span className="flex h-12 w-40 items-center justify-center rounded bg-stone-100 text-xs text-stone-500">
+                <span className="flex h-12 w-40 items-center justify-center rounded bg-stone-100 text-xs text-stone-600">
                   No banner
                 </span>
               )}
@@ -426,7 +427,7 @@ function Person({
           )}
         </div>
         {canEdit && (
-          <div className="flex flex-col items-end gap-1 text-xs text-stone-500">
+          <div className="flex flex-col items-end gap-1 text-xs text-stone-600">
             <button
               type="button"
               disabled={actor.usedBy > 0}
@@ -475,7 +476,7 @@ export function CastPage() {
   if (!info.data) {
     return null;
   }
-  const { actors, canEdit, title } = info.data;
+  const { actors, canEdit } = info.data;
 
   const addPerson = () => {
     setProblem(null);
@@ -488,9 +489,12 @@ export function CastPage() {
 
   return (
     <div className="page page-narrow space-y-4">
+      <Crumbs>
+        <DraftCrumbs draftId={draftId} />
+      </Crumbs>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-semibold">
-          Cast of {title} <span className="font-normal text-stone-500">({actors.length})</span>
+          Cast <span className="font-normal text-stone-600">({actors.length})</span>
         </h1>
         {canEdit && <SaveStatus draftId={draftId} />}
         {canEdit && (
@@ -504,7 +508,7 @@ export function CastPage() {
           </button>
         )}
       </div>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-stone-600">
         The people participants see in the feed. Anyone without a picture gets one made from their
         username. A persona card says who someone is when a model writes for them: in live writing,
         rehearsed lines, and the community.
@@ -527,7 +531,7 @@ export function CastPage() {
         </p>
       )}
       {actors.length === 0 && (
-        <p className="rounded-lg bg-white p-6 text-center text-stone-500">
+        <p className="rounded-lg bg-white p-6 text-center text-stone-600">
           Nobody yet. Add someone so they can write posts.
         </p>
       )}

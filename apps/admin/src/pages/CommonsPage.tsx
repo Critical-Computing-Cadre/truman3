@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { ApiError, get, post, send } from "../api.ts";
+import { Crumbs } from "../components/PageHead.tsx";
 
 interface Grant {
   id: string;
@@ -100,11 +101,11 @@ export function CommonsPage() {
 
   return (
     <main className="page space-y-4">
-      <p className="text-sm">
-        <Link to="/" className="underline">
+      <Crumbs>
+        <Link to="/" className="underline-offset-2 hover:underline">
           Studies
         </Link>
-      </p>
+      </Crumbs>
       <h1 className="text-2xl font-semibold">Commons</h1>
       <p className="text-sm text-stone-700">
         A commons grant lets something outside Truman make worlds for this study, put accounts in

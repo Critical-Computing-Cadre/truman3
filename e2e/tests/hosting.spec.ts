@@ -53,10 +53,11 @@ test("a lab applies, builds while it waits, and an operator approves it (ADR 70)
   await page.reload();
   await expect(page.getByRole("status")).toHaveCount(0);
 
-  // The lab starts on the starter budget, then adds its own Claude key (ADR 71).
+  // The lab would start on the starter budget, but this Truman has no key of its own to spend it
+  // on, and says so (ADR 127). It adds its own Claude key (ADR 71).
   await page.getByRole("link", { name: "Your lab" }).click();
   const mine = page.getByRole("region", { name: `${lab} Claude` });
-  await expect(mine).toContainText("$0.00 of $5.00 spent");
+  await expect(mine).toContainText("This Truman has no Claude key of its own");
   await mine.getByLabel("Add your lab's Claude key").fill("sk-ant-e2e-test-key-wxyz");
   await mine.getByRole("button", { name: "Save key" }).click();
   await expect(mine).toContainText("ending …wxyz");

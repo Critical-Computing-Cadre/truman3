@@ -20,11 +20,11 @@ scenarios:
 
 /** The short version of the guide, beside the editor. */
 function Reference() {
-  const row = "border-t border-stone-200 py-1 align-top";
+  const row = "align-top";
   return (
     <details className="card p-3 text-sm" open>
       <summary className="cursor-pointer font-medium">How scenarios work</summary>
-      <table className="mt-2 w-full text-left text-xs">
+      <table className="mt-2 w-full text-left text-xs [&_td]:block [&_td]:pt-0 [&_th]:block [&_th]:w-auto [&_th]:pb-0.5 [&_tr]:block [&_tr]:border-t [&_tr]:border-stone-200 [&_tr]:py-1.5">
         <tbody>
           <tr>
             <th className={`${row} w-32 font-mono`}>condition</th>
@@ -86,7 +86,7 @@ export function ScenariosPage() {
     <YamlPage
       draftId={draftId}
       file={SCENARIOS_FILE}
-      heading="Scenario tests in"
+      heading="Scenario tests"
       intro={
         <>
           A scenario is a made-up participant who does set things at set times, in a world
