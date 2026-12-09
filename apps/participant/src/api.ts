@@ -1,5 +1,6 @@
 import type { FeatureSet, LayoutKey } from "@truman3/core";
 import type { CommunityVote } from "@truman3/ui";
+import { newId } from "./ids.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -15,7 +16,7 @@ export class ApiError extends Error {
 
 /** Every action carries these, so retries count once and timing can be analyzed. */
 export function actionMeta() {
-  return { clientEventId: crypto.randomUUID(), occurredAt: new Date().toISOString() };
+  return { clientEventId: newId(), occurredAt: new Date().toISOString() };
 }
 
 async function parse<T>(response: Response): Promise<T> {
