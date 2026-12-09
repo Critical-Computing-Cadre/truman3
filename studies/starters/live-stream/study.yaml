@@ -13,6 +13,7 @@ conditions:
 platform:
   style: mixed
   template: liveStream
+  features: { search: true }
 flow:
   - { step: consent, page: pages/consent.md }
   - { step: account }

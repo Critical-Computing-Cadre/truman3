@@ -12,6 +12,8 @@ export const EVENT_CLASSES: Record<EventType, CommonClass | null> = {
   "session.heartbeat": null,
   "page.viewed": null,
   "decor.pressed": null,
+  "search.submitted": null,
+  "search.result_opened": null,
   "flow.step_completed": null,
   "flow.exited": null,
   "content.created": "write",

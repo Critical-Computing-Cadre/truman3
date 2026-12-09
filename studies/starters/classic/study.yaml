@@ -23,6 +23,7 @@ platform:
     saving: true
     ads: true
     messages: true
+    search: true
   trending:
     - { tag: aldercreek5k, note: 310 posts }
     - { tag: potluck }

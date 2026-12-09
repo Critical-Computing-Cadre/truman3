@@ -1994,6 +1994,10 @@ const EVENT_NOTES: Record<string, string> = {
     "They pressed a chip above their notifications to see one kind (`filter`: replies, reactions, follows, or moderation), or all of them again.",
   "decor.pressed":
     "They pressed something that's only for show, such as Marketplace or Help. `key` names it, `label` is what it said, and `page` is where they were. All they saw was a note that it isn't available right now.",
+  "search.submitted":
+    "They searched. `query` is what they typed, `tab` is the tab they were on, and the counts are how many of each the search found.",
+  "search.result_opened":
+    "They opened something from search results. `kind` and `key` say what, and `rank` is its place in the list, from 1.",
   "content.link_opened":
     "They clicked the link on a post. Whether the other site opened isn't something Truman can see.",
   "content.revealed":

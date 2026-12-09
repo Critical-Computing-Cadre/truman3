@@ -201,6 +201,13 @@ export const FEATURES = {
     version: 2,
     events: ["decor.pressed"],
   },
+  search: {
+    name: "Search",
+    description:
+      "The search box finds the posts, people and communities someone could already see, and each search is recorded.",
+    version: 1,
+    events: ["search.submitted", "search.result_opened"],
+  },
   ads: {
     name: "Ads",
     description:
