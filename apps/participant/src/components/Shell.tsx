@@ -307,15 +307,28 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
           ),
         }
       : null,
-    // A search goes to that word's hashtag page, the one place there is to look something up.
-    onSearch: flow.features.hashtags
+    // With search on, a search goes to the search page, except a #word, which still goes to its
+    // hashtag page when hashtags are on. With it off, a search goes to that word's hashtag page,
+    // the one place there is to look something up.
+    onSearch: flow.features.search
       ? (words) => {
-          const tag = words.split(/\s+/)[0]?.replace(/^#/, "").toLowerCase();
-          if (tag) {
-            navigate({ to: "/tags/$tag", params: { tag } });
+          if (words.startsWith("#") && flow.features.hashtags) {
+            const tag = words.split(/\s+/)[0]?.replace(/^#/, "").toLowerCase();
+            if (tag) {
+              navigate({ to: "/tags/$tag", params: { tag } });
+              return;
+            }
           }
+          navigate({ to: "/search", search: { q: words, tab: "top" } });
         }
-      : undefined,
+      : flow.features.hashtags
+        ? (words) => {
+            const tag = words.split(/\s+/)[0]?.replace(/^#/, "").toLowerCase();
+            if (tag) {
+              navigate({ to: "/tags/$tag", params: { tag } });
+            }
+          }
+        : undefined,
     messages: flow.features.messages
       ? {
           unread: unreadMessages,

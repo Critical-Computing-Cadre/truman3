@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import type { FeedResponse, LayoutKey } from "@truman3/core";
-import { Avatar, useFeature, usePlatform } from "@truman3/ui";
+import { Avatar, SearchBox, useFeature, usePlatform } from "@truman3/ui";
 import { get, post } from "../api.ts";
 import { PostCard } from "../components/PostCard.tsx";
 import { PostGrid } from "../components/PostGrid.tsx";
@@ -177,9 +177,18 @@ function ExploreGrid() {
  */
 export function ExplorePage() {
   const gridOn = useFeature("exploreGrid");
+  const searchOn = useFeature("search");
   return (
     <div className="mx-auto max-w-xl space-y-3 sm:space-y-4">
       <h1 className="p-3 pb-0 text-lg font-semibold sm:p-0">Explore</h1>
+      {/* A phone's top bar has no room for the box, and its search tab comes here. */}
+      {searchOn && (
+        <SearchBox
+          placeholder="Search"
+          className="px-3 sm:px-0 lg:hidden"
+          inputClassName="rounded-full bg-white shadow-sm"
+        />
+      )}
       <div className="space-y-3 px-3 sm:px-0">
         <ExploreCards />
       </div>

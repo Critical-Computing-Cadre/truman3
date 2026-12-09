@@ -26,6 +26,7 @@ import { PilotPage } from "./pages/PilotPage.tsx";
 import { PostPage } from "./pages/PostPage.tsx";
 import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { RulesPage, SitePage } from "./pages/RulesPage.tsx";
+import { SearchPage } from "./pages/SearchPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { SpacePage, SpacesPage } from "./pages/SpacesPage.tsx";
 import { StreamsPage } from "./pages/StreamsPage.tsx";
@@ -156,6 +157,21 @@ const tagRoute = createRoute({
   component: TagPage,
 });
 
+const searchRoute = createRoute({
+  getParentRoute: () => gateRoute,
+  path: "/search",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { q: string; tab: "top" | "posts" | "people" | "spaces" } => ({
+    q: typeof search.q === "string" ? search.q.slice(0, 100) : "",
+    tab:
+      search.tab === "posts" || search.tab === "people" || search.tab === "spaces"
+        ? search.tab
+        : "top",
+  }),
+  component: SearchPage,
+});
+
 const placeRoute = createRoute({
   getParentRoute: () => gateRoute,
   path: "/places/$place",
@@ -212,6 +228,7 @@ const router = createRouter({
       modLogRoute,
       exploreRoute,
       tagRoute,
+      searchRoute,
       placeRoute,
       spaceModLogRoute,
       profileRoute,
