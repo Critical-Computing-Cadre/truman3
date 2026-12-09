@@ -104,6 +104,7 @@ A platform is built from features that a study turns on or off, for everyone or 
 | Decision points for adaptive designs, where what someone does decides their next condition   | Production | 55     |
 | Questions in the feed, asked at a moment a study chooses                                     | Production | 89     |
 | Feed ranking a study sets, kept fast under load                                              | Production | 69     |
+| A number of posts to reply to before someone can finish the feed, with a count as they go    | Staging    | 126    |
 
 ## A cast that acts
 

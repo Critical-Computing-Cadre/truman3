@@ -210,8 +210,15 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
 
   // Content written for a feature that's off in a condition never shows there, which is easy to miss
   // when features differ between conditions.
+  const feedStep = settings.flow.find((step) => step.step === "feed");
+  const minRepliedPosts = feedStep?.step === "feed" ? feedStep.minRepliedPosts : undefined;
   for (const arm of settings.conditions.arms) {
     const on = featuresFor(settings, arm.key);
+    if (minRepliedPosts !== undefined && !on.comments) {
+      warning(
+        `The feed step asks for replies to ${minRepliedPosts} posts, but comments are off in "${arm.key}", so people there can't reach it and stay until the study ends.`,
+      );
+    }
     const applies = (item: { conditions: string[] }) =>
       item.conditions.length === 0 || item.conditions.includes(arm.key);
     const hidden = study.comments.filter(applies).length;

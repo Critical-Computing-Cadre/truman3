@@ -337,6 +337,16 @@ describe("content for a feature that's off", () => {
     expect(found).toContain('Comments are off in "b", so 1 written comments won\'t show there.');
   });
 
+  it("warns that people can't reach a reply minimum where comments are off", () => {
+    const flow = [{ step: "feed", minRepliedPosts: 3 }];
+    const withMinimum = { ...withFeaturesOff({ comments: false }), flow };
+    const warned =
+      'The feed step asks for replies to 3 posts, but comments are off in "b", so people there can\'t reach it and stay until the study ends.';
+    expect(messages(study({ settings: withMinimum }))).toContain(warned);
+    const everywhere = messages(study({ settings: { ...withFeaturesOff({}), flow } }));
+    expect(everywhere.filter((message) => message.includes("asks for replies"))).toEqual([]);
+  });
+
   it("warns that scripted reactions won't happen", () => {
     const found = messages(
       study({

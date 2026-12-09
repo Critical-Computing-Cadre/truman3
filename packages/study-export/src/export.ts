@@ -1953,6 +1953,8 @@ const ORDER_NOTES: [string, string][] = [
 
 /** What an event means, where its name doesn't say enough. */
 const EVENT_NOTES: Record<string, string> = {
+  "flow.step_completed":
+    "They finished a step of the study's flow. In the payload: `step` is which. Leaving a feed step with a reply minimum, `repliedPosts` is how many different posts they'd replied to (ADR 126).",
   "messages.opened":
     "They opened their conversation with target_actor. Messages from them before this count as read.",
   "content.reposted":

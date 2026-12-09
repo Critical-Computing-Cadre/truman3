@@ -204,3 +204,15 @@ test("two researchers can't overwrite each other's settings without knowing", as
   await firstContext.close();
   await secondContext.close();
 });
+
+test("the reply minimum only takes a whole number of posts (ADR 126)", async ({ page }) => {
+  await openSettings(page);
+  const flow = page.getByRole("region", { name: "Study flow" });
+  const minimum = flow.getByLabel("Posts someone has to reply to before finishing");
+  await expect(minimum).toHaveAttribute("min", "1");
+  await expect(minimum).toHaveAttribute("step", "1");
+  // The finish time next to it still takes any amount from zero.
+  const time = flow.getByLabel("When someone may choose to finish (minutes)");
+  await expect(time).toHaveAttribute("min", "0");
+  await expect(time).toHaveAttribute("step", "any");
+});

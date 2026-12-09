@@ -47,6 +47,8 @@ The study's length in days is on the **Feed** card. Once it has passed, a partic
 
 To let people leave earlier, fill in **When someone may choose to finish (minutes)** on **The feed** step. If you leave it blank, they stay until the study ends.
 
+To have people reply to some posts before they can leave, fill in **Posts someone has to reply to before finishing**. A count at the top of every page shows how many different posts they've replied to, and a larger **Finish** button appears there once they reach the number. Several replies on one post count once, a reply to a reply counts toward the post at the top of the thread, and replies on their own posts don't count. If you also set a time, they need both. The study's length still moves everyone on, whether they reached the number or not. Comments have to be on for people to reply, so Truman warns you if they're off in a condition. When someone finishes, the number they reached is in your data, on their `flow.step_completed` event. In `study.yaml`, this is `minRepliedPosts` on the feed step.
+
 ## Debriefing
 
 Truman has no special debriefing step. Instead, you have two places to put one:

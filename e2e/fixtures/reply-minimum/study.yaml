@@ -1,0 +1,14 @@
+schemaVersion: 1
+slug: reply-minimum-e2e
+title: Reply minimum
+site: { name: Townsquare }
+length: { days: 2 }
+entry: { idParam: PROLIFIC_PID, idLabel: ID, source: test }
+conditions:
+  assignment: { method: uniform }
+  arms: [{ key: main }]
+platform: { style: mixed, template: classic }
+feed: { ranker: chronological }
+media: { baseUrl: "https://cdn.example.com/m" }
+# Reply to two different posts before finishing (ADR 126).
+flow: [{ step: feed, minRepliedPosts: 2 }, { step: exit }]

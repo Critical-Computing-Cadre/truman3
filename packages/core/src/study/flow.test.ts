@@ -61,4 +61,29 @@ describe("canLeaveFeed", () => {
   it("can be allowed right away", () => {
     expect(canLeaveFeed({ step: "feed", finishAfterMinutes: 0 }, 0)).toBe(true);
   });
+
+  it("waits for a reply minimum, however long they've been there", () => {
+    const step = { step: "feed", minRepliedPosts: 6 } as const;
+    expect(canLeaveFeed(step, 0, 5)).toBe(false);
+    expect(canLeaveFeed(step, DAY, 5)).toBe(false);
+    expect(canLeaveFeed(step, 0, 6)).toBe(true);
+    expect(canLeaveFeed(step, 0, 7)).toBe(true);
+  });
+
+  it("needs both the time and the reply minimum when a study sets both", () => {
+    const step = { step: "feed", finishAfterMinutes: 10, minRepliedPosts: 2 } as const;
+    expect(canLeaveFeed(step, 10 * 60_000, 1)).toBe(false);
+    expect(canLeaveFeed(step, 9 * 60_000, 2)).toBe(false);
+    expect(canLeaveFeed(step, 10 * 60_000, 2)).toBe(true);
+  });
+});
+
+describe("a reply minimum and the study's length", () => {
+  it("still moves people on when the time is up, whether they reached it or not", () => {
+    const withMinimum = settings([{ step: "feed", minRepliedPosts: 6 }, { step: "exit" }]);
+    expect(currentFlowStep(withMinimum, 0, 2 * DAY)).toMatchObject({
+      position: 1,
+      step: { step: "exit" },
+    });
+  });
 });

@@ -17,7 +17,7 @@ import {
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { feedSettingsFor } from "@truman3/feed";
 import { deleteParticipant } from "@truman3/study-import";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { deleteCookie } from "hono/cookie";
 import { actionMetaSchema } from "../actions/request.ts";
 import { findVisibleContent } from "../actions/routes.ts";
@@ -45,6 +45,11 @@ const flowStateSchema = z.object({
   pageText: z.string().nullable(),
   /** On the feed step, whether they can choose to finish now. */
   canFinish: z.boolean(),
+  /**
+   * On a feed step with a reply minimum (ADR 126): how many different posts they've replied to,
+   * and how many it asks for. Absent otherwise.
+   */
+  replies: z.object({ replied: z.number(), required: z.number() }).optional(),
   /**
    * In a shared world that hasn't started (ADR 67): how many have joined, how many it's for, and
    * when it starts at the latest. Absent once it's started, or in a world of one.
@@ -301,6 +306,36 @@ const linkValues = ({ participantId, externalId }: PersonContext) => ({
   externalId,
 });
 
+/**
+ * How many different posts they've replied to, for a reply minimum (ADR 126). Each reply counts
+ * toward the post at the top of its thread, once per post, and not when that post is their own.
+ * Replies held for review count, since they did reply, and so do ones a moderator took down
+ * afterwards. Ones they deleted themselves are gone, so they don't.
+ */
+async function countRepliedPosts(
+  db: Database | Transaction,
+  context: PersonContext,
+): Promise<number> {
+  const [row] = await db.execute<{ total: number }>(sql`
+    with recursive thread as (
+      select id, parent_id, author_actor_id, kind
+      from content
+      where world_id = ${context.worldId}
+        and study_version_id = ${context.studyVersionId}
+        and author_actor_id = ${context.actorId}
+        and kind = 'comment'
+      union
+      select above.id, above.parent_id, above.author_actor_id, above.kind
+      from thread
+      join content above on above.id = thread.parent_id
+    )
+    select count(distinct id)::int as total
+    from thread
+    where parent_id is null and kind = 'post' and author_actor_id <> ${context.actorId}
+  `);
+  return row?.total ?? 0;
+}
+
 /** Finishing is final (ADR 9): they're marked completed, and every session stops working. */
 async function finishStudy(
   tx: Transaction,
@@ -344,8 +379,19 @@ async function advance(
   }
 
   // A feed step they've reached the end of gets skipped by currentFlowStep, so this is only early.
-  if (step?.step === "feed" && !canLeaveFeed(step, elapsedMs)) {
-    return { outcome: "conflict", message: "It's not time to finish yet." };
+  const repliedPosts =
+    step?.step === "feed" && step.minRepliedPosts !== undefined
+      ? await countRepliedPosts(db, context)
+      : undefined;
+  if (step?.step === "feed" && !canLeaveFeed(step, elapsedMs, repliedPosts)) {
+    const missing = (step.minRepliedPosts ?? 0) - (repliedPosts ?? 0);
+    return {
+      outcome: "conflict",
+      message:
+        missing > 0
+          ? `Reply to ${missing} more ${missing === 1 ? "post" : "posts"} before finishing.`
+          : "It's not time to finish yet.",
+    };
   }
 
   const isLast = position >= settings.flow.length - 1;
@@ -365,7 +411,7 @@ async function advance(
 
     await recordEvent(tx, {
       type: "flow.step_completed",
-      payload: { step: step.step },
+      payload: { step: step.step, ...(repliedPosts === undefined ? {} : { repliedPosts }) },
       worldId: context.worldId,
       studyVersionId: context.studyVersionId,
       participantId: context.participantId,
@@ -437,6 +483,8 @@ export function createFlowRoutes({
           }
         : null;
     const feedSettings = feedSettingsFor(context.settings, context.conditionKey);
+    const required = step?.step === "feed" ? step.minRepliedPosts : undefined;
+    const replied = required === undefined ? undefined : await countRepliedPosts(db, context);
 
     return c.json(
       {
@@ -448,7 +496,8 @@ export function createFlowRoutes({
             : step?.step === "exit"
               ? (step.message ?? null)
               : null,
-        canFinish: step ? canLeaveFeed(step, elapsedMs) : false,
+        canFinish: step ? canLeaveFeed(step, elapsedMs, replied) : false,
+        ...(required === undefined ? {} : { replies: { replied: replied ?? 0, required } }),
         ...(waiting ? { waiting } : {}),
         ...(worldStop(context, clock()) === "paused" ? { paused: true } : {}),
         shared: context.worldMode === "shared",
