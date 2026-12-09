@@ -226,7 +226,8 @@ export function BeatsPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["draft", draftId] }),
   });
 
-  useLeaveWarning(text !== null && text !== (saved?.text ?? EXAMPLE));
+  // Once Save is pressed, leaving doesn't stop the save, so it doesn't need to ask.
+  useLeaveWarning(text !== null && text !== (saved?.text ?? EXAMPLE) && !save.isPending);
 
   if (!settings.data) {
     return null;

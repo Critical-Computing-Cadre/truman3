@@ -119,6 +119,8 @@ test("a researcher changes settings, and a new participant gets them", async ({
     "https://example.com/survey?pid=TEST_ID",
   );
   await flow.getByRole("button", { name: "Save changes" }).last().click();
+  // Saved before moving on: leaving with it unsaved would ask first.
+  await expect(flow.getByText("This section has unsaved changes.")).toHaveCount(0);
   await expect(exit.getByLabel("Where to send them at the end")).toHaveValue(
     "https://example.com/survey?pid={externalId}",
   );

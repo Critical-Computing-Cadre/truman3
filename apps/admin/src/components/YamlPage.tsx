@@ -56,7 +56,8 @@ export function YamlPage({
     onSuccess: () => client.invalidateQueries({ queryKey: ["draft", draftId] }),
   });
 
-  useLeaveWarning(text !== null && text !== (saved?.text ?? example));
+  // Once Save is pressed, leaving doesn't stop the save, so it doesn't need to ask.
+  useLeaveWarning(text !== null && text !== (saved?.text ?? example) && !save.isPending);
 
   if (!settings.data) {
     return null;

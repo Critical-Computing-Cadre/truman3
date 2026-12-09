@@ -204,10 +204,12 @@ function SaveBar({
 }) {
   const report = useContext(ReportUnsaved);
   const key = useId();
+  // Once Save is pressed, leaving doesn't stop the save, so it doesn't need to ask.
+  const unsaved = dirty && !saving;
   useEffect(() => {
-    report(key, dirty);
+    report(key, unsaved);
     return () => report(key, false);
-  }, [report, key, dirty]);
+  }, [report, key, unsaved]);
 
   return (
     // With unsaved edits it stays at the bottom of the screen, so it can be found from the top of
