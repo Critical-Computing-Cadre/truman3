@@ -24,8 +24,8 @@ test("a researcher describes a community to draft", async ({ page }, testInfo) =
   await page.getByRole("radio", { name: /Sample content/ }).check();
   await page.getByRole("radio", { name: /^Uniform/ }).check();
   await page.getByRole("button", { name: "Start the study" }).click();
-  await page.getByRole("link", { name: "Community" }).click();
-  await expect(page.getByRole("heading", { name: "Community" })).toBeVisible();
+  await page.getByRole("link", { name: "Written posts" }).click();
+  await expect(page.getByRole("heading", { name: "Written posts" })).toBeVisible();
 
   const draft = page.getByRole("button", { name: "Draft the community" });
   await expect(draft).toBeDisabled();
@@ -59,7 +59,7 @@ test("a researcher turns on a live community, and watches it on the Monitor page
   await page.getByRole("radio", { name: /Sample content/ }).check();
   await page.getByRole("radio", { name: /^Uniform/ }).check();
   await page.getByRole("button", { name: "Start the study" }).click();
-  await page.getByRole("link", { name: "Community" }).click();
+  await page.getByRole("link", { name: "Written posts" }).click();
 
   await page
     .getByLabel("What is this community, and what's it like?")

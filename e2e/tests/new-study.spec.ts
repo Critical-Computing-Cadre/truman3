@@ -74,7 +74,7 @@ test("someone builds a study from nothing, with no terminal, and a participant j
   await second.getByLabel("Name", { exact: true }).click();
   await expect(second.getByRole("alert")).toContainText("already has that username");
   await page.reload();
-  await expect(page.getByRole("heading", { name: /Cast of/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Cast/, level: 1 })).toBeVisible();
 
   // Removing someone who hasn't written anything works.
   await page
@@ -130,7 +130,8 @@ test("someone builds a study from nothing, with no terminal, and a participant j
 
   // The team can watch it without a terminal.
   await study.getByRole("link", { name: "Monitor and download" }).click();
-  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Monitor and download" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Where you are" })).toContainText(title);
   const conditions = page.getByRole("region", { name: "By condition" });
   await expect(conditions.getByRole("row", { name: /control/ })).toContainText("1");
   await expect(page.getByText("Active in the last 15 minutes")).toBeVisible();
@@ -314,7 +315,6 @@ test("a study can start with sample content for its kind of platform", async ({
     await page.getByRole("radio", { name: /Sample content for Forum/ }).check();
   });
   await expect(page.getByText("My sourdough finally has an open crumb").first()).toBeVisible();
-  await page.getByText("1 thing to check").click();
   await page.screenshot({ path: testInfo.outputPath("sample-forum.png"), fullPage: true });
 });
 
@@ -459,7 +459,7 @@ test("a researcher writes scenario tests, sees them run when a version is saved,
   await expect(page.getByRole("status").filter({ hasText: "No problems found." })).toBeVisible();
 
   await page.getByRole("link", { name: "Feed", exact: true }).click();
-  await page.getByRole("link", { name: "Tests" }).click();
+  await page.getByRole("link", { name: "Scenario tests" }).click();
   await expect(page.getByText("This study has no scenario tests yet.")).toBeVisible();
   const scenarios = page.getByLabel("Scenarios", { exact: true });
   // A mistake is caught as it's saved.

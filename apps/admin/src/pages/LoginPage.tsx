@@ -11,7 +11,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <label className="flex flex-col gap-1 font-medium">
       {label}
       {children}
-      {hint && <span className="text-sm font-normal text-stone-500">{hint}</span>}
+      {hint && <span className="text-sm font-normal text-stone-600">{hint}</span>}
     </label>
   );
 }
@@ -43,7 +43,11 @@ export function LoginPage() {
           <>
             <SignInForm />
             <p className="-mt-3 text-center text-sm">
-              <button type="button" className="underline" onClick={() => setMode("forgot")}>
+              <button
+                type="button"
+                className="inline-block py-1 underline"
+                onClick={() => setMode("forgot")}
+              >
                 Forgot your password?
               </button>
             </p>
@@ -61,7 +65,11 @@ export function LoginPage() {
             ) : (
               <>
                 New to Truman?{" "}
-                <button type="button" className="underline" onClick={() => setApplying(true)}>
+                <button
+                  type="button"
+                  className="inline-block py-1 underline"
+                  onClick={() => setApplying(true)}
+                >
                   Apply for your lab
                 </button>
               </>

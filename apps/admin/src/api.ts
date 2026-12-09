@@ -134,6 +134,7 @@ export interface TeamLimits {
 export interface TeamAi {
   canStore: boolean;
   keyHint: string | null;
+  hostKey: boolean;
   starterBudgetUsd: number | null;
   hostUsd: number;
   labUsd: number;

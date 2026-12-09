@@ -113,7 +113,7 @@ function CopyButton({
               onChange={(event) => setTypedSlug(event.target.value)}
               className="rounded border border-stone-300 px-2 py-1.5 font-normal"
             />
-            <span className="text-xs font-normal text-stone-500">
+            <span className="text-xs font-normal text-stone-600">
               Participants join at /join/{slug || "…"}. This can't change later.
             </span>
           </label>
@@ -192,7 +192,7 @@ export function LibraryPage() {
     <main className="page space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">
-          Library <span className="text-lg font-normal text-stone-500">({studies.length})</span>
+          Library <span className="text-lg font-normal text-stone-600">({studies.length})</span>
         </h1>
         <p className="text-stone-600">
           Studies other labs here have published, as they ran. Copy one into your lab to rerun it or

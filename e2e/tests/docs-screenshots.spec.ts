@@ -93,11 +93,11 @@ test("takes the guide's pictures", async ({ page, browser }, testInfo) => {
     if (index === 0) {
       await page.screenshot({ path: shot("builder") });
       await page.getByRole("link", { name: "Cast", exact: true }).click();
-      await expect(page.getByRole("heading", { name: /Cast of/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /^Cast/, level: 1 })).toBeVisible();
       await page.screenshot({ path: shot("cast") });
       await page.getByRole("link", { name: "Feed", exact: true }).click();
       await page.getByRole("link", { name: "Settings" }).click();
-      await expect(page.getByRole("heading", { name: /Settings for/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
       await page
         .getByRole("region", { name: "Conditions" })
         .screenshot({ path: shot("conditions") });

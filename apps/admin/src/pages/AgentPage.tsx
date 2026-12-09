@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { get, post } from "../api.ts";
+import { DraftCrumbs, PageHead } from "../components/PageHead.tsx";
 
 interface AgentRun {
   id: string;
@@ -44,7 +45,7 @@ const STOPPED: Record<string, string> = {
 function RunView({ run }: { run: AgentRun }) {
   return (
     <article className="card space-y-2 p-3 text-sm" data-testid="agent-run">
-      <p className="text-xs text-stone-500">
+      <p className="text-xs text-stone-600">
         Asked by {run.startedBy}, {new Date(run.startedAt).toLocaleString()}. {run.model}, $
         {run.costUsd.toFixed(2)} of ${run.budgetUsd.toFixed(2)}.
       </p>
@@ -54,7 +55,7 @@ function RunView({ run }: { run: AgentRun }) {
           // biome-ignore lint/suspicious/noArrayIndexKey: steps are only ever added to the end.
           <li key={index} className={step.error ? "text-rose-700" : "text-stone-700"}>
             <span className="font-mono text-xs">{step.tool}</span>{" "}
-            <span className="break-words text-xs text-stone-500">
+            <span className="break-words text-xs text-stone-600">
               {step.text.length > 200 ? `${step.text.slice(0, 200)}…` : step.text}
             </span>
           </li>
@@ -117,17 +118,18 @@ export function AgentPage() {
 
   return (
     <main className="page page-narrow space-y-4">
-      <h1 className="text-2xl font-semibold">Agent</h1>
-      <p className="text-sm text-stone-700">
-        Ask an agent to work on this draft: draft a whole study from a brief, or one job on it, like
-        writing personas or scenario tests. It checks its work, and what it writes is marked as
-        generated. It can't launch the study or reach participants; it recommends what to do next,
-        and you decide.
-      </p>
+      <PageHead
+        crumbs={<DraftCrumbs draftId={draftId} />}
+        title="Agent"
+        intro="Ask an agent to work on this draft: draft a whole study from a brief, or one job on it, like writing personas or scenario tests. It checks its work, and what it writes is marked as generated. It can't launch the study or reach participants; it recommends what to do next, and you decide."
+      />
 
       {state.data && !state.data.canRun ? (
         <p className="rounded bg-amber-50 p-3 text-sm">
-          {state.data.noModel ?? "An agent needs a Claude key."} An agent can't run until then.
+          {state.data.noModel ?? "An agent needs a Claude key."} An agent can't run until then.{" "}
+          <Link to="/lab" className="font-medium underline">
+            Add a key on Your lab
+          </Link>
         </p>
       ) : (
         <form onSubmit={submit} className="card space-y-2 p-3">
@@ -174,7 +176,7 @@ export function AgentPage() {
               Ask the agent
             </button>
             {state.data && (
-              <span className="text-xs text-stone-500">
+              <span className="text-xs text-stone-600">
                 Played by {state.data.model}. It stops at the budget.
               </span>
             )}

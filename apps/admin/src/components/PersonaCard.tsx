@@ -83,7 +83,7 @@ export function PersonaCard({
     <details className="border-t border-stone-200 pt-2">
       <summary className="cursor-pointer text-sm font-medium">
         Persona card{" "}
-        <span className="font-normal text-stone-500">
+        <span className="font-normal text-stone-600">
           {filled > 0 ? "(filled in)" : "(empty)"}: who {name} is when a model writes for them
         </span>
       </summary>

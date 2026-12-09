@@ -42,7 +42,7 @@ Going through a study by hand gets slow once it has a few paths. A scenario does
 
 Use them for the logic you care most about: Sam steps in by minute 10 in one condition, and never in the other.
 
-1. In the builder, press **Tests**. The page has an editor, with **How scenarios work** beside it.
+1. In the builder, press **Scenario tests**. The page has an editor, with **How scenarios work** beside it.
 2. Write the scenarios and press **Save scenarios**.
 3. Save a version. The tests run by themselves.
 4. On the **Studies** page, the result is beside the version, with what failed. **Run tests again** reruns them.

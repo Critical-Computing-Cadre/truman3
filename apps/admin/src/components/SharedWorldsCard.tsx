@@ -66,12 +66,12 @@ export function SharedWorldsCard({ studyId, canEdit }: { studyId: string; canEdi
             : ' To remove things, tick "Show a moderator tag on their name" for someone on the Cast page.')}
       </p>
       {content.length === 0 ? (
-        <p className="text-sm text-stone-500">Nobody has written anything yet.</p>
+        <p className="text-sm text-stone-600">Nobody has written anything yet.</p>
       ) : (
         <ul className="divide-y divide-stone-100 text-sm" data-testid="live-content">
           {content.map((item) => (
             <li key={item.id} className="space-y-1 py-2">
-              <p className="text-xs text-stone-500">
+              <p className="text-xs text-stone-600">
                 {KIND[item.kind]} by {item.author}
                 {item.outside ? " (an outside account)" : ""} in world{" "}
                 {worldNumber.get(item.worldId)}, {shortTime(item.at)}
@@ -82,7 +82,7 @@ export function SharedWorldsCard({ studyId, canEdit }: { studyId: string; canEdi
                 {item.body}
               </p>
               {item.removed ? (
-                <p className="text-xs text-stone-500">Removed</p>
+                <p className="text-xs text-stone-600">Removed</p>
               ) : (
                 canEdit &&
                 moderator &&

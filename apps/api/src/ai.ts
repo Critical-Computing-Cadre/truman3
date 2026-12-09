@@ -18,6 +18,13 @@ export interface ScopedWriter extends Writer {
   scoped(scope: AiScope): Promise<Writer>;
   /** Why this study can't use a model now, or null if it can. */
   whyNot(scope: AiScope): Promise<string | null>;
+  /** Whether this Truman has a Claude key of its own, which labs without one use. */
+  hostKey: boolean;
+}
+
+/** Whether a lab without its own key can use this Truman's. */
+export function hasHostKey(writer: Writer | null | undefined): boolean {
+  return Boolean(writer) && !(writer && "hostKey" in writer && writer.hostKey === false);
 }
 
 /**
@@ -255,7 +262,7 @@ export function createAi({
     return null;
   }
   const unscoped = host ?? refusing("there's no Claude key on this server");
-  return { ...unscoped, scoped, whyNot };
+  return { ...unscoped, scoped, whyNot, hostKey: Boolean(host) };
 }
 
 const outOfStarter = (budgetUsd: number) =>

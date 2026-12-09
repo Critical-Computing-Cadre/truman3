@@ -5,6 +5,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { download, get, post } from "../api.ts";
 import { ChristofCard } from "../components/ChristofCard.tsx";
 import { CommunityCard } from "../components/CommunityCard.tsx";
+import { Crumbs, StudyCrumbs } from "../components/PageHead.tsx";
 import { SharedWorldsCard } from "../components/SharedWorldsCard.tsx";
 
 const REFRESH_MS = 15_000;
@@ -160,7 +161,7 @@ function ExportCard({ studyId, monitor }: { studyId: string; monitor: Monitor })
           />
         </label>
       </div>
-      <p className="text-xs text-stone-500">
+      <p className="text-xs text-stone-600">
         These only change the summary. Every view stays in the full data. Blank counts them all.
       </p>
       {monitor.role === "owner" && (
@@ -172,7 +173,7 @@ function ExportCard({ studyId, monitor }: { studyId: string; monitor: Monitor })
           />
           <span>
             Include recruitment IDs{" "}
-            <span className="text-xs text-stone-500">
+            <span className="text-xs text-stone-600">
               Links study data to people, for things like paying bonuses. Don't share this file.
             </span>
           </span>
@@ -450,10 +451,13 @@ export function MonitorPage() {
 
   return (
     <main className="page space-y-4">
+      <Crumbs>
+        <StudyCrumbs title={monitor.title} />
+      </Crumbs>
       <div className="flex flex-wrap items-start gap-3">
         <div className="mr-auto">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold">{monitor.title}</h1>
+            <h1 className="text-2xl font-semibold">Monitor and download</h1>
             {monitor.liveVersion === null ? (
               <span className="badge">Not open to new participants</span>
             ) : (
@@ -508,7 +512,7 @@ export function MonitorPage() {
                 <td className={td}>
                   {monitor.enrolled > 0 ? percent(arm.enrolled / monitor.enrolled) : "-"}
                   {arm.expectedShare !== null && (
-                    <span className="text-stone-500"> ({percent(arm.expectedShare)})</span>
+                    <span className="text-stone-600"> ({percent(arm.expectedShare)})</span>
                   )}
                 </td>
                 <td className={td}>{arm.completed}</td>
@@ -543,7 +547,7 @@ export function MonitorPage() {
               />
             ))}
           </ul>
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-stone-600">
             Someone whose time has run out shows in the feed until they next visit.
           </p>
         </section>

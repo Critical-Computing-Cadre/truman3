@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useMatches } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type DraftInfo, get, type Researcher } from "../api.ts";
 import { guideFor } from "../guide-links.ts";
 import { Logo } from "./Logo.tsx";
+import { hasUnsavedChanges, LEAVE_QUESTION } from "./PageHead.tsx";
 
 /**
  * The frame every signed-in page sits in: a bar across the top that says where you are and who you
@@ -63,7 +64,7 @@ function Group({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <li className="contents md:block">
       {label && (
-        <p className="hidden px-2.5 pt-4 pb-1 text-xs font-semibold tracking-wide text-stone-500 uppercase md:block">
+        <p className="hidden px-2.5 pt-4 pb-1 text-xs font-semibold tracking-wide text-stone-600 uppercase md:block">
           {label}
         </p>
       )}
@@ -116,6 +117,7 @@ function StudyMenu({ draftId, here }: { draftId: string; here: string }) {
         to={`/drafts/$draftId${path}`}
         params={{ draftId }}
         activeOptions={{ exact: true }}
+        aria-current={here === `/drafts/$draftId${path}` ? "page" : undefined}
         className={item(here === `/drafts/$draftId${path}`)}
       >
         <Icon name={icon} />
@@ -130,25 +132,17 @@ function StudyMenu({ draftId, here }: { draftId: string; here: string }) {
           <Link
             to="/"
             activeOptions={{ exact: true }}
-            className={`${ITEM} text-stone-500 hover:bg-stone-100`}
+            className={`${ITEM} text-stone-600 hover:bg-stone-100`}
           >
             <Icon name="back" />
             Studies
           </Link>
         </li>
       </Group>
-      <li className="hidden border-b border-stone-200 px-2.5 pt-2 pb-3 md:block">
-        <p className="text-sm font-semibold break-words">{info.data?.title ?? " "}</p>
-        {info.data && (
-          <span className={`badge mt-1 ${info.data.closed ? "" : "badge-wait"}`}>
-            {info.data.closed ? "Saved as a version" : "Draft"}
-          </span>
-        )}
-      </li>
       <Group label="What's in it">
         {page("", "Feed", "feed")}
         {page("/cast", "Cast", "cast")}
-        {page("/community", "Community", "community")}
+        {page("/community", "Written posts", "community")}
         {conditions.some(({ features }) => features.stories) &&
           page("/stories", "Stories", "stories")}
         {conditions.some(({ features }) => features.spaces) && page("/spaces", "Spaces", "spaces")}
@@ -158,7 +152,7 @@ function StudyMenu({ draftId, here }: { draftId: string; here: string }) {
         {usesModeration(conditions) && page("/moderation", "Moderation", "moderation")}
       </Group>
       <Group label="Checking it">
-        {page("/scenarios", "Tests", "tests")}
+        {page("/scenarios", "Scenario tests", "tests")}
         {page("/personas", "Personas", "personas")}
       </Group>
       <Group label="Setting it up">
@@ -174,38 +168,114 @@ function LabMenu({ me, here }: { me: Researcher; here: string }) {
   return (
     <Group>
       <li>
-        <Link to="/" activeOptions={{ exact: true }} className={item(!elsewhere.includes(here))}>
+        <Link
+          to="/"
+          activeOptions={{ exact: true }}
+          aria-current={elsewhere.includes(here) ? undefined : "page"}
+          className={item(!elsewhere.includes(here))}
+        >
           <Icon name="studies" />
           Studies
         </Link>
       </li>
       <li>
-        <Link to="/library" className={item(here === "/library")}>
+        <Link
+          to="/library"
+          aria-current={here === "/library" ? "page" : undefined}
+          className={item(here === "/library")}
+        >
           <Icon name="library" />
           Library
         </Link>
       </li>
       <li>
-        <Link to="/lab" className={item(here === "/lab")}>
+        <Link
+          to="/lab"
+          aria-current={here === "/lab" ? "page" : undefined}
+          className={item(here === "/lab")}
+        >
           <Icon name="lab" />
           Your lab
         </Link>
       </li>
       <li>
-        <Link to="/tokens" className={item(here === "/tokens")}>
+        <Link
+          to="/tokens"
+          aria-current={here === "/tokens" ? "page" : undefined}
+          className={item(here === "/tokens")}
+        >
           <Icon name="agents" />
           Access for agents
         </Link>
       </li>
       {me.operator && (
         <li>
-          <Link to="/operator" className={item(here === "/operator")}>
+          <Link
+            to="/operator"
+            aria-current={here === "/operator" ? "page" : undefined}
+            className={item(here === "/operator")}
+          >
             <Icon name="labs" />
             Labs
           </Link>
         </li>
       )}
     </Group>
+  );
+}
+
+/**
+ * The menu: down the left on a wider screen, and on a phone a row that scrolls sideways. There, the
+ * page you're on is scrolled into view, and the edge fades while there's more to scroll to, so the
+ * pages past the edge aren't missed.
+ */
+function Menu({ label, here, children }: { label: string; here: string; children: ReactNode }) {
+  const row = useRef<HTMLElement>(null);
+  const [more, setMore] = useState({ before: false, after: false });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run again on each page, to scroll to it.
+  useEffect(() => {
+    const element = row.current;
+    if (!element) {
+      return;
+    }
+    const measure = () =>
+      setMore({
+        before: element.scrollLeft > 4,
+        after: element.scrollLeft + element.clientWidth < element.scrollWidth - 4,
+      });
+    const current = element.querySelector<HTMLElement>("[aria-current='page']");
+    if (current && element.scrollWidth > element.clientWidth) {
+      element.scrollLeft = current.offsetLeft - element.clientWidth / 2 + current.clientWidth / 2;
+    }
+    measure();
+    element.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      element.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, [here]);
+
+  const fade =
+    more.before && more.after
+      ? "[mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-2rem),transparent)]"
+      : more.after
+        ? "[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]"
+        : more.before
+          ? "[mask-image:linear-gradient(to_right,transparent,black_2rem)]"
+          : "";
+
+  return (
+    <nav
+      ref={row}
+      aria-label={label}
+      className={`shrink-0 overflow-x-auto border-b border-stone-200 bg-white md:w-56 md:overflow-x-visible md:border-r md:border-b-0 md:[mask-image:none] ${fade}`}
+    >
+      <ul className="flex gap-1 p-2 md:sticky md:top-0 md:block md:max-h-dvh md:space-y-0.5 md:overflow-y-auto md:p-3">
+        {children}
+      </ul>
+    </nav>
   );
 }
 
@@ -229,7 +299,29 @@ export function Frame({
   const initial = me.name.trim().charAt(0).toUpperCase() || "?";
 
   return (
-    <div className="min-h-dvh">
+    // Following a link in the app with unsaved changes on the page asks first.
+    <div
+      className="min-h-dvh"
+      onClickCapture={(event) => {
+        const link = (event.target as HTMLElement).closest("a[href]");
+        if (
+          link &&
+          !link.getAttribute("href")?.startsWith("#") &&
+          link.getAttribute("target") !== "_blank" &&
+          hasUnsavedChanges() &&
+          !window.confirm(LEAVE_QUESTION)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      <a
+        href="#content"
+        className="sr-only rounded-md bg-white px-3 py-2 text-sm font-medium focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50"
+      >
+        Skip to the page
+      </a>
       <header className="flex h-12 items-center gap-3 border-b border-stone-200 bg-white px-4 text-sm">
         <Link to="/" className="flex items-center gap-2 font-semibold">
           <Logo />
@@ -269,19 +361,12 @@ export function Frame({
       </header>
       {notice}
       <div className="md:flex md:min-h-[calc(100dvh-3rem)]">
-        <nav
-          aria-label={draftId ? "This study" : "Your lab"}
-          className="shrink-0 overflow-x-auto border-b border-stone-200 bg-white md:w-56 md:overflow-x-visible md:border-r md:border-b-0"
-        >
-          <ul className="flex gap-1 p-2 md:sticky md:top-0 md:block md:max-h-dvh md:space-y-0.5 md:overflow-y-auto md:p-3">
-            {draftId ? (
-              <StudyMenu draftId={draftId} here={here} />
-            ) : (
-              <LabMenu me={me} here={here} />
-            )}
-          </ul>
-        </nav>
-        <div className="min-w-0 flex-1">{children}</div>
+        <Menu label={draftId ? "This study" : "Your lab"} here={here}>
+          {draftId ? <StudyMenu draftId={draftId} here={here} /> : <LabMenu me={me} here={here} />}
+        </Menu>
+        <div id="content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+          {children}
+        </div>
       </div>
     </div>
   );

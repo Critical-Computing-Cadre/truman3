@@ -7,7 +7,7 @@ import { TemplateCards } from "../components/TemplateCards.tsx";
 
 const input = "rounded border border-stone-300 px-2 py-1.5 text-sm";
 const labelClass = "flex flex-col gap-1 text-sm font-medium";
-const hint = "text-xs font-normal text-stone-500";
+const hint = "text-xs font-normal text-stone-600";
 
 const toLinkName = (title: string) =>
   title
@@ -32,10 +32,10 @@ function PackChoice({
       <span className="flex items-baseline gap-2">
         <input type="radio" name="start" checked={chosen} onChange={onChoose} />
         <span className="font-medium">{pack.name}</span>
-        <span className="text-xs text-stone-500">{pack.team ?? "Available to everyone here"}</span>
+        <span className="text-xs text-stone-600">{pack.team ?? "Available to everyone here"}</span>
       </span>
       {pack.description && <p className="mt-1 text-sm text-stone-600">{pack.description}</p>}
-      <p className="mt-1 text-xs text-stone-500">
+      <p className="mt-1 text-xs text-stone-600">
         {pack.actors} people, {pack.posts} posts, {pack.comments} comments
       </p>
       {pack.imageUrls.length > 0 && (
@@ -85,7 +85,7 @@ function SampleChoice({
         Made-up people, posts, and pictures that use what this kind of platform has, to try it out
         or start from. It's copied in, so you can change or delete any of it.
       </p>
-      <p className="mt-1 text-xs text-stone-500">
+      <p className="mt-1 text-xs text-stone-600">
         {starter.actors} people, {starter.posts} posts, {starter.comments} comments
       </p>
       {starter.imageUrls.length > 0 && (
@@ -187,6 +187,12 @@ export function NewStudyPage() {
       </main>
     );
   }
+
+  const missing = [
+    !title.trim() && "a title",
+    !slug && "a link name",
+    fromBundle ? !bundle && "a bundle to load" : !assignment && "how people are assigned",
+  ].filter((thing): thing is string => Boolean(thing));
 
   return (
     <main className="page page-narrow">
@@ -363,37 +369,46 @@ export function NewStudyPage() {
           </fieldset>
         )}
 
-        <fieldset hidden={fromBundle} className="space-y-1">
-          <legend className="text-sm font-medium">How are people assigned to conditions?</legend>
-          <label className="flex items-baseline gap-2 text-sm">
-            <input
-              type="radio"
-              name="assignment"
-              required={!fromBundle}
-              checked={assignment === "uniform"}
-              onChange={() => setAssignment("uniform")}
-            />
-            <span>
-              Uniform{" "}
-              <span className={hint}>
-                Each person is assigned at random, so counts can drift apart.
-              </span>
-            </span>
-          </label>
-          <label className="flex items-baseline gap-2 text-sm">
-            <input
-              type="radio"
-              name="assignment"
-              checked={assignment === "blocked"}
-              onChange={() => setAssignment("blocked")}
-            />
-            <span>
-              Blocked{" "}
-              <span className={hint}>
-                Random within blocks, which keeps the counts close together.
-              </span>
-            </span>
-          </label>
+        <fieldset hidden={fromBundle} className="space-y-2">
+          <legend className="font-medium">How are people assigned to conditions?</legend>
+          <p className="text-sm text-stone-600">
+            Not sure? Blocked suits most studies: it keeps the number of people in each condition
+            close together as they arrive. There's no default, since it can't change once people
+            join.
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                [
+                  "blocked",
+                  "Blocked",
+                  "Random within blocks, which keeps the counts close together.",
+                ],
+                [
+                  "uniform",
+                  "Uniform",
+                  "Each person is assigned at random, so counts can drift apart.",
+                ],
+              ] as const
+            ).map(([value, name, about]) => (
+              <label
+                key={value}
+                className={`block cursor-pointer rounded-lg border bg-white p-3 ${assignment === value ? "border-primary ring-1 ring-primary" : "border-stone-200"}`}
+              >
+                <span className="flex items-baseline gap-2">
+                  <input
+                    type="radio"
+                    name="assignment"
+                    required={!fromBundle}
+                    checked={assignment === value}
+                    onChange={() => setAssignment(value)}
+                  />
+                  <span className="font-medium">{name}</span>
+                </span>
+                <p className="mt-1 text-sm text-stone-600">{about}</p>
+              </label>
+            ))}
+          </div>
         </fieldset>
 
         <label hidden={fromBundle} className="block space-y-1">
@@ -413,20 +428,29 @@ export function NewStudyPage() {
           />
         </label>
 
-        {start.error && (
-          <p role="alert" className="text-sm text-rose-700">
-            {start.error.message}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={
-            start.isPending || !title.trim() || !slug || (fromBundle ? !bundle : !assignment)
-          }
-          className="btn btn-primary px-4 py-2"
-        >
-          {start.isPending ? "Starting..." : fromBundle ? "Load the study" : "Start the study"}
-        </button>
+        {/* Kept in view at the bottom of the screen, with what's still needed, since the choices
+            above run long. */}
+        <div className="sticky bottom-0 space-y-2 border-t border-stone-200 bg-stone-100 py-3">
+          {start.error && (
+            <p role="alert" className="text-sm text-rose-700">
+              {start.error.message}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={start.isPending || missing.length > 0}
+              className="btn btn-primary px-4 py-2"
+            >
+              {start.isPending ? "Starting..." : fromBundle ? "Load the study" : "Start the study"}
+            </button>
+            {missing.length > 0 && (
+              <p className="text-sm text-stone-700" data-testid="still-needed">
+                Still needed: {missing.join(", ")}.
+              </p>
+            )}
+          </div>
+        </div>
       </form>
     </main>
   );

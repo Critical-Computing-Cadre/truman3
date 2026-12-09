@@ -43,7 +43,7 @@ test("a researcher sets a study up for CloudResearch, then SONA", async ({ page 
   await setup.getByRole("button", { name: "Make these changes in a draft" }).click();
 
   // The draft's Settings page has them, ready to save as a new version.
-  await expect(page.getByRole("heading", { name: /Settings for/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await expect(page.getByLabel("The link's name for their recruitment ID")).toHaveValue(
     "participantId",
   );

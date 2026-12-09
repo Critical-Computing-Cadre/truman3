@@ -10,6 +10,7 @@ import {
   type Simulations,
   type Transcript,
 } from "../api.ts";
+import { Crumbs, StudyCrumbs } from "../components/PageHead.tsx";
 
 const ACTION_NAMES: Record<string, [string, string]> = {
   like: ["like", "likes"],
@@ -134,7 +135,7 @@ function TranscriptView({ transcript }: { transcript: Transcript }) {
         {entries.map((entry) => (
           // Each look is at its own time.
           <li key={entry.at} className="border-t border-stone-100 pt-2">
-            <p className="text-xs text-stone-500">{time(entry.at)}</p>
+            <p className="text-xs text-stone-600">{time(entry.at)}</p>
             {entry.saw.length > 0 && (
               <ul className="text-stone-600">
                 {entry.saw.map((item, at) => (
@@ -145,7 +146,7 @@ function TranscriptView({ transcript }: { transcript: Transcript }) {
                 ))}
               </ul>
             )}
-            <p className={entry.did ? "text-stone-900" : "text-stone-500"}>
+            <p className={entry.did ? "text-stone-900" : "text-stone-600"}>
               {entry.did ?? "Did nothing."} <span className="italic">"{entry.why}"</span>
             </p>
           </li>
@@ -196,12 +197,11 @@ export function SimulatePage() {
 
   return (
     <div className="page space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">
-          Simulated participants in {title}, version {version}
-        </h1>
-      </div>
-      <p className="text-sm text-stone-500">
+      <Crumbs>
+        <StudyCrumbs title={`${title}, version ${version}`} />
+      </Crumbs>
+      <h1 className="text-2xl font-semibold">Simulated participants</h1>
+      <p className="text-sm text-stone-600">
         Made-up participants go through this version one after another, each in a world
         fast-forwarded through the study. <strong>At random</strong>, they like, comment, reply,
         repost, follow, post, and flag, which finds beats that never happen, or happen where they
@@ -368,7 +368,7 @@ export function SimulatePage() {
       {!latest && <p className="text-sm text-stone-600">No simulated participants yet.</p>}
       {latest && (
         <div className="space-y-3" data-testid="simulation">
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-stone-600">
             {latest.settings.personas
               ? `${latest.settings.personas.length} personas, with a $${(latest.settings.budgetUsd ?? 2).toFixed(2)} budget`
               : `${latest.settings.participants} participants at random, seed ${latest.settings.seed}`}

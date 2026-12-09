@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { type DraftSettings, get, post, send } from "../api.ts";
+import { Crumbs, StudyCrumbs } from "../components/PageHead.tsx";
 
 interface Recruiting {
   title: string;
@@ -169,11 +170,14 @@ export function RecruitPage() {
   const exitMatches = redirect ? data.exitRedirect === redirect : Boolean(data.exitRedirect);
 
   return (
-    <main className="page max-w-4xl space-y-4">
+    <main className="page page-narrow space-y-4">
+      <Crumbs>
+        <StudyCrumbs title={data.title} />
+      </Crumbs>
       <div>
         <h1 className="text-2xl font-semibold">Recruit participants</h1>
-        <p className="text-stone-600">
-          {data.title}, version {data.version}
+        <p className="text-sm text-stone-600">
+          Version {data.version}
           {data.live ? ", which is open to participants" : ", which isn't open to participants yet"}
           .
         </p>

@@ -93,7 +93,7 @@ async function buildStudy(browser: Browser, title: string) {
 
   // With no title yet, the builder says so, and doesn't stop anyone.
   await page.getByRole("button", { name: "New post here" }).click();
-  await page.getByText(/to check$/).click();
+  // A short list of things to check starts open.
   await expect(page.getByText(/Titles are on in "control", but 1 posts/)).toBeVisible();
   const post = page.locator("article").first();
   await post.getByRole("button", { name: /Title of this post/ }).click();

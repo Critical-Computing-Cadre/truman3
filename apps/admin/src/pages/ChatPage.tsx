@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { chatAsSeen, formatStreamTime, parseStreamTime } from "@truman3/core";
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { type DraftChat, type DraftInfo, get } from "../api.ts";
+import { Crumbs, DraftCrumbs } from "../components/PageHead.tsx";
 import { SavedCheckbox } from "../components/SavedCheckbox.tsx";
 import { type DraftEdits, SaveStatus, useDraftEdits, useDraftPresence } from "./DraftPage.tsx";
 
@@ -112,15 +113,15 @@ function LineRow({
         </button>
         <p className="min-w-0 flex-1 break-words">
           <span className="font-semibold">{author?.name ?? "Someone"}</span>
-          <span className="text-stone-500">: </span>
+          <span className="text-stone-600">: </span>
           {line.text}
           {line.removedAt !== null && (
-            <span className="ml-2 text-xs text-stone-500">
+            <span className="ml-2 text-xs text-stone-600">
               removed at {formatStreamTime(line.removedAt)}
             </span>
           )}
           {line.conditions.length > 0 && (
-            <span className="ml-2 text-xs text-stone-500">only {line.conditions.join(", ")}</span>
+            <span className="ml-2 text-xs text-stone-600">only {line.conditions.join(", ")}</span>
           )}
           {length > 0 && line.seconds > length && (
             <span className="ml-2 text-xs text-rose-700">
@@ -269,7 +270,7 @@ function Playback({
       className="h-72 overflow-y-auto rounded border border-stone-200 bg-white py-1 lg:h-full"
     >
       {seen.length === 0 && (
-        <li className="px-3 py-2 text-sm text-stone-500">Nothing has been said yet.</li>
+        <li className="px-3 py-2 text-sm text-stone-600">Nothing has been said yet.</li>
       )}
       {seen.map((line) => {
         const author = actors.find(({ id }) => id === line.actorId);
@@ -286,9 +287,9 @@ function Playback({
                 {author.badge}
               </span>
             )}
-            <span className="text-stone-500">: </span>
+            <span className="text-stone-600">: </span>
             {line.removed ? (
-              <span className="text-stone-500 italic">message removed by a moderator</span>
+              <span className="text-stone-600 italic">message removed by a moderator</span>
             ) : (
               <span className="break-words">{line.text}</span>
             )}
@@ -434,12 +435,16 @@ function Stage({
           <button
             type="submit"
             disabled={!text.trim() || !speaker || edits.create.isPending}
-            title={info.actors.length === 0 ? "Add someone to the cast first." : undefined}
             className="btn btn-primary"
           >
             Add a line at {formatStreamTime(at)}
           </button>
         </form>
+      )}
+      {info.actors.length === 0 && (
+        <p className="text-sm text-amber-900">
+          A line is said by someone in the cast, so add someone to the cast first.
+        </p>
       )}
       {problem && (
         <p role="alert" className="text-sm text-rose-700">
@@ -485,15 +490,15 @@ export function ChatPage() {
   return (
     <div className="page space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto">
-          <Link to="/drafts/$draftId" params={{ draftId }} className="text-sm underline">
-            Back to the feed
-          </Link>
+        <div className="mr-auto space-y-2">
+          <Crumbs>
+            <DraftCrumbs draftId={draftId} />
+          </Crumbs>
           <h1 className="text-2xl font-semibold">Chat for {stream.title}</h1>
         </div>
         {data.canEdit && <SaveStatus draftId={draftId} />}
       </div>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-stone-600">
         Lines the cast says beside {stream.authorName}'s stream, each at its moment. Move the video
         to a moment to see the chat as it would stand then, from the stream's start, and to add a
         line there. This plays what's written here. What beats do, such as answering a participant,
@@ -505,7 +510,7 @@ export function ChatPage() {
       <section aria-label="Every line" className="space-y-2">
         <h2 className="font-semibold">{lines.length === 1 ? "1 line" : `${lines.length} lines`}</h2>
         {lines.length === 0 ? (
-          <p className="rounded-lg bg-white p-6 text-center text-stone-500">
+          <p className="rounded-lg bg-white p-6 text-center text-stone-600">
             No lines yet. A stream with no chat has an empty one.
           </p>
         ) : (

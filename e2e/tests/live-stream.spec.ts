@@ -96,7 +96,7 @@ test("a participant finds a live channel, watches it as live, follows it, and ca
   await added.getByLabel("Said at").blur();
   await expect(added.getByText("after the video ends")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("chat-editor.png"), fullPage: true });
-  await page.getByRole("link", { name: "Back to the feed" }).click();
+  await page.getByRole("link", { name: "Feed", exact: true }).click();
   await expect(page.locator("article").first()).toBeVisible();
   await page.getByRole("button", { name: "Save as new version" }).click();
   await page.getByRole("button", { name: "Save version" }).click();

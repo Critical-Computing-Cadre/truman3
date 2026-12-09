@@ -69,7 +69,7 @@ function WaitingBeat({ studyId, item }: { studyId: string; item: Waiting }) {
           {item.action} by {item.actor ?? "?"}
         </span>
         {item.pilot && <span className="text-amber-700">test</span>}
-        <span className="ml-auto text-xs text-stone-500">
+        <span className="ml-auto text-xs text-stone-600">
           waiting since {shortTime(item.waitingSince)}
           {item.deadline && `, fallback at ${new Date(item.deadline).toLocaleTimeString()}`}
         </span>
@@ -77,7 +77,7 @@ function WaitingBeat({ studyId, item }: { studyId: string; item: Waiting }) {
       {item.note && <p className="text-xs text-stone-600">{item.note}</p>}
       {item.onText !== null && (
         <blockquote className="border-l-2 border-stone-300 pl-2 text-sm text-stone-700">
-          <span className="text-xs text-stone-500">On {item.onAuthor ?? "a post"}'s: </span>
+          <span className="text-xs text-stone-600">On {item.onAuthor ?? "a post"}'s: </span>
           {item.onText || "(no text)"}
         </blockquote>
       )}
@@ -188,7 +188,7 @@ export function ChristofCard({ studyId, canEdit }: { studyId: string; canEdit: b
           </button>
           {data.improvisers.length > 0 && (
             <fieldset className="flex flex-wrap gap-3">
-              <legend className="mb-1 text-xs text-stone-500">
+              <legend className="mb-1 text-xs text-stone-600">
                 Pause one person, and their beats use fallback lines:
               </legend>
               {data.improvisers.map((username) => (
@@ -223,12 +223,12 @@ export function ChristofCard({ studyId, canEdit }: { studyId: string; canEdit: b
               <li key={run.id} className="py-1.5">
                 <p className="flex flex-wrap gap-x-2">
                   <span className="font-mono">{run.beat}</span>
-                  <span className={run.status === "fired" ? "text-emerald-700" : "text-stone-500"}>
+                  <span className={run.status === "fired" ? "text-emerald-700" : "text-stone-600"}>
                     {run.status}
                   </span>
                   {run.actor && <span>by {run.actor}</span>}
                   {run.mode && (
-                    <span className="text-stone-500">
+                    <span className="text-stone-600">
                       {run.mode === "live"
                         ? `written by ${run.model}`
                         : run.mode === "rehearsed"
@@ -240,9 +240,9 @@ export function ChristofCard({ studyId, canEdit }: { studyId: string; canEdit: b
                     </span>
                   )}
                   {run.pilot && <span className="text-amber-700">test</span>}
-                  <span className="ml-auto text-xs text-stone-500">{shortTime(run.dueAt)}</span>
+                  <span className="ml-auto text-xs text-stone-600">{shortTime(run.dueAt)}</span>
                 </p>
-                {run.reason && <p className="text-xs text-stone-500">{run.reason}</p>}
+                {run.reason && <p className="text-xs text-stone-600">{run.reason}</p>}
                 {run.output && <p className="text-xs break-words">"{run.output}"</p>}
               </li>
             ))}

@@ -224,7 +224,7 @@ function TeamCard({ team }: { team: OperatorTeam }) {
         )}
       </div>
       {team.status !== "suspended" && (
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-stone-600">
           Suspending stops this lab's studies at once, for everyone in them, until it's reinstated.
         </p>
       )}

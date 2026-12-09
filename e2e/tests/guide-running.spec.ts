@@ -61,7 +61,8 @@ test("the guide's page on running a study can be followed as written", async ({
 
   // Monitor
   await study.getByRole("link", { name: "Monitor and download" }).click();
-  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Monitor and download" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Where you are" })).toContainText(title);
   for (const count of ["Joined", "In progress", "Finished", "Active in the last 15 minutes"]) {
     await expect(page.getByText(count, { exact: true }).first()).toBeVisible();
   }
@@ -71,7 +72,10 @@ test("the guide's page on running a study can be followed as written", async ({
   await expect(page.getByText("Photos to look at")).toHaveCount(0);
 
   // Recruit: beside the version's Launch or Stop button, then Prolific. Connecting an account is first.
-  await page.getByRole("link", { name: "Studies", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Your lab" })
+    .getByRole("link", { name: "Studies", exact: true })
+    .click();
   await study.getByRole("link", { name: "Recruit", exact: true }).click();
   await page.getByRole("radio", { name: /Prolific/ }).check();
   await page.getByRole("link", { name: "Recruit on Prolific" }).click();
@@ -80,7 +84,10 @@ test("the guide's page on running a study can be followed as written", async ({
   await expect(page.getByRole("button", { name: "Connect" })).toBeVisible();
 
   // Stop
-  await page.getByRole("link", { name: "Studies", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Your lab" })
+    .getByRole("link", { name: "Studies", exact: true })
+    .click();
   await study.getByRole("button", { name: "Stop new participants" }).click();
   await page
     .getByRole("dialog", { name: "Stop new participants" })

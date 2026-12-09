@@ -183,15 +183,16 @@ function TeamAiCard({ team }: { team: Researcher["teams"][number] }) {
   if (!ai.data) {
     return null;
   }
-  const { keyHint, starterBudgetUsd, hostUsd, labUsd, labLast30DaysUsd, canStore } = ai.data;
+  const { keyHint, hostKey, starterBudgetUsd, hostUsd, labUsd, labLast30DaysUsd, canStore } =
+    ai.data;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate();
   };
 
   return (
-    <section aria-label={`${team.name} Claude`} className="card flex flex-col gap-3 p-4">
-      <h3 className="font-semibold">Claude</h3>
+    <section aria-label={`${team.name} Claude`} className="card flex flex-col gap-3 p-4 text-sm">
+      <h2 className="text-lg font-semibold">Claude</h2>
       <p className="text-stone-700">
         Live writing, rehearsing lines, personas, and agents use Claude. Each call costs a little,
         and is counted here.
@@ -203,9 +204,11 @@ function TeamAiCard({ team }: { team: Researcher["teams"][number] }) {
         </p>
       ) : (
         <p>
-          {starterBudgetUsd === null
-            ? `Your lab uses this Truman's own key. ${dollars(hostUsd)} so far.`
-            : `Your lab is using its starter budget: ${dollars(hostUsd)} of ${dollars(starterBudgetUsd)} spent. Once it's gone, add your lab's own key to keep using Claude. Until then, studies use the fixed lines they were written with.`}
+          {!hostKey
+            ? "This Truman has no Claude key of its own, so nothing here can use Claude until your lab adds its key."
+            : starterBudgetUsd === null
+              ? `Your lab uses this Truman's own key. ${dollars(hostUsd)} so far.`
+              : `Your lab is using its starter budget: ${dollars(hostUsd)} of ${dollars(starterBudgetUsd)} spent. Once it's gone, add your lab's own key to keep using Claude. Until then, studies use the fixed lines they were written with.`}
         </p>
       )}
       {canStore && owner && (
@@ -222,7 +225,7 @@ function TeamAiCard({ team }: { team: Researcher["teams"][number] }) {
               className="rounded border border-stone-300 px-3 py-2 font-mono font-normal"
             />
           </label>
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-stone-600">
             Make one in the Claude Console, under API keys. It's stored encrypted, and nobody can
             read it back, not even here. Your lab pays Anthropic for what it uses.
           </p>
@@ -248,7 +251,7 @@ function TeamAiCard({ team }: { team: Researcher["teams"][number] }) {
         </form>
       )}
       {canStore && !owner && (
-        <p className="text-sm text-stone-500">Only your lab's owners can change its key.</p>
+        <p className="text-sm text-stone-600">Only your lab's owners can change its key.</p>
       )}
       {(save.error || remove.error) && (
         <p role="alert" className="text-sm text-rose-700">
@@ -413,7 +416,7 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
           <button type="submit" disabled={invite.isPending} className="btn btn-primary py-2">
             Send invitation
           </button>
-          <p className="w-full text-xs text-stone-500">
+          <p className="w-full text-xs text-stone-600">
             {ROLE_HELP[role]}. The link works for 7 days.
           </p>
         </form>

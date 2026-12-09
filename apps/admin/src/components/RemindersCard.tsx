@@ -91,7 +91,7 @@ export function RemindersCard({ studyId }: { studyId: string }) {
           <input type="checkbox" checked={on} onChange={(event) => setOn(event.target.checked)} />
           <span>
             <span className="font-medium">Send them automatically</span>{" "}
-            <span className="text-stone-500">
+            <span className="text-stone-600">
               Checked every 15 minutes, and sent with your Prolific connection.
             </span>
           </span>
@@ -116,7 +116,7 @@ export function RemindersCard({ studyId }: { studyId: string }) {
             onChange={(event) => setMessage(event.target.value)}
             className="rounded border border-stone-300 p-2 font-normal"
           />
-          <span className="text-xs font-normal text-stone-500">
+          <span className="text-xs font-normal text-stone-600">
             <code>{"{link}"}</code> becomes each person's own way back in. <code>{"{site}"}</code>{" "}
             becomes the site's name. Don't name the study's real purpose here if your study doesn't
             elsewhere.
@@ -151,7 +151,7 @@ export function RemindersCard({ studyId }: { studyId: string }) {
           </span>
         </div>
         {changed && (saved.due ?? 0) > 0 && (
-          <p className="text-xs text-stone-500">Save your changes before sending.</p>
+          <p className="text-xs text-stone-600">Save your changes before sending.</p>
         )}
       </form>
       {sendNow.data && (
@@ -167,7 +167,7 @@ export function RemindersCard({ studyId }: { studyId: string }) {
         </p>
       )}
       {saved.sent.length > 0 && (
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-stone-600">
           Sent lately: {saved.sent.map(({ day, people: count }) => `${day}: ${count}`).join(" · ")}
         </p>
       )}

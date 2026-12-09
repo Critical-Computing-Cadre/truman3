@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { get, send } from "../api.ts";
+import { Crumbs, StudyCrumbs } from "../components/PageHead.tsx";
 import { RemindersCard } from "../components/RemindersCard.tsx";
 
 const REFRESH_MS = 30_000;
@@ -355,7 +356,7 @@ function DraftCard({ studyId, state }: { studyId: string; state: StudyState }) {
         <div className="space-y-2">
           <p className="text-sm font-medium">What you expect of someone before paying them</p>
           <RulesFields rules={rules} onChange={setRules} />
-          <p className="text-xs text-stone-500">{RULES_HINT}</p>
+          <p className="text-xs text-stone-600">{RULES_HINT}</p>
         </div>
         <Problem error={create.error} />
         <button type="submit" className={primary} disabled={create.isPending}>
@@ -451,7 +452,7 @@ function RulesCard({ studyId, rules }: { studyId: string; rules: Rules }) {
     <section aria-label="Your rules" className={card}>
       <h2 className="font-semibold">What you expect before paying someone</h2>
       <RulesFields rules={value} onChange={setValue} />
-      <p className="text-xs text-stone-500">{RULES_HINT}</p>
+      <p className="text-xs text-stone-600">{RULES_HINT}</p>
       <Problem error={save.error} />
       <button
         type="button"
@@ -603,7 +604,7 @@ function SubmissionsCard({ studyId, state }: { studyId: string; state: StudyStat
               See what it costs
             </button>
           </div>
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-stone-600">
             Bonuses are in your study's currency, so 1.50 means 1.50, not 1.50 cents.
           </p>
           <Problem error={approve.error ?? setUp.error ?? pay.error} />
@@ -763,10 +764,10 @@ export function ProlificPage() {
 
   return (
     <main className="page space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Recruit on Prolific</h1>
-        {state.data && <p className="text-sm text-stone-600">{state.data.title}</p>}
-      </div>
+      <Crumbs>
+        <StudyCrumbs title={state.data?.title ?? "This study"} />
+      </Crumbs>
+      <h1 className="text-2xl font-semibold">Recruit on Prolific</h1>
       <Problem error={state.error} />
       {connection.data && <ConnectCard connection={connection.data} />}
       {state.data && connection.data?.connected && !state.data.link && (
