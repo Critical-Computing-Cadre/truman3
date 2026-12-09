@@ -446,6 +446,7 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
           />
           <PageBody>
             <main className="mx-auto max-w-[84rem] pb-16 sm:px-3 sm:pt-4">
+              {/* On every page while they're on the feed step, so Finish stays in reach (ADR 126). */}
               {flow.replies && (
                 <ReplyMinimum
                   replies={flow.replies}

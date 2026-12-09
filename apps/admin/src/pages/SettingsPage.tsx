@@ -125,19 +125,24 @@ function OptionalNumber({
   hint,
   value,
   onChange,
+  min = "0",
+  step = "any",
 }: {
   label: string;
   hint: string;
   value: number | undefined;
   onChange: (value: number | undefined) => void;
+  /** The smallest it takes, and how it steps. Leave out for zero or more, in any amount. */
+  min?: string;
+  step?: string;
 }) {
   return (
     <label className={labelClass}>
       {label}
       <input
         type="number"
-        min="0"
-        step="any"
+        min={min}
+        step={step}
         value={value ?? ""}
         onChange={(event) =>
           onChange(event.target.value === "" ? undefined : Number(event.target.value))
@@ -2036,6 +2041,8 @@ function FlowForm({
                     label="Posts someone has to reply to before finishing"
                     hint="A whole number of different posts. Blank asks for none. With a time above, they need both. The study's length still moves everyone on."
                     value={step.minRepliedPosts}
+                    min="1"
+                    step="1"
                     onChange={(minRepliedPosts) =>
                       setStep(index, withoutUndefined({ ...step, minRepliedPosts }) as Step)
                     }

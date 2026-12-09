@@ -12,9 +12,9 @@ Every change is a pull request with a plain-language summary and a note of how i
 | ----------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------- |
 | Checks            | Formatting and lint, with Biome                                                                      | Every file                     | `pnpm check`            |
 | Types             | TypeScript's type checker, over every package                                                        | Every package                  | `pnpm typecheck`        |
-| Unit tests        | Pure logic: study validation, feed assembly, schemas, the writer, and components                     | 1,023 tests in 90 files        | `pnpm test`             |
-| Integration tests | The API against a real Postgres and real file storage, each file in its own throwaway database       | 1,120 tests in 92 files        | `pnpm test:integration` |
-| Browser tests     | Playwright drives a real browser through whole studies and the admin app, at phone and desktop sizes | 186 tests in 43 files, 130 run | `pnpm test:e2e`         |
+| Unit tests        | Pure logic: study validation, feed assembly, schemas, the writer, and components                     | 1,024 tests in 91 files        | `pnpm test`             |
+| Integration tests | The API against a real Postgres and real file storage, each file in its own throwaway database       | 1,121 tests in 92 files        | `pnpm test:integration` |
+| Browser tests     | Playwright drives a real browser through whole studies and the admin app, at phone and desktop sizes | 188 tests in 43 files, 132 run | `pnpm test:e2e`         |
 | Built apps        | The same browser tests against production builds of the apps                                         | The same                       | `pnpm test:e2e:built`   |
 | Container         | Builds the API's container image and proves it starts and answers, with the limited database login   | One script                     | `pnpm check:container`  |
 | Scenario tests    | Each reference study's own tests: "a participant does this, then that should happen"                 | 4 studies                      | `pnpm study test`       |
@@ -66,7 +66,7 @@ Every workflow starts with no permissions, or read-only ones, and a job asks for
 
 ## Decision records
 
-A choice someone might later question gets a short record in [`docs/adr`](adr): the context, the decision, the alternatives considered, and the consequences. There are 126. They're written with the change that makes the decision, in the same pull request, and they aren't rewritten afterwards: a later change of mind gets a new record that says so.
+A choice someone might later question gets a short record in [`docs/adr`](adr): the context, the decision, the alternatives considered, and the consequences. There are 127. They're written with the change that makes the decision, in the same pull request, and they aren't rewritten afterwards: a later change of mind gets a new record that says so.
 
 ## Dependencies
 

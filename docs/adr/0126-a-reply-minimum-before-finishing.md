@@ -14,7 +14,7 @@ A feed step setting, `minRepliedPosts`, a whole number. On the builder's Setting
 - **Held replies count.** A reply that a moderation rule holds for review counts as soon as it's written. Whether it's shown is up to the rule, and that shouldn't decide whether someone can leave. So a reply the rule later takes down still counts. A reply someone deletes themselves doesn't.
 - **With a time.** A step that sets both needs both.
 - **The study's length still moves people on.** Once it has passed, people go on to the steps after the feed, whether they reached the number or not, as they do today. Nobody is stuck in the feed.
-- **What participants see.** A count at the top of the feed, such as "Replied to 2 of 6 required posts.", which a screen reader reads out when it changes. At the number, it says they can finish now, with a larger Finish button under it. With a minimum, that's the only Finish button: the small one at the top doesn't show. Finishing early is refused, saying how many more posts they need.
+- **What participants see.** A count at the top of every page of the participant site while they're on the feed step, including their profile, messages and notifications, such as "Replied to 2 of 6 required posts.", which a screen reader reads out when it changes. At the number, it says they can finish now, with a larger Finish button under it. With a minimum, that's the only Finish button: the small one at the top doesn't show. Finishing early is refused, saying how many more posts they need.
 - **What's recorded.** Each reply was already recorded, as `content.created`. When someone leaves a feed step with a minimum, `flow.step_completed` also has `repliedPosts`, the count at that moment.
 
 ## Alternatives
@@ -25,6 +25,7 @@ A feed step setting, `minRepliedPosts`, a whole number. On the builder's Setting
 - **Count only replies that are shown.** Then a moderation rule would change how long people stay, which mixes two manipulations in a study that compares conditions with different rules.
 - **A minimum for any action, such as likes or posts.** Nothing needs it yet. Others could follow the same shape if a study asks.
 - **Leave the count to the export.** It can be worked out from the replies, but the number at the moment someone left is easier to check against the rule, and doesn't need threads rebuilt.
+- **The count on the feed page only.** Finish would be out of reach on the other pages, and people would have to go back to the feed to see how many they'd done.
 - **A larger Finish button on every feed step that has one.** That would change how studies already running look. It's only where a minimum is set.
 - **Keep the small Finish button too.** Two buttons that do one thing.
 
