@@ -80,6 +80,17 @@ test("search finds a post and records opening it", async ({ page }, testInfo) =>
   // The search itself is recorded, with what it found.
   await expect.poll(async () => (await recorded(id, "search.submitted")).length).toBeGreaterThan(0);
 
+  // Acting on a result refetches the page's queries, and that is not another search.
+  await post.getByRole("button", { name: "Vote up" }).first().click();
+  await expect(post.getByRole("button", { name: "Vote up" }).first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.reload();
+  await expect(post).toHaveCount(1);
+  // Two: the search, and the switch to the Posts tab. Neither the vote nor the reload adds one.
+  expect(await recorded(id, "search.submitted")).toHaveLength(2);
+
   await post
     .getByRole("link", { name: /creek crossing/ })
     .first()

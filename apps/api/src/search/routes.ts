@@ -33,6 +33,8 @@ const searchRoute = createRoute({
     query: z.object({
       q: z.string().trim().min(1).max(MAX_SEARCH_LENGTH),
       tab: z.enum(TABS).default("top"),
+      /** One id per submission. A repeat of the same id is not recorded again. */
+      s: z.uuid().optional(),
     }),
   },
   responses: {
@@ -84,7 +86,7 @@ export function createSearchRoutes({
     if (!on("search")) {
       return c.json(featureOff, 403);
     }
-    const { q: query, tab } = c.req.valid("query");
+    const { q: query, tab, s: submission } = c.req.valid("query");
     const now = clock();
 
     // Posts go through the feed, so search shows nothing the feed wouldn't.
@@ -150,7 +152,7 @@ export function createSearchRoutes({
 
     await db.transaction(async (tx) => {
       await recordEvent(tx, {
-        ...participantEvent(context, now.toISOString(), crypto.randomUUID()),
+        ...participantEvent(context, now.toISOString(), submission ?? crypto.randomUUID()),
         type: "search.submitted",
         // Totals found, before the cap on top, whichever tab they were on.
         payload: { query, tab, posts: found.length, people: people.length, spaces: spaces.length },

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { MAX_SEARCH_LENGTH, type SearchResponse } from "@truman3/core";
 import { Avatar } from "@truman3/ui";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { flowQuery, get } from "../api.ts";
 import { PostCard } from "../components/PostCard.tsx";
 import { flushTracking, track } from "../tracking.ts";
@@ -18,7 +18,7 @@ const TABS: { key: Tab; label: string }[] = [
 
 /** What a search finds, among what this participant could already see. */
 export function SearchPage() {
-  const { q, tab: asked } = useSearch({ from: "/gate/search" });
+  const { q, tab: asked, s } = useSearch({ from: "/gate/search" });
   const navigate = useNavigate();
   const flow = useQuery(flowQuery);
   const spacesOn = flow.data?.features.spaces ?? false;
@@ -34,10 +34,24 @@ export function SearchPage() {
 
   // Each search is recorded by the API once, so a result stays as it was instead of being fetched
   // again when the window is focused.
+  // A direct visit has no id yet, so one is made and put in the address.
+  useEffect(() => {
+    if (q !== "" && s === "") {
+      void navigate({
+        to: "/search",
+        search: { q, tab: asked, s: crypto.randomUUID() },
+        replace: true,
+      });
+    }
+  }, [q, s, asked, navigate]);
+  // The API records each submission once by its id, so refetching this (after a like, say) is safe.
   const results = useQuery({
-    queryKey: ["search", q, tab],
-    queryFn: () => get<SearchResponse>(`/search?q=${encodeURIComponent(q)}&tab=${tab}`),
-    enabled: q !== "" && flow.data?.features.search === true,
+    queryKey: ["search", q, tab, s],
+    queryFn: () =>
+      get<SearchResponse>(
+        `/search?q=${encodeURIComponent(q)}&tab=${tab}&s=${encodeURIComponent(s)}`,
+      ),
+    enabled: q !== "" && s !== "" && flow.data?.features.search === true,
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
   });
@@ -49,7 +63,7 @@ export function SearchPage() {
   });
 
   const go = (nextQ: string, nextTab: Tab) =>
-    navigate({ to: "/search", search: { q: nextQ, tab: nextTab } });
+    navigate({ to: "/search", search: { q: nextQ, tab: nextTab, s: crypto.randomUUID() } });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = words.trim();
@@ -94,7 +108,7 @@ export function SearchPage() {
                   <li key={query}>
                     <Link
                       to="/search"
-                      search={{ q: query, tab: "top" }}
+                      search={{ q: query, tab: "top", s: crypto.randomUUID() }}
                       className="block py-1.5 underline-offset-2 hover:underline"
                     >
                       {query}

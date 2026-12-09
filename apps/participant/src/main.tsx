@@ -162,12 +162,14 @@ const searchRoute = createRoute({
   path: "/search",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { q: string; tab: "top" | "posts" | "people" | "spaces" } => ({
+  ): { q: string; tab: "top" | "posts" | "people" | "spaces"; s: string } => ({
     q: typeof search.q === "string" ? search.q.slice(0, 100) : "",
     tab:
       search.tab === "posts" || search.tab === "people" || search.tab === "spaces"
         ? search.tab
         : "top",
+    // Names this submission, so asking for it again isn't recorded as another search.
+    s: typeof search.s === "string" && /^[0-9a-f-]{36}$/i.test(search.s) ? search.s : "",
   }),
   component: SearchPage,
 });

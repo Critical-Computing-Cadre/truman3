@@ -246,6 +246,17 @@ describe("search", () => {
     expect((await call(cookie, "GET", "/search/recent")).status).toBe(403);
   });
 
+  it("records a submission once, however often it is asked for", async () => {
+    const { slug, versionId } = await study();
+    const cookie = await join(slug);
+    const id = randomUUID();
+    await search(cookie, `?q=bake&s=${id}`);
+    await search(cookie, `?q=bake&s=${id}`);
+    expect(await searchEvents(versionId)).toHaveLength(1);
+    await search(cookie, `?q=bake&s=${randomUUID()}`);
+    expect(await searchEvents(versionId)).toHaveLength(2);
+  });
+
   it("records each search with the totals found", async () => {
     const { slug, versionId } = await study();
     await search(await join(slug), "?q=bake");

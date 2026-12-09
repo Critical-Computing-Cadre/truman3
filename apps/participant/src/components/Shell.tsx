@@ -319,7 +319,7 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
               return;
             }
           }
-          navigate({ to: "/search", search: { q: words, tab: "top" } });
+          navigate({ to: "/search", search: { q: words, tab: "top", s: crypto.randomUUID() } });
         }
       : flow.features.hashtags
         ? (words) => {
