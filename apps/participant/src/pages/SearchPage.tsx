@@ -5,7 +5,7 @@ import { Avatar } from "@truman3/ui";
 import { type FormEvent, useState } from "react";
 import { flowQuery, get } from "../api.ts";
 import { PostCard } from "../components/PostCard.tsx";
-import { track } from "../tracking.ts";
+import { flushTracking, track } from "../tracking.ts";
 
 type Tab = "top" | "posts" | "people" | "spaces";
 
@@ -58,8 +58,11 @@ export function SearchPage() {
     }
   };
   /** Rank counts from 1 within the list the result is in. */
-  const opened = (kind: "post" | "person" | "space", key: string, rank: number) =>
+  const opened = (kind: "post" | "person" | "space", key: string, rank: number) => {
     track({ type: "search.result_opened", payload: { query: q, kind, key, rank } });
+    // Sent now, since opening a result is the point someone leaves the page.
+    flushTracking();
+  };
 
   const data = results.data;
   const posts = data?.posts ?? [];
