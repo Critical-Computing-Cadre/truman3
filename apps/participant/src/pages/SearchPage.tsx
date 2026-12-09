@@ -5,6 +5,7 @@ import { Avatar } from "@truman3/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import { flowQuery, get } from "../api.ts";
 import { PostCard } from "../components/PostCard.tsx";
+import { newId } from "../ids.ts";
 import { flushTracking, track } from "../tracking.ts";
 
 type Tab = "top" | "posts" | "people" | "spaces";
@@ -39,7 +40,7 @@ export function SearchPage() {
     if (q !== "" && s === "") {
       void navigate({
         to: "/search",
-        search: { q, tab: asked, s: crypto.randomUUID() },
+        search: { q, tab: asked, s: newId() },
         replace: true,
       });
     }
@@ -55,15 +56,17 @@ export function SearchPage() {
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
   });
+  // Recent searches are shown whenever the box is empty, including after clearing it.
+  const empty = words.trim() === "";
   const recent = useQuery({
     queryKey: ["search", "recent"],
     queryFn: () => get<{ queries: string[] }>("/search/recent"),
-    enabled: q === "" && flow.data?.features.search === true,
+    enabled: empty && flow.data?.features.search === true,
     staleTime: 0,
   });
 
   const go = (nextQ: string, nextTab: Tab) =>
-    navigate({ to: "/search", search: { q: nextQ, tab: nextTab, s: crypto.randomUUID() } });
+    navigate({ to: "/search", search: { q: nextQ, tab: nextTab, s: newId() } });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = words.trim();
@@ -98,7 +101,7 @@ export function SearchPage() {
           className="w-full rounded-full bg-white px-4 py-2 text-sm shadow-sm outline-none placeholder:text-stone-500"
         />
       </form>
-      {q === "" ? (
+      {empty ? (
         <section aria-label="Recent searches" className="space-y-1 px-3 sm:px-0">
           {recent.data && recent.data.queries.length > 0 && (
             <>
@@ -108,7 +111,7 @@ export function SearchPage() {
                   <li key={query}>
                     <Link
                       to="/search"
-                      search={{ q: query, tab: "top", s: crypto.randomUUID() }}
+                      search={{ q: query, tab: "top", s: newId() }}
                       className="block py-1.5 underline-offset-2 hover:underline"
                     >
                       {query}

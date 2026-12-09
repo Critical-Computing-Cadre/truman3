@@ -36,14 +36,15 @@ async function recorded(externalId: string, type: string) {
 
 /**
  * The box that looks something up. On a wide screen it's in the top bar. A phone's top bar has no
- * room for it, so there the search page's own box stands in.
+ * room for it, so there a button in the top bar opens the search page, and its own box is used.
  */
 async function topBox(page: Page) {
   const box = page.getByRole("searchbox", { name: "Search", exact: true });
   if (await box.isVisible()) {
     return box;
   }
-  await page.goto(`${app}/search`);
+  await page.locator('[data-bar="top"]').getByRole("link", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/\/search/);
   return page.getByRole("searchbox", { name: "Search words" });
 }
 
@@ -103,6 +104,15 @@ test("search finds a post and records opening it", async ({ page }, testInfo) =>
   // Nothing found says so.
   await page.goto(`${app}/search?q=zzzzqqqq`);
   await expect(page.getByText('No results for "zzzzqqqq"')).toBeVisible();
+
+  // With nothing searched for, the page lists what they searched for lately, newest first.
+  await page.goto(`${app}/search`);
+  const recent = page.getByRole("region", { name: "Recent searches" }).getByRole("link");
+  await expect(recent).toHaveText(["zzzzqqqq", "creek crossing north loop"]);
+  // Only blanks in the address is the same as nothing.
+  await page.goto(`${app}/search?q=%20%20`);
+  await expect(recent).toHaveText(["zzzzqqqq", "creek crossing north loop"]);
+  await expect(page.getByText("Search isn't working right now.")).toHaveCount(0);
 });
 
 test("a study without search keeps the old box", async ({ page }, testInfo) => {

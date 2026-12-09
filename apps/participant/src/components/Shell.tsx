@@ -22,6 +22,7 @@ import {
 } from "@truman3/ui";
 import { useEffect, useRef } from "react";
 import { type FlowState, get, meQuery, post } from "../api.ts";
+import { newId } from "../ids.ts";
 import { useLive } from "../live.ts";
 import { flushTracking, track } from "../tracking.ts";
 import { NewPostDialog } from "./NewPostDialog.tsx";
@@ -319,7 +320,7 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
               return;
             }
           }
-          navigate({ to: "/search", search: { q: words, tab: "top", s: crypto.randomUUID() } });
+          navigate({ to: "/search", search: { q: words, tab: "top", s: newId() } });
         }
       : flow.features.hashtags
         ? (words) => {
@@ -329,6 +330,14 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
             }
           }
         : undefined,
+    // Where a layout has no room for the box, as on a phone, an icon opens the search page.
+    searchPage: flow.features.search
+      ? (className, children) => (
+          <Link to="/search" search={{ q: "", tab: "top", s: "" }} className={className}>
+            {children}
+          </Link>
+        )
+      : undefined,
     messages: flow.features.messages
       ? {
           unread: unreadMessages,

@@ -163,7 +163,8 @@ const searchRoute = createRoute({
   validateSearch: (
     search: Record<string, unknown>,
   ): { q: string; tab: "top" | "posts" | "people" | "spaces"; s: string } => ({
-    q: typeof search.q === "string" ? search.q.slice(0, 100) : "",
+    // Only blanks is nothing to search for, the same as an empty box.
+    q: typeof search.q === "string" ? search.q.trim().slice(0, 100) : "",
     tab:
       search.tab === "posts" || search.tab === "people" || search.tab === "spaces"
         ? search.tab

@@ -4,6 +4,7 @@ import {
   Decor,
   MessagesDock,
   SearchBox,
+  SearchButton,
   SmallPrint,
   useChrome,
   useDecor,
@@ -114,6 +115,8 @@ export function ClassicHeader({ renderBrand, home, links, action }: PageHeaderPr
               ))}
           </div>
           <div className="ml-auto flex items-center justify-end gap-2 md:ml-0 md:w-80">
+            {/* Where there's no room for the box, a button opens the search page. */}
+            <SearchButton className={`${ROUND} lg:hidden`} />
             {decor && (
               <Decor id="menu" iconOnly className={`${ROUND} hidden md:flex`}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5">

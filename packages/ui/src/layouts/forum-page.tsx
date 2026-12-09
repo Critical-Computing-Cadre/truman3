@@ -6,6 +6,7 @@ import {
   Decor,
   MessagesDock,
   SearchBox,
+  SearchButton,
   SmallPrint,
   useChrome,
   useDecor,
@@ -77,6 +78,8 @@ export function ForumHeader({ renderBrand, home, links, action }: PageHeaderProp
             inputClassName="rounded-full bg-stone-100 py-2.5 focus:bg-white focus:ring-2 focus:ring-accent"
           />
           <span className="ml-auto flex items-center gap-1 md:ml-0">
+            {/* On a phone there's no room for the box, so a button opens the search page. */}
+            <SearchButton className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-stone-100 md:hidden" />
             {links.map(({ key, render }) => (
               <span key={key} className="hidden md:contents">
                 {render(
