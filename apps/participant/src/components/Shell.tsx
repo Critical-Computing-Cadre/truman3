@@ -431,7 +431,8 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
             })}
             links={ICON_LAYOUTS.includes(flow.layout) ? links.map(withIcon) : links}
             action={
-              flow.canFinish ? (
+              // With a reply minimum, the larger Finish under the count is the only one (ADR 126).
+              flow.canFinish && !flow.replies ? (
                 <button
                   type="button"
                   onClick={() => finish.mutate()}
@@ -445,6 +446,15 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
           />
           <PageBody>
             <main className="mx-auto max-w-[84rem] pb-16 sm:px-3 sm:pt-4">
+              {flow.replies && (
+                <ReplyMinimum
+                  replies={flow.replies}
+                  canFinish={flow.canFinish}
+                  finishing={finish.isPending}
+                  error={finish.error?.message}
+                  onFinish={() => finish.mutate()}
+                />
+              )}
               {(warnings.data?.warnings ?? []).map((warning) => (
                 <div key={warning.id} className="mb-3">
                   <WarningNotice warning={warning} onAcknowledge={(id) => acknowledge.mutate(id)} />
@@ -491,5 +501,50 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
         </div>
       </ChromeProvider>
     </PlatformProvider>
+  );
+}
+
+/**
+ * How many posts they've replied to, on a feed step with a reply minimum (ADR 126), and a larger
+ * Finish once they may leave. The count is a status, so a screen reader says when it changes.
+ */
+function ReplyMinimum({
+  replies,
+  canFinish,
+  finishing,
+  error,
+  onFinish,
+}: {
+  replies: { replied: number; required: number };
+  canFinish: boolean;
+  finishing: boolean;
+  error: string | undefined;
+  onFinish: () => void;
+}) {
+  return (
+    <section
+      data-testid="reply-minimum"
+      className="mb-3 border-y border-stone-200 bg-white p-3 text-sm sm:rounded-lg sm:border"
+    >
+      <p role="status">
+        Replied to {replies.replied} of {replies.required} required posts.
+        {canFinish ? " You can finish now." : ""}
+      </p>
+      {canFinish && (
+        <button
+          type="button"
+          onClick={onFinish}
+          disabled={finishing}
+          className="mt-3 w-full rounded bg-accent-fill px-5 py-3 text-base font-semibold text-on-accent sm:w-auto"
+        >
+          Finish
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-rose-700">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

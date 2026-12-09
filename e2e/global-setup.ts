@@ -183,6 +183,15 @@ export default async function globalSetup() {
   if (classicStories.status === "failed") {
     throw new Error(classicStories.issues.map((issue) => issue.message).join("\n"));
   }
+  const replyMinimum = await importStudyFolder(
+    database.db,
+    storage,
+    path.join(import.meta.dirname, "fixtures/reply-minimum"),
+    { launch: true },
+  );
+  if (replyMinimum.status === "failed") {
+    throw new Error(replyMinimum.issues.map((issue) => issue.message).join("\n"));
+  }
   const messages = await importStudyFolder(
     database.db,
     storage,

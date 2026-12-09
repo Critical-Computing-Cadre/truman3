@@ -2023,14 +2023,24 @@ function FlowForm({
                 </>
               )}
               {step.step === "feed" && (
-                <OptionalNumber
-                  label="When someone may choose to finish (minutes)"
-                  hint="Blank keeps them here until the study ends."
-                  value={step.finishAfterMinutes}
-                  onChange={(finishAfterMinutes) =>
-                    setStep(index, withoutUndefined({ ...step, finishAfterMinutes }) as Step)
-                  }
-                />
+                <>
+                  <OptionalNumber
+                    label="When someone may choose to finish (minutes)"
+                    hint="Blank keeps them here until the study ends."
+                    value={step.finishAfterMinutes}
+                    onChange={(finishAfterMinutes) =>
+                      setStep(index, withoutUndefined({ ...step, finishAfterMinutes }) as Step)
+                    }
+                  />
+                  <OptionalNumber
+                    label="Posts someone has to reply to before finishing"
+                    hint="A whole number of different posts. Blank asks for none. With a time above, they need both. The study's length still moves everyone on."
+                    value={step.minRepliedPosts}
+                    onChange={(minRepliedPosts) =>
+                      setStep(index, withoutUndefined({ ...step, minRepliedPosts }) as Step)
+                    }
+                  />
+                </>
               )}
               {step.step === "exit" && (
                 <>

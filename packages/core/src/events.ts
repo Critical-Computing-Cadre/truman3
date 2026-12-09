@@ -25,7 +25,14 @@ export const eventPayloadSchemas = {
     label: z.string().max(80),
     page: z.string().max(200),
   }),
-  "flow.step_completed": z.strictObject({ step: z.string() }),
+  /**
+   * `repliedPosts` is how many different posts they'd replied to when they left a feed step with a
+   * reply minimum (ADR 126). It's only there for that step.
+   */
+  "flow.step_completed": z.strictObject({
+    step: z.string(),
+    repliedPosts: z.number().int().nonnegative().optional(),
+  }),
   "flow.exited": z.strictObject({ outcome: z.string() }),
   /** `crosspostOf` is the post a crosspost came from. */
   "content.created": z.strictObject({

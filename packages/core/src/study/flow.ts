@@ -30,11 +30,19 @@ export function currentFlowStep(
   return { step: settings.flow[effective] ?? null, position: effective };
 }
 
-/** Whether a participant may choose to leave the feed step yet. */
-export function canLeaveFeed(step: FlowStep, elapsedMs: number): boolean {
+/**
+ * Whether a participant may choose to leave the feed step yet. A step with neither a time nor a
+ * reply minimum keeps them there until the study ends. With both, they need both (ADR 126).
+ */
+export function canLeaveFeed(step: FlowStep, elapsedMs: number, repliedPosts = 0): boolean {
+  if (step.step !== "feed") {
+    return false;
+  }
+  if (step.finishAfterMinutes === undefined && step.minRepliedPosts === undefined) {
+    return false;
+  }
   return (
-    step.step === "feed" &&
-    step.finishAfterMinutes !== undefined &&
-    elapsedMs >= step.finishAfterMinutes * 60_000
+    elapsedMs >= (step.finishAfterMinutes ?? 0) * 60_000 &&
+    repliedPosts >= (step.minRepliedPosts ?? 0)
   );
 }

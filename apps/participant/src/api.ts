@@ -73,6 +73,8 @@ export interface FlowState {
   position: number;
   pageText: string | null;
   canFinish: boolean;
+  /** On a feed step with a reply minimum (ADR 126): how many posts they've replied to, of how many. */
+  replies?: { replied: number; required: number };
   platformStyle: "photo" | "text" | "mixed";
   commentBox: "open" | "onReply";
   theme: "light" | "dark" | "device";

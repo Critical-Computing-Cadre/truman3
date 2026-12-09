@@ -69,7 +69,7 @@ Whatever your study used is frozen with its version, so you can write your metho
 | `world.joined`                                       | They took a place in a world made for the study, and through which join link                                                              |
 | `app.opened`, `app.closed`                           | They opened or closed the phone app, with how long it was open                                                                            |
 | `push.permission`, `push.sent`, `push.opened`        | Whether they allowed notifications, each one sent to their phone, and each one they opened the app from                                   |
-| `flow.step_completed`                                | They finished a step such as consent                                                                                                      |
+| `flow.step_completed`                                | They finished a step such as consent. Leaving a feed with a reply minimum, the payload's `repliedPosts` is the count                      |
 | `notifications.filtered`                             | They pressed a chip above their notifications to see one kind. `filter` says which                                                        |
 | `decor.pressed`                                      | They pressed something that's only for show, such as Marketplace. `key` and `label` say what, and `page` where                            |
 

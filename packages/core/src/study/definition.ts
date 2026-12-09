@@ -263,6 +263,13 @@ const flowStepSchema = z.discriminatedUnion("step", [
     step: z.literal("feed"),
     /** When a participant may choose to move on. Leave out to keep them here until the study ends. */
     finishAfterMinutes: z.number().nonnegative().optional(),
+    /**
+     * How many different posts a participant has to reply to before they may move on (ADR 126). A
+     * reply counts toward the post at the top of its thread, once per post, and not toward their
+     * own posts. With `finishAfterMinutes` too, they need both. The study's length still moves
+     * everyone on, whether they reached it or not.
+     */
+    minRepliedPosts: z.number().int().positive().optional(),
   }),
   z.strictObject({
     step: z.literal("exit"),
