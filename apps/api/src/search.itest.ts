@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { SearchResponse } from "@truman3/core";
 import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
+import { exportStudy } from "@truman3/study-export";
 import { importStudyFolder } from "@truman3/study-import";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,20 +17,29 @@ let app: ReturnType<typeof createApp>;
 const storage = createStorage(storageConfigFromEnv());
 const dirs: string[] = [];
 
-const POSTS = `id,body,actor,time,condition
-bake,Bake sale Friday,ann,-5:00,
-b_only,Bake in b only,ann,-5:00,b
-later,Bake much later,ann,50:00,
-other,The moon is cheese,ann,-5:00,
-scrap,Scrap metal for sale,ann,-5:00,
+const POSTS = `id,body,actor,time,condition,space
+bake,Bake sale Friday,ann,-5:00,,
+b_only,Bake in b only,ann,-5:00,b,
+later,Bake much later,ann,50:00,,
+other,The moon is cheese,ann,-5:00,,
+scrap,Scrap metal for sale,ann,-5:00,,
+gambit,A bold gambit,cara,-5:00,,chess
+${[1, 2, 3, 4, 5, 6, 7].map((n) => `tulip${n},Tulip number ${n},cara,-${n}:00,,`).join("\n")}
 `;
+
+/** Arms a participant is assigned among. A weight of 0 means nobody lands there. */
+const EITHER = "[{ key: a }, { key: b }]";
+const ONLY_A = "[{ key: a }, { key: b, weight: 0 }]";
+const ONLY_B = "[{ key: a, weight: 0 }, { key: b }]";
 
 async function study({
   features = "{ search: true, spaces: true }",
   reactions = "",
+  arms = EITHER,
 }: {
   features?: string;
   reactions?: string;
+  arms?: string;
 } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "truman-search-"));
   dirs.push(dir);
@@ -44,7 +54,7 @@ length: { days: 5 }
 entry: { idParam: PID, idLabel: ID, source: test }
 conditions:
   assignment: { method: uniform }
-  arms: [{ key: a }, { key: b }]
+  arms: ${arms}
 platform: { style: text, template: shortPosts, features: ${features} }
 feed: { ranker: chronological }
 flow: [{ step: feed }, { step: exit }]
@@ -55,8 +65,11 @@ sam,Sam the Mod,,yes,
 cara,Cara,Loves a good scone,,
 dan,Dan Bakeman,,,b
 `,
-    "spaces.csv": "key,name,description\nbaking,Baking Club,Bread and cakes\nchess,Chess,Moves\n",
+    "spaces.csv":
+      "key,name,description,startsJoined\nbaking,Baking Club,Bread and cakes,yes\nchess,Chess,Moves,no\n",
     "posts.csv": POSTS,
+    "comments.csv":
+      "id,body,actor,postID,time\nyum,Save me one,cara,bake,-4:00\nme_too,Me too,ann,bake,-3:00\n",
     "removals.csv": "on,target,actor,time,reason,condition\npost,scrap,sam,-1:00,Rule 2,\n",
     ...(reactions ? { "reactions.csv": reactions } : {}),
   };
@@ -154,14 +167,48 @@ describe("search", () => {
   });
 
   it("never shows what the feed wouldn't", async () => {
+    const { slug, versionId } = await study({ arms: ONLY_A });
+    const cookie = await join(slug);
+    expect(await assignedTo(versionId)).toBe("a");
+    const ids = (await search(cookie, "?q=bake&tab=posts")).body.posts.map(({ id }) => id);
+    expect(ids).toEqual([await withId(versionId, "bake")]);
+    expect(ids).not.toContain(await withId(versionId, "later"));
+    expect(ids).not.toContain(await withId(versionId, "b_only"));
+    expect(ids).not.toContain(await withId(versionId, "other"));
+  });
+
+  it("finds a post for another condition only in that condition", async () => {
+    const { slug, versionId } = await study({ arms: ONLY_B });
+    const cookie = await join(slug);
+    expect(await assignedTo(versionId)).toBe("b");
+    const ids = (await search(cookie, "?q=bake&tab=posts")).body.posts.map(({ id }) => id);
+    expect(ids).toContain(await withId(versionId, "b_only"));
+  });
+
+  it("keeps a found post's comments, as the feed shows them", async () => {
     const { slug, versionId } = await study();
     const cookie = await join(slug);
-    const ids = (await search(cookie, "?q=bake&tab=posts")).body.posts.map(({ id }) => id);
-    expect(ids).not.toContain(await withId(versionId, "later"));
-    expect(ids.includes(await withId(versionId, "b_only"))).toBe(
-      (await assignedTo(versionId)) === "b",
+    const id = await withId(versionId, "bake");
+    const feed = (await (await call(cookie, "GET", "/feed")).json()) as {
+      posts: SearchResponse["posts"];
+    };
+    const inFeed = feed.posts.find((post) => post.id === id);
+    const found = (await search(cookie, "?q=bake&tab=posts")).body.posts.find(
+      (post) => post.id === id,
     );
-    expect(ids).not.toContain(await withId(versionId, "other"));
+    expect(inFeed?.commentCount).toBe(2);
+    expect(found?.commentCount).toBe(inFeed?.commentCount);
+    expect(found?.comments).toEqual(inFeed?.comments);
+  });
+
+  it("finds posts in a community the participant can see but hasn't joined", async () => {
+    const { slug, versionId } = await study();
+    const cookie = await join(slug);
+    const ids = (await search(cookie, "?q=gambit&tab=posts")).body.posts.map(({ id }) => id);
+    expect(ids).toEqual([await withId(versionId, "gambit")]);
+    // The home feed still shows only what they joined.
+    const feed = (await (await call(cookie, "GET", "/feed")).json()) as { posts: { id: string }[] };
+    expect(feed.posts.map((post) => post.id)).not.toContain(await withId(versionId, "gambit"));
   });
 
   it("finds a removed post only for its author", async () => {
@@ -189,7 +236,7 @@ describe("search", () => {
   });
 
   it("finds people by name, username and bio, within their condition", async () => {
-    const { slug, versionId } = await study();
+    const { slug } = await study({ arms: ONLY_A });
     const cookie = await join(slug);
     const names = async (q: string) =>
       (await search(cookie, `?q=${q}&tab=people`)).body.people.map(({ username }) => username);
@@ -197,8 +244,7 @@ describe("search", () => {
     expect(await names("cara")).toEqual(["cara"]);
     expect(await names("scone")).toEqual(["cara"]);
     expect(await names("cooking")).toEqual(["ann"]);
-    const inB = (await assignedTo(versionId)) === "b";
-    expect((await names("bakeman")).includes("dan")).toBe(inB);
+    expect(await names("bakeman")).toEqual([]);
     const found = (await search(cookie, "?q=ann&tab=people")).body.people[0];
     expect(found).toMatchObject({ name: "Ann Baker", bio: "Writes about cooking" });
   });
@@ -258,17 +304,55 @@ describe("search", () => {
   });
 
   it("records each search with the totals found", async () => {
-    const { slug, versionId } = await study();
+    const { slug, versionId } = await study({ arms: ONLY_B });
     await search(await join(slug), "?q=bake");
     const events = await searchEvents(versionId);
     expect(events).toHaveLength(1);
     expect(events[0]?.payload).toEqual({
       query: "bake",
       tab: "top",
-      posts: 1 + ((await assignedTo(versionId)) === "b" ? 1 : 0),
-      people: (await assignedTo(versionId)) === "b" ? 2 : 1,
+      posts: 2,
+      people: 2,
       spaces: 0,
     });
+  });
+
+  it("records only the posts it returns, and counts them all", async () => {
+    const { slug, versionId } = await study();
+    const cookie = await join(slug);
+    const [world] = await database.db
+      .select({ id: schema.worlds.id })
+      .from(schema.worlds)
+      .where(eq(schema.worlds.studyVersionId, versionId));
+    const impressionsOf = async () =>
+      (
+        await database.db
+          .select()
+          .from(schema.feedImpressions)
+          .where(eq(schema.feedImpressions.surface, "search"))
+          .orderBy(asc(schema.feedImpressions.shownAt))
+      ).filter(({ worldId }) => worldId === world?.id);
+
+    const top = await search(cookie, "?q=tulip");
+    expect(top.body.posts).toHaveLength(5);
+    let impressions = await impressionsOf();
+    expect(impressions).toHaveLength(1);
+    expect(
+      ((impressions[0]?.items ?? []) as { contentId: string }[]).map(({ contentId }) => contentId),
+    ).toEqual(top.body.posts.map(({ id }) => id));
+
+    const people = await search(cookie, "?q=tulip&tab=people");
+    expect(people.body.posts).toEqual([]);
+    const spaces = await search(cookie, "?q=tulip&tab=spaces");
+    expect(spaces.body.posts).toEqual([]);
+    impressions = await impressionsOf();
+    expect(impressions).toHaveLength(1);
+
+    expect((await searchEvents(versionId)).map(({ payload }) => payload)).toEqual([
+      { query: "tulip", tab: "top", posts: 7, people: 0, spaces: 0 },
+      { query: "tulip", tab: "people", posts: 7, people: 0, spaces: 0 },
+      { query: "tulip", tab: "spaces", posts: 7, people: 0, spaces: 0 },
+    ]);
   });
 
   it("lists recent searches newest first, without repeats", async () => {
@@ -281,6 +365,21 @@ describe("search", () => {
       queries: string[];
     };
     expect(recent.queries).toEqual(["six", "five", "four", "three", "one"]);
+  });
+
+  it("explains search's records in the codebook", async () => {
+    const { slug } = await study();
+    await search(await join(slug), "?q=moon");
+    const folder = mkdtempSync(path.join(tmpdir(), "truman-search-export-"));
+    dirs.push(folder);
+    await exportStudy(database.db, slug, folder);
+    const read = (file: string) => readFileSync(path.join(folder, file), "utf8");
+    expect(read("impressions.csv")).toContain(",search,");
+    const codebook = read("codebook.md");
+    expect(codebook).toMatch(/Where it was shown: .*, or search \(a search's results/);
+    expect(codebook).toContain(
+      "Each tab they switch to and each recent search they click is a new submission",
+    );
   });
 
   it("records the posts shown with surface search", async () => {

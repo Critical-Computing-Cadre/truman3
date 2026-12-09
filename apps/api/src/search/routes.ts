@@ -10,7 +10,7 @@ import {
 import { recordEvent, schema } from "@truman3/db";
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { participantEvent } from "../actions/request.ts";
-import { buildFeed, loadSpacesFor, pictureUrlOf } from "../feed/build.ts";
+import { buildFeedAndCount, loadSpacesFor, pictureUrlOf } from "../feed/build.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { participantFromRequest, realClock, theirEvents } from "../participants/session.ts";
 
@@ -89,11 +89,13 @@ export function createSearchRoutes({
     const { q: query, tab, s: submission } = c.req.valid("query");
     const now = clock();
 
-    // Posts go through the feed, so search shows nothing the feed wouldn't.
-    const found = await buildFeed({ db, mediaPublicUrl }, context, {
+    // Posts go through the feed, so search shows nothing the feed wouldn't. Only the posts it
+    // returns are recorded as shown: none on People or Communities, the first few on Top.
+    const found = await buildFeedAndCount({ db, mediaPublicUrl }, context, {
       now,
       surface: "search",
       search: query,
+      limit: tab === "top" ? TOP_POSTS : tab === "posts" ? undefined : 0,
     });
 
     const cast = await db
@@ -155,13 +157,13 @@ export function createSearchRoutes({
         ...participantEvent(context, now.toISOString(), submission ?? crypto.randomUUID()),
         type: "search.submitted",
         // Totals found, before the cap on top, whichever tab they were on.
-        payload: { query, tab, posts: found.length, people: people.length, spaces: spaces.length },
+        payload: { query, tab, posts: found.total, people: people.length, spaces: spaces.length },
       });
     });
 
     return c.json(
       {
-        posts: tab === "posts" ? found : tab === "top" ? found.slice(0, TOP_POSTS) : [],
+        posts: found.posts,
         people: tab === "people" ? people : tab === "top" ? people.slice(0, TOP_PEOPLE) : [],
         spaces: tab === "spaces" || tab === "top" ? spaces : [],
       },
