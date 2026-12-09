@@ -10,9 +10,13 @@ What a participant types is their data. It has to be in the export, and withdraw
 
 ## Decision
 
-**A feature, `search`.** It can be on or off for the study, or for one condition. Off, the box is only for show, as before. It's off in every template in `packages/core/src/features/templates.ts`, so studies that already exist behave the same. It's on in every starter in `studies/starters`, so new studies get it.
+**A feature, `search`.** It can be on or off for the study, or for one condition. Off, the box is only for show, as before. It's off in every template in `packages/core/src/features/templates.ts`, so studies that already exist behave the same. It's on in every starter in `studies/starters`, and in a study started without a pack in the builder, so new studies get it.
 
-**Posts go through the feed.** `GET /search` calls `buildFeed` with a `search` option (`surface: "search"`). The option adds one more test to the feed's own list of tests for a post, so visibility, conditions, bans, hidden posts, muting and the rest are the feed's. A post matches if its words, or its title when titles are on, match. Only posts match: comments and reposts aren't searched, and a repost of a matching post isn't a second result. A removed post leaves results, because its words are withheld from everyone but its author, and its author still finds it.
+**Posts go through the feed.** `GET /search` calls `buildFeed` with a `search` option (`surface: "search"`). The option adds one more test to the feed's own list of tests for a post, so visibility, conditions, bans, hidden posts, muting and the rest are the feed's. A post matches if its words, or its title when titles are on, match. Only posts match: comments and reposts aren't searched, and a repost of a matching post isn't a second result. A found post comes with its comments, as in the feed. A removed post leaves results, because its words are withheld from everyone but its author, and its author still finds it.
+
+Search looks in every community the participant can see, joined or not, as they could by browsing them. The home feed shows only joined ones, so search is the one list where that differs. A community for another condition stays out, as everywhere.
+
+Ads and the home pin still apply in results, as sponsored results do on real sites: an ad that matches is placed every so many posts, and a pinned post that matches is first.
 
 **Matching is in memory.** `matchesSearch` in `packages/core/src/search.ts` lowercases, takes accents off, and splits on anything that isn't a letter or digit. Every word searched for has to start some word in the text, in any order. "sale" finds "Sales up" but not "Wholesale", and "cafe" finds "Café". A search is up to 100 characters. The rows are the ones `buildFeed` has already loaded, so there's no index and no migration.
 
@@ -22,17 +26,17 @@ What a participant types is their data. It has to be in the export, and withdraw
 
 **Tabs.** Top, Posts, People and Communities (the last only with spaces on). Top shows the first 5 posts, the first 3 people, and all communities. The other tabs show everything found. There's no paging.
 
-**Hashtags.** A word starting with `#` still goes to its tag page when hashtags are on. Otherwise it's a search.
+**Hashtags.** A word starting with `#` still goes to its tag page when hashtags are on. Otherwise it's a search. That's all this version does for hashtags. There's no Hashtags tab of results.
 
-**Recording.** `search.submitted` carries the query, the tab, and how many posts, people and communities were found. Those are totals before the caps on Top, whatever tab was open. `search.result_opened` carries the query, the kind of result, and `rank`, counted from 1 within the list the result was in. On Top, posts and people rank separately. Both have no class in `EVENT_CLASSES` (`null`, like `page.viewed`) and a line in the codebook.
+**Recording.** `search.submitted` carries the query, the tab, and how many posts, people and communities were found. Those are totals before the caps on Top, whatever tab was open. Like the feed, search keeps a record of the posts it showed (`feed_impressions`, surface `search`), but only the posts on the tab that was open: the first 5 on Top, all of them on Posts, and none on People or Communities, where no post is shown. `buildFeed` takes a `limit` for this, and says how many there were before it. `search.result_opened` carries the query, the kind of result, and `rank`, counted from 1 within the list the result was in. On Top, posts and people rank separately. On a layout without post pages, such as the Classic starter, a post in the results has nothing to open, so there's never a `search.result_opened` of kind `post` there. Both have no class in `EVENT_CLASSES` (`null`, like `page.viewed`) and a line in the codebook.
 
 Each submission (pressing Enter, switching tab, or clicking a recent search) puts a new id, `s`, in the address. The API uses it as the event's `clientEventId`, so refetching or reloading the page doesn't record a second `search.submitted`. Going Back to an earlier search keeps its id and isn't recorded again. A search with no `s` gets a random id.
 
 A search in a paused or closed world is still recorded, the same as feed GETs record impressions: GETs aren't stopped by the world's state.
 
-**Recent searches.** When the box is empty the page lists the last 5 different queries, read from the participant's own `search.submitted` events. They aren't stored anywhere else. The words are only in events, and events are deleted by participant, so withdrawal deletes them and the export has them.
+**Recent searches.** Whenever the page's box is empty, whether it was opened with no query or the box was cleared, the page lists the last 5 different queries, read from the participant's own `search.submitted` events. They aren't stored anywhere else. The words are only in events, and events are deleted by participant, so withdrawal deletes them and the export has them.
 
-**Where the box is.** The top-bar box goes to the search page. On a phone, many layouts have no room for it in the top bar, so the Explore page has a box (shown only when `search` is on). That's the way in on a phone for layouts whose tabs lead to Explore, which exists when trending, who to follow, or the Explore grid is on.
+**Where the box is.** The top-bar box goes to the search page. On a phone, most layouts have no room for it in the top bar, so with `search` on, their phone top bar has a search button instead, which opens the search page with an empty box and the recent searches. Classic, Forum, Short posts, Photo, Video platform and Live stream all have it. Photo has no box on a wide screen either, so its rail has the button too, and Short posts' rail has it below the width where the box beside the posts fits. The Explore page also has a box when `search` is on. With `search` off, none of this is there.
 
 ## Alternatives considered
 
@@ -42,6 +46,9 @@ A search in a paused or closed world is still recorded, the same as feed GETs re
 - **A separate list of searchable posts.** It would go stale as posts are removed, banned and scheduled.
 - **Keeping queries in a table for recent searches.** A second place to delete on withdrawal.
 - **Search always on.** It would change studies that have already run and that deliberately had a box that did nothing.
+- **Search only joined communities, like the home feed.** A participant could then never find a post in a community they can see in the list but haven't joined, which isn't how search works on real sites.
+- **A Hashtags tab.** Results grouped by tag would be another list to rank and record. A `#word` already goes to its tag page, which is that list.
+- **Recording every matching post as shown.** Simpler, but the record would say a participant saw posts that were never on screen, on Top beyond the first 5 and on the People and Communities tabs.
 
 ## Consequences
 
@@ -51,5 +58,5 @@ A search in a paused or closed world is still recorded, the same as feed GETs re
 - A study can turn search off for one condition, and that condition's participants get a box that is only for show, which a study can use as a control.
 - The search box is only for show when `search` is off. The `decor` feature's description says so.
 - Comments and reposts can't be found. A study that needs that has to wait.
-- Short video has no search box, so search can't be reached there yet. On a phone, a layout with no Explore page and no box in its top bar has no way in either. Both need their own design.
+- Short video has no search box or button, so search can't be reached there yet. It needs its own design.
 - Results aren't ranked by match, so a post that matches strongly can sit below one that matches weakly if the ranker puts it there.
