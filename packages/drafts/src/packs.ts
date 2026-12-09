@@ -375,16 +375,21 @@ export async function startStudy(
           : { method: "uniform" },
       arms,
     },
+    // A study started from nothing gets search, as the starters have it (ADR 128).
     ...(contents
       ? {
           platform: contents.settings.platform,
           feed: contents.settings.feed,
           likes: contents.settings.likes,
         }
-      : {}),
+      : { platform: { style: "mixed", features: { search: true } } }),
     ...(template
       ? {
-          platform: { style: "mixed", ...contents?.settings.platform, template },
+          platform: {
+            style: "mixed",
+            ...(contents ? contents.settings.platform : { features: { search: true } }),
+            template,
+          },
           feed: {
             ...contents?.settings.feed,
             ...(TEMPLATES[template] as TemplateDefinition).feed,

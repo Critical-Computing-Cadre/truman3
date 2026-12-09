@@ -492,6 +492,26 @@ describe("starting a study from a template", () => {
     expect(after?.settings.platform).toMatchObject({ style: "text", template: "forum" });
   });
 
+  it("turns search on when no pack is used, with or without a template", async () => {
+    for (const template of [undefined, "forum"] as const) {
+      const { teamId, researcherId, slug } = await team();
+      const started = await startStudy(database.db, {
+        teamId,
+        researcherId,
+        slug,
+        title: "New study",
+        assignment: "uniform",
+        ...(template ? { template } : {}),
+      });
+      if ("problem" in started) {
+        throw new Error(started.message);
+      }
+      const draft = await loadDraft(database.db, started.draftId);
+      expect(draft?.settings.platform.features).toEqual({ search: true });
+      expect(draft?.settings.platform.template).toBe(template);
+    }
+  });
+
   it("takes a title on a post in the draft", async () => {
     const { teamId, researcherId, slug } = await team();
     const started = await startStudy(database.db, {
