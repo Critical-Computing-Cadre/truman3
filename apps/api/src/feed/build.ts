@@ -18,6 +18,7 @@ import {
   isFolded,
   layoutFor,
   linkDomain,
+  matchesSearch,
   type PostTag,
   type StudySettings,
   scriptedKarmaChange,
@@ -1337,6 +1338,11 @@ export interface BuildFeedOptions {
   explore?: boolean | undefined;
   /** Only posts this actor replied to, with only their replies, on their profile's Replies tab. */
   repliedBy?: string | undefined;
+  /**
+   * Only posts whose words, or title, match this search. A removed post is left out unless it's
+   * this person's own, which still shows them what they wrote.
+   */
+  search?: string | undefined;
 }
 
 /** Works out what a participant sees now, and records that it was shown. */
@@ -1360,6 +1366,7 @@ export async function buildFeed(
     taggedActorId,
     explore,
     repliedBy,
+    search,
   }: BuildFeedOptions,
 ): Promise<FeedPost[]> {
   const worldStartMs = context.worldStartedAt.getTime();
@@ -1496,12 +1503,19 @@ export async function buildFeed(
           .map((row) => postOf(row).id)
       : [],
   );
+  /** Only a first post is found, by its words or, on a platform with titles, its title. */
+  const matchesPost = (row: ContentRow, query: string) =>
+    !row.parentId &&
+    !row.repostOf &&
+    (matchesSearch(row.body, query) ||
+      (Boolean(row.title) && features.titles && matchesSearch(row.title as string, query)));
   const inScope = (row: ContentRow) =>
     !hiddenByBan(row, rowsById, bans, worldStartMs) &&
     repostShows(row) &&
     !mutedAway(row) &&
     (!row.adLabel || features.ads) &&
     (!tag || hasHashtag(postOf(row).body, tag)) &&
+    (!search || matchesPost(row, search)) &&
     (!place || postOf(row).place === place) &&
     (!taggedActorId ||
       postOf(row).taggedActorIds.includes(taggedActorId) ||
@@ -1651,6 +1665,13 @@ export async function buildFeed(
   const karmaOn = featureOn(context.settings, context.conditionKey, "karma");
   const removals = await loadRemovals(db, context, now);
   const labels = await loadLabels(db, context, now);
+  // A removed post stays out of results, as its words are withheld from everyone but its author.
+  if (search) {
+    feed.posts = feed.posts.filter(
+      ({ id }) =>
+        !removals.has(id) || (rowsById.get(id) as ContentRow).authorActorId === context.actorId,
+    );
+  }
 
   const contextNotes = await loadContextNotes(db, context, now, state.noteRatings);
   const shaped = await shapeFeedPosts({
