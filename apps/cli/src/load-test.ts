@@ -84,7 +84,13 @@ class Participant {
   buttonShowing = false;
   stopped = false;
   /** What the study turned on for them, from their flow. */
-  features: { titles?: boolean; votes?: boolean; likes?: boolean; search?: boolean } = {};
+  features: {
+    titles?: boolean;
+    votes?: boolean;
+    likes?: boolean;
+    search?: boolean;
+    postPages?: boolean;
+  } = {};
 
   readonly n: number;
 
@@ -300,7 +306,8 @@ class Participant {
           });
         }
       }
-      if (posts.length > 0 && Math.random() < 0.4) {
+      // Only where posts have pages of their own: elsewhere every request for one is refused.
+      if (this.features.postPages && posts.length > 0 && Math.random() < 0.4) {
         await this.openPost(posts);
       }
       if (this.features.search && Math.random() < 0.3) {
