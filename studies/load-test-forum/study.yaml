@@ -15,6 +15,6 @@ worlds: { size: 25, waitMinutes: 5 }
 platform:
   style: text
   template: forum
-  features: { spaces: false, crossposting: false }
+  features: { spaces: false, crossposting: false, search: true }
 feed: { ranker: hot, commentOrder: best, foldBelow: -3 }
 flow: [{ step: feed }, { step: exit }]
