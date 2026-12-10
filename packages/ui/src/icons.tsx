@@ -43,6 +43,13 @@ export const SearchIcon = (props: IconProps) => (
     <path d="m20 20-3.5-3.5" />
   </Icon>
 );
+/** For Explore where the study has search, which keeps the magnifying glass. */
+export const CompassIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m15.5 8.5-2 5-5 2 2-5z" />
+  </Icon>
+);
 export const HeartIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z" />
@@ -159,13 +166,15 @@ export function LinkIcon({
   className?: string;
   filled?: boolean;
 }) {
-  const { layout } = usePlatform();
+  const { layout, features } = usePlatform();
   const props = { ...(className ? { className } : {}), ...(filled ? { filled } : {}) };
   switch (name) {
     case "home":
       return <HomeIcon {...props} />;
     case "explore":
-      return <SearchIcon {...props} />;
+      // A magnifying glass, until the study has search: then that's search's icon, in the same bar
+      // on a phone, so Explore gets a compass as on photo apps. Studies without search look the same.
+      return features.search ? <CompassIcon {...props} /> : <SearchIcon {...props} />;
     case "notifications":
       // A heart on a photo app, where most of what's new is likes. A bell everywhere else.
       return layout === "photo" ? <HeartIcon {...props} /> : <BellIcon {...props} />;

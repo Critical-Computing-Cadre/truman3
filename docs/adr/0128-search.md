@@ -26,6 +26,10 @@ Ads and the home pin still apply in results, as sponsored results do on real sit
 
 **Tabs.** Top, Posts, People and Communities (the last only with spaces on). Top shows the first 5 posts, the first 3 people, and all communities. The other tabs show everything found. There's no paging.
 
+**Explore's icon.** Explore was drawn with a magnifying glass, which is now search's icon. On a phone, the search icon in the top bar would sit above an identical Explore icon in the bottom bar that does something else, and Photo's rail would show two. So where a study has search, Explore gets a compass, as photo apps draw it. Without search it keeps the magnifying glass, so launched studies look the same.
+
+**The box in the top bar empties after a search.** The search page has its own box with the words in it. Keeping them in the top bar too meant it went on showing the first search after more were made on the search page, and on every page after.
+
 **Hashtags.** A word starting with `#` still goes to its tag page when hashtags are on. Otherwise it's a search. That's all this version does for hashtags. There's no Hashtags tab of results.
 
 **Recording.** `search.submitted` carries the query, the tab, and how many posts, people and communities were found. Those are totals before the caps on Top, whatever tab was open. Like the feed, search keeps a record of the posts it showed (`feed_impressions`, surface `search`), but only the posts on the tab that was open: the first 5 on Top, all of them on Posts, and none on People or Communities, where no post is shown. `buildFeed` takes a `limit` for this, and says how many there were before it. `search.result_opened` carries the query, the kind of result, and `rank`, counted from 1 within the list the result was in. On Top, posts and people rank separately. On a layout without post pages, such as the Classic starter, a post in the results has nothing to open, so there's never a `search.result_opened` of kind `post` there. Both have no class in `EVENT_CLASSES` (`null`, like `page.viewed`) and a line in the codebook.

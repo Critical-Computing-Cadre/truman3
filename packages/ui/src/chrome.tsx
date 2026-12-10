@@ -263,6 +263,9 @@ export function SearchBox({
     }
     if (chrome.onSearch) {
       chrome.onSearch(words.trim());
+      // The search page has its own box, so this one would otherwise go on showing the first
+      // search after more were made there, and on every page after.
+      setWords("");
     } else {
       press("search", "Search");
     }

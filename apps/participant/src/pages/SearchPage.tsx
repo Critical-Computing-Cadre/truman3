@@ -98,7 +98,7 @@ export function SearchPage() {
           value={words}
           maxLength={MAX_SEARCH_LENGTH}
           onChange={(event) => setWords(event.target.value)}
-          className="w-full rounded-full bg-white px-4 py-2 text-sm shadow-sm outline-none placeholder:text-stone-500"
+          className="w-full rounded-full border border-stone-200 bg-white px-4 py-2 text-sm shadow-sm outline-none placeholder:text-stone-500"
         />
       </form>
       {empty ? (
