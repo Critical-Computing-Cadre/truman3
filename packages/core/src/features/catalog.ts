@@ -197,9 +197,16 @@ export const FEATURES = {
   decor: {
     name: "Menus and small print for show",
     description:
-      "What a real site has around its posts: a search box, a longer menu, a place for messages, and small print such as Help and About. Most of it is only for show and does nothing when pressed, which makes the site look used and not built yesterday. Pressing one says it isn't available right now, and is recorded.",
+      "What a real site has around its posts: a search box, a longer menu, a place for messages, and small print such as Help and About. Most of it is only for show and does nothing when pressed (the search box too, unless Search is on), which makes the site look used and not built yesterday. Pressing one says it isn't available right now, and is recorded.",
     version: 2,
     events: ["decor.pressed"],
+  },
+  search: {
+    name: "Search",
+    description:
+      "The search box finds the posts, people and communities someone could already see, and each search is recorded.",
+    version: 1,
+    events: ["search.submitted", "search.result_opened"],
   },
   ads: {
     name: "Ads",

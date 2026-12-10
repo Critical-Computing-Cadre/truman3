@@ -6,6 +6,7 @@ import {
   Decor,
   MessagesDock,
   SearchBox,
+  SearchButton,
   SmallPrint,
   useDecor,
 } from "../chrome.tsx";
@@ -90,6 +91,8 @@ export function PhotoHeader({ renderBrand, home, links, action }: PageHeaderProp
               {render("flex h-12 w-12 overflow-hidden rounded-xl text-[0px] hover:bg-stone-100")}
             </span>
           ))}
+          {/* This kind of site has no search box, only a button, on a wide screen too. */}
+          <SearchButton className={item} />
           {decor && (
             <Decor id="reels" iconOnly className={item}>
               <Stroke d={REELS} />
@@ -114,6 +117,7 @@ export function PhotoHeader({ renderBrand, home, links, action }: PageHeaderProp
         className="sticky top-0 z-20 flex h-13 items-center gap-2 border-b border-stone-200 bg-white px-4 md:hidden"
       >
         {renderBrand("mr-auto flex min-w-0 items-center gap-2 text-lg font-bold")}
+        <SearchButton className="flex h-10 w-10 items-center justify-center" />
         {/* A plus in the top corner starts a post, as on these apps. */}
         <ComposeButton className="flex h-10 w-10 items-center justify-center">
           <PlusIcon className="h-7 w-7" />
@@ -161,6 +165,8 @@ export function ShortHeader({ renderBrand, home, links, action }: PageHeaderProp
             <span className="sr-only">{label}</span>
           </span>
         ))}
+        {/* The box beside the posts only fits on a wide screen. */}
+        <SearchButton className={`${row} lg:hidden`} />
         {decor &&
           (
             [
@@ -190,6 +196,8 @@ export function ShortHeader({ renderBrand, home, links, action }: PageHeaderProp
         className="sticky top-0 z-20 flex h-13 items-center gap-2 border-b border-stone-200 bg-white/90 px-4 backdrop-blur md:hidden"
       >
         {renderBrand("mr-auto flex min-w-0 items-center gap-2 text-lg font-bold")}
+        {/* The box is beside the posts on a wide screen. Here there's no room, so a button. */}
+        <SearchButton className="flex h-10 w-10 items-center justify-center" />
         {action}
       </header>
       {/* A round button over the posts starts one, and stays put while the bars come and go. */}

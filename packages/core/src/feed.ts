@@ -369,6 +369,29 @@ export const feedResponseSchema = z.object({
   commentSort: z.enum(COMMENT_SORTS).nullable().optional(),
 });
 
+/** Someone found by a search. */
+export const searchPersonSchema = z.object({
+  username: z.string(),
+  name: z.string(),
+  pictureUrl: z.string().nullable(),
+  badge: z.string().optional(),
+  bio: z.string().optional(),
+});
+
+/** A community found by a search. */
+export const searchSpaceSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+});
+
+/** What a search finds. A tab that wasn't asked for comes back empty. */
+export const searchResponseSchema = z.object({
+  posts: z.array(feedPostSchema),
+  people: z.array(searchPersonSchema),
+  spaces: z.array(searchSpaceSchema),
+});
+
 /** A space, as a participant sees it. */
 export const spaceViewSchema = z.object({
   key: z.string(),
@@ -397,6 +420,9 @@ export type FeedAuthor = z.infer<typeof feedAuthorSchema>;
 export type FeedComment = z.infer<typeof feedCommentSchema>;
 export type FeedPost = z.infer<typeof feedPostSchema>;
 export type FeedResponse = z.infer<typeof feedResponseSchema>;
+export type SearchPerson = z.infer<typeof searchPersonSchema>;
+export type SearchSpace = z.infer<typeof searchSpaceSchema>;
+export type SearchResponse = z.infer<typeof searchResponseSchema>;
 
 /** One story, as a viewer gets it. */
 export const feedStorySchema = z.object({

@@ -218,6 +218,10 @@ const reportedEventSchema = z.discriminatedUnion("type", [
     payload: eventPayloadSchemas["decor.pressed"],
   }),
   actionMetaSchema.extend({
+    type: z.literal("search.result_opened"),
+    payload: eventPayloadSchemas["search.result_opened"],
+  }),
+  actionMetaSchema.extend({
     type: z.literal("notifications.filtered"),
     payload: eventPayloadSchemas["notifications.filtered"],
   }),

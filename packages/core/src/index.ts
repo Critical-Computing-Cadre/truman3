@@ -49,9 +49,15 @@ export {
   problemWithAnswers,
   type QuestionAnswer,
   questionAnswerSchema,
+  type SearchPerson,
+  type SearchResponse,
+  type SearchSpace,
   type SpaceView,
   type StoryGroup,
   type Stream,
+  searchPersonSchema,
+  searchResponseSchema,
+  searchSpaceSchema,
   spaceViewSchema,
   storyGroupSchema,
   streamSchema,
@@ -102,6 +108,7 @@ export {
 export { hasHashtag, type TextPiece, textPieces } from "./post-text.ts";
 export { createRandom, pickFrom, shuffled } from "./random.ts";
 export { countsEveryone, isFolded } from "./reactions.ts";
+export { MAX_SEARCH_LENGTH, matchesSearch, searchWords } from "./search.ts";
 export {
   CHAT_BACK_SECONDS,
   type ChatModeration,

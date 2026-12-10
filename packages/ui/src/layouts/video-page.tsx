@@ -5,6 +5,7 @@ import {
   ComposeButton,
   Decor,
   SearchBox,
+  SearchButton,
   SmallPrint,
   useDecor,
 } from "../chrome.tsx";
@@ -58,6 +59,10 @@ export function VideoHeader({ renderBrand, home, links, action }: PageHeaderProp
             inputClassName="rounded-full border border-stone-300 py-2 focus:border-accent"
           />
           {action && <span className="ml-auto shrink-0 sm:ml-0">{action}</span>}
+          {/* On a phone there's no room for the box, so a button opens the search page. */}
+          <SearchButton
+            className={`${action ? "" : "ml-auto "}flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-stone-100 sm:hidden`}
+          />
         </nav>
       </header>
       <nav

@@ -50,29 +50,30 @@ Each template has a light and a dark look (ADR 40, 76), and works on phones and 
 
 A platform is built from features that a study turns on or off, for everyone or for one condition (ADR 18). There are 60 today. They include:
 
-| Feature                                                                                                    | Status     | ADR                |
-| ---------------------------------------------------------------------------------------------------------- | ---------- | ------------------ |
-| Posts with text, pictures, links, and several attachments                                                  | Production | 24                 |
-| Comments and replies, as a tree that can show flat                                                         | Production | 20                 |
-| Likes, and votes up and down beside them                                                                   | Production | 22                 |
-| Spaces (communities), and several feeds: home, following, and a space's own                                | Production | 26                 |
-| Polls, flair, and crossposting                                                                             | Production | 30                 |
-| Reposts, quotes, hashtags, trending, and labeled ads in the feed                                           | Production | 37, 38             |
-| Context notes and labels on posts, such as a misinformation label                                          | Production | 38, 46             |
-| Chat beside a stream: scripted lines at their moment, a participant's own lines, hearts, and viewer counts | Production | 113                |
-| Moderation in chat: removed lines, timeouts, a pinned line, and slow mode                                  | Production | 114                |
-| On a phone: bars that hide while scrolling, a reply box at the bottom, an inbox tab, and a settings page   | Production | 104, 105, 106, 107 |
-| Stories, highlights, close friends, places, and tagging                                                    | Production | 39, 41, 42, 47     |
-| Profiles with headers, banners, follower counts, and a replies tab                                         | Production | 43, 49             |
-| Following, muting a thread, blocking, and reporting                                                        | Production | 34, 43             |
-| Direct messages between a participant and the cast                                                         | Production | 61                 |
-| Notifications                                                                                              | Production | 18                 |
-| An "are you sure?" prompt before posting, set off by rules a study writes                                  | Production | 36, 42             |
-| Video on posts: H.264, up to 10 minutes and 200 MB, with a poster                                          | Production | 94                 |
-| Pre-roll ads on videos: how often, when they can be skipped, and which ads                                 | Production | 97                 |
-| Captions on videos, as WebVTT files                                                                        | Production | 101                |
-| Captions on pre-roll ads                                                                                   | Production | 101                |
-| Comments folded below a score the study sets, with a Show button                                           | Production | 119                |
+| Feature                                                                                                           | Status              | ADR                |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------ |
+| Posts with text, pictures, links, and several attachments                                                         | Production          | 24                 |
+| Comments and replies, as a tree that can show flat                                                                | Production          | 20                 |
+| Likes, and votes up and down beside them                                                                          | Production          | 22                 |
+| Spaces (communities), and several feeds: home, following, and a space's own                                       | Production          | 26                 |
+| Polls, flair, and crossposting                                                                                    | Production          | 30                 |
+| Reposts, quotes, hashtags, trending, and labeled ads in the feed                                                  | Production          | 37, 38             |
+| Context notes and labels on posts, such as a misinformation label                                                 | Production          | 38, 46             |
+| Chat beside a stream: scripted lines at their moment, a participant's own lines, hearts, and viewer counts        | Production          | 113                |
+| Moderation in chat: removed lines, timeouts, a pinned line, and slow mode                                         | Production          | 114                |
+| On a phone: bars that hide while scrolling, a reply box at the bottom, an inbox tab, and a settings page          | Production          | 104, 105, 106, 107 |
+| Stories, highlights, close friends, places, and tagging                                                           | Production          | 39, 41, 42, 47     |
+| Profiles with headers, banners, follower counts, and a replies tab                                                | Production          | 43, 49             |
+| Following, muting a thread, blocking, and reporting                                                               | Production          | 34, 43             |
+| Direct messages between a participant and the cast                                                                | Production          | 61                 |
+| Notifications                                                                                                     | Production          | 18                 |
+| An "are you sure?" prompt before posting, set off by rules a study writes                                         | Production          | 36, 42             |
+| Video on posts: H.264, up to 10 minutes and 200 MB, with a poster                                                 | Production          | 94                 |
+| Pre-roll ads on videos: how often, when they can be skipped, and which ads                                        | Production          | 97                 |
+| Captions on videos, as WebVTT files                                                                               | Production          | 101                |
+| Captions on pre-roll ads                                                                                          | Production          | 101                |
+| Comments folded below a score the study sets, with a Show button                                                  | Production          | 119                |
+| Search: the box finds posts, people, and communities a participant could already see, and each search is recorded | Built, not released | 128                |
 
 ## Building a study
 

@@ -27,6 +27,11 @@ export interface Chrome {
   } | null;
   /** Looks something up, where the platform has somewhere to look. Without it, the box is for show. */
   onSearch?: ((words: string) => void) | undefined;
+  /**
+   * A link to the search page, where the study has search. A layout with no room for the box on a
+   * phone shows it as an icon in its top bar instead.
+   */
+  searchPage?: ((className: string, children: ReactNode) => ReactNode) | undefined;
   /** Direct messages, on a platform that has them. */
   messages?:
     | { unread: number; render: (className: string, children: ReactNode) => ReactNode }
@@ -258,6 +263,9 @@ export function SearchBox({
     }
     if (chrome.onSearch) {
       chrome.onSearch(words.trim());
+      // The search page has its own box, so this one would otherwise go on showing the first
+      // search after more were made there, and on every page after.
+      setWords("");
     } else {
       press("search", "Search");
     }
@@ -274,6 +282,24 @@ export function SearchBox({
         className={`w-full min-w-0 py-2 pr-3 pl-9 text-sm outline-none placeholder:text-stone-500 ${inputClassName}`}
       />
     </form>
+  );
+}
+
+/**
+ * A magnifying glass that opens the search page, for where a layout has no room for the box. Only
+ * where the study has search: without it, there's nothing to open.
+ */
+export function SearchButton({ className }: { className: string }) {
+  const searchPage = useChrome()?.searchPage;
+  if (!searchPage) {
+    return null;
+  }
+  return searchPage(
+    className,
+    <>
+      <SearchIcon className="h-6 w-6" />
+      <span className="sr-only">Search</span>
+    </>,
   );
 }
 

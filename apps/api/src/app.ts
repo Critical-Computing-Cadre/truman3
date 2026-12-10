@@ -44,6 +44,7 @@ import {
 } from "./participants/routes.ts";
 import { realClock } from "./participants/session.ts";
 import { worldGate } from "./participants/world-gate.ts";
+import { createSearchRoutes } from "./search/routes.ts";
 import { createStreamRoutes } from "./streams/routes.ts";
 
 const readinessResponseSchema = z.object({
@@ -126,6 +127,7 @@ export function createApp({
   // Before the site's own routes: a paused or closed world takes no changes (ADR 110).
   app.use("*", worldGate(participantDependencies));
   app.route("/", createFeedRoutes(participantDependencies));
+  app.route("/", createSearchRoutes(participantDependencies));
   app.route("/", createMediaRoutes(participantDependencies));
   app.route("/", createActionRoutes(participantDependencies));
   app.route("/", createQuestionRoutes(participantDependencies));

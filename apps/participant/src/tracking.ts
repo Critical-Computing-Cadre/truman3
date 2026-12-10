@@ -8,6 +8,15 @@ type ReportedEvent =
   | { type: "page.viewed"; payload: { page: string } }
   | { type: "decor.pressed"; payload: { key: string; label: string; page: string } }
   | {
+      type: "search.result_opened";
+      payload: {
+        query: string;
+        kind: "post" | "person" | "space";
+        key: string;
+        rank: number;
+      };
+    }
+  | {
       type: "notifications.filtered";
       payload: { filter: "all" | "replies" | "reactions" | "follows" | "moderation" };
     }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { COMMENT_SORTS, FEED_SORTS } from "./orders.ts";
+import { MAX_SEARCH_LENGTH } from "./search.ts";
 
 const empty = z.strictObject({});
 
@@ -24,6 +25,27 @@ export const eventPayloadSchemas = {
     key: z.string().max(80),
     label: z.string().max(80),
     page: z.string().max(200),
+  }),
+  /**
+   * They searched (the `search` feature). `tab` is the tab they were on, and the counts are how
+   * many of each the search found.
+   */
+  "search.submitted": z.strictObject({
+    query: z.string().max(MAX_SEARCH_LENGTH),
+    tab: z.enum(["top", "posts", "people", "spaces"]),
+    posts: z.number().int().nonnegative(),
+    people: z.number().int().nonnegative(),
+    spaces: z.number().int().nonnegative(),
+  }),
+  /**
+   * They opened something from search results. `key` is a post id, a username or a space key, and
+   * `rank` is its place in the list, counting from 1.
+   */
+  "search.result_opened": z.strictObject({
+    query: z.string().max(MAX_SEARCH_LENGTH),
+    kind: z.enum(["post", "person", "space"]),
+    key: z.string().max(200),
+    rank: z.number().int().positive(),
   }),
   "flow.step_completed": z.strictObject({ step: z.string() }),
   "flow.exited": z.strictObject({ outcome: z.string() }),

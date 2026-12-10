@@ -22,6 +22,7 @@ import {
 } from "@truman3/ui";
 import { useEffect, useRef } from "react";
 import { type FlowState, get, meQuery, post } from "../api.ts";
+import { newId } from "../ids.ts";
 import { useLive } from "../live.ts";
 import { flushTracking, track } from "../tracking.ts";
 import { NewPostDialog } from "./NewPostDialog.tsx";
@@ -307,14 +308,35 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
           ),
         }
       : null,
-    // A search goes to that word's hashtag page, the one place there is to look something up.
-    onSearch: flow.features.hashtags
+    // With search on, a search goes to the search page, except a #word, which still goes to its
+    // hashtag page when hashtags are on. With it off, a search goes to that word's hashtag page,
+    // the one place there is to look something up.
+    onSearch: flow.features.search
       ? (words) => {
-          const tag = words.split(/\s+/)[0]?.replace(/^#/, "").toLowerCase();
-          if (tag) {
-            navigate({ to: "/tags/$tag", params: { tag } });
+          if (words.startsWith("#") && flow.features.hashtags) {
+            const tag = words.split(/\s+/)[0]?.replace(/^#/, "").toLowerCase();
+            if (tag) {
+              navigate({ to: "/tags/$tag", params: { tag } });
+              return;
+            }
           }
+          navigate({ to: "/search", search: { q: words, tab: "top", s: newId() } });
         }
+      : flow.features.hashtags
+        ? (words) => {
+            const tag = words.split(/\s+/)[0]?.replace(/^#/, "").toLowerCase();
+            if (tag) {
+              navigate({ to: "/tags/$tag", params: { tag } });
+            }
+          }
+        : undefined,
+    // Where a layout has no room for the box, as on a phone, an icon opens the search page.
+    searchPage: flow.features.search
+      ? (className, children) => (
+          <Link to="/search" search={{ q: "", tab: "top", s: "" }} className={className}>
+            {children}
+          </Link>
+        )
       : undefined,
     messages: flow.features.messages
       ? {

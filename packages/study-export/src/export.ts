@@ -1513,7 +1513,7 @@ const FILE_DOCS: Record<string, [string, string][]> = {
     ["impression_id", "One showing of a feed or profile. It has one row per post"],
     [
       "surface",
-      "Where it was shown: feed (the home feed), following, space, post (its own page), profile, saved, hidden, tag (a hashtag's page), place, tagged (someone's Tagged tab), replies (someone's Replies tab, with only their replies), or explore",
+      "Where it was shown: feed (the home feed), following, space, post (its own page), profile, saved, hidden, tag (a hashtag's page), place, tagged (someone's Tagged tab), replies (someone's Replies tab, with only their replies), explore, or search (a search's results: only the posts on the tab they were on, so the first few on Top and none on People or Communities)",
     ],
     ["space", "On a space's page, which space"],
     ["sort", "An order the participant chose. Empty means the study's own order"],
@@ -1994,6 +1994,10 @@ const EVENT_NOTES: Record<string, string> = {
     "They pressed a chip above their notifications to see one kind (`filter`: replies, reactions, follows, or moderation), or all of them again.",
   "decor.pressed":
     "They pressed something that's only for show, such as Marketplace or Help. `key` names it, `label` is what it said, and `page` is where they were. All they saw was a note that it isn't available right now.",
+  "search.submitted":
+    "They searched. `query` is what they typed, `tab` is the tab they were on, and the counts are how many of each the search found, in all, whatever the tab showed. Each tab they switch to and each recent search they click is a new submission, so it's recorded again. Reloading or going back to a search isn't.",
+  "search.result_opened":
+    "They opened something from search results. `kind` and `key` say what, and `rank` is its place in the list, from 1.",
   "content.link_opened":
     "They clicked the link on a post. Whether the other site opened isn't something Truman can see.",
   "content.revealed":

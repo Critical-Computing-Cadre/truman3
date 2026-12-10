@@ -13,6 +13,7 @@ conditions:
 platform:
   style: mixed
   template: videoPlatform
+  features: { search: true }
   maxPostLength: 5000
   # Ads before videos (ADR 97): one before every 2nd video someone opens, skippable after 5 seconds.
   # Both advertisers are made up, and their links go nowhere real.

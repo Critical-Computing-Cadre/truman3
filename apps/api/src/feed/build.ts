@@ -18,6 +18,7 @@ import {
   isFolded,
   layoutFor,
   linkDomain,
+  matchesSearch,
   type PostTag,
   type StudySettings,
   scriptedKarmaChange,
@@ -1337,10 +1338,32 @@ export interface BuildFeedOptions {
   explore?: boolean | undefined;
   /** Only posts this actor replied to, with only their replies, on their profile's Replies tab. */
   repliedBy?: string | undefined;
+  /**
+   * Only posts whose words, or title, match this search. A removed post is left out unless it's
+   * this person's own, which still shows them what they wrote.
+   */
+  search?: string | undefined;
+  /**
+   * Only the first so many are shaped and recorded as shown, as when search shows a few on its Top
+   * tab. With 0, nothing is shaped or recorded, as when the search is on a tab with no posts.
+   */
+  limit?: number | undefined;
 }
 
 /** Works out what a participant sees now, and records that it was shown. */
 export async function buildFeed(
+  dependencies: FeedDependencies,
+  context: ParticipantContext,
+  options: BuildFeedOptions,
+): Promise<FeedPost[]> {
+  return (await buildFeedAndCount(dependencies, context, options)).posts;
+}
+
+/**
+ * Like `buildFeed`, and also says how many there were before `limit`, so search can record how
+ * many posts it found without recording that it showed them all.
+ */
+export async function buildFeedAndCount(
   { db, mediaPublicUrl }: FeedDependencies,
   context: ParticipantContext,
   {
@@ -1360,8 +1383,10 @@ export async function buildFeed(
     taggedActorId,
     explore,
     repliedBy,
+    search,
+    limit,
   }: BuildFeedOptions,
-): Promise<FeedPost[]> {
+): Promise<{ posts: FeedPost[]; total: number }> {
   const worldStartMs = context.worldStartedAt.getTime();
 
   // Stories are content too, but they have their own row across the top, not a place in lists.
@@ -1414,6 +1439,7 @@ export async function buildFeed(
     }
     const found = visibleSpaces.get(spaceId);
     // A profile shows what they've written, wherever it is, and a post's own page shows that post.
+    // Search looks in every community they can see, joined or not, as browsing them would.
     // A home feed shows what someone joined, and always their own posts, so writing one in a space
     // they aren't in doesn't seem to lose it.
     return (
@@ -1421,6 +1447,7 @@ export async function buildFeed(
       (authorActorId !== undefined ||
         post !== undefined ||
         list !== undefined ||
+        search !== undefined ||
         found.joined ||
         postOf(row).authorActorId === context.actorId)
     );
@@ -1496,12 +1523,19 @@ export async function buildFeed(
           .map((row) => postOf(row).id)
       : [],
   );
+  /** Only a first post is found, by its words or, on a platform with titles, its title. */
+  const matchesPost = (row: ContentRow, query: string) =>
+    !row.repostOf &&
+    (matchesSearch(row.body, query) ||
+      (Boolean(row.title) && features.titles && matchesSearch(row.title as string, query)));
   const inScope = (row: ContentRow) =>
     !hiddenByBan(row, rowsById, bans, worldStartMs) &&
     repostShows(row) &&
     !mutedAway(row) &&
     (!row.adLabel || features.ads) &&
     (!tag || hasHashtag(postOf(row).body, tag)) &&
+    // A comment goes with the post it's on, as with a tag, so a found post keeps its comments.
+    (!search || matchesPost(postOf(row), search)) &&
     (!place || postOf(row).place === place) &&
     (!taggedActorId ||
       postOf(row).taggedActorIds.includes(taggedActorId) ||
@@ -1651,6 +1685,21 @@ export async function buildFeed(
   const karmaOn = featureOn(context.settings, context.conditionKey, "karma");
   const removals = await loadRemovals(db, context, now);
   const labels = await loadLabels(db, context, now);
+  // A removed post stays out of results, as its words are withheld from everyone but its author.
+  if (search) {
+    feed.posts = feed.posts.filter(
+      ({ id }) =>
+        !removals.has(id) || (rowsById.get(id) as ContentRow).authorActorId === context.actorId,
+    );
+  }
+  // Only what's returned is shaped and recorded as shown.
+  const total = feed.posts.length;
+  if (limit !== undefined) {
+    if (limit === 0) {
+      return { posts: [], total };
+    }
+    feed.posts = feed.posts.slice(0, limit);
+  }
 
   const contextNotes = await loadContextNotes(db, context, now, state.noteRatings);
   const shaped = await shapeFeedPosts({
@@ -1759,5 +1808,5 @@ export async function buildFeed(
     });
   }
 
-  return shaped;
+  return { posts: shaped, total };
 }

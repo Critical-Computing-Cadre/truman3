@@ -14,7 +14,7 @@ platform:
   template: shortPosts
   maxPostLength: 300
   # So the hello a new account gets has somewhere to arrive.
-  features: { messages: true }
+  features: { messages: true, search: true }
   trending:
     - { tag: weather, note: 2.1K posts }
     - { tag: transit }

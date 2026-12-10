@@ -26,6 +26,7 @@ import { PilotPage } from "./pages/PilotPage.tsx";
 import { PostPage } from "./pages/PostPage.tsx";
 import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { RulesPage, SitePage } from "./pages/RulesPage.tsx";
+import { SearchPage } from "./pages/SearchPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { SpacePage, SpacesPage } from "./pages/SpacesPage.tsx";
 import { StreamsPage } from "./pages/StreamsPage.tsx";
@@ -156,6 +157,24 @@ const tagRoute = createRoute({
   component: TagPage,
 });
 
+const searchRoute = createRoute({
+  getParentRoute: () => gateRoute,
+  path: "/search",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { q: string; tab: "top" | "posts" | "people" | "spaces"; s: string } => ({
+    // Only blanks is nothing to search for, the same as an empty box.
+    q: typeof search.q === "string" ? search.q.trim().slice(0, 100) : "",
+    tab:
+      search.tab === "posts" || search.tab === "people" || search.tab === "spaces"
+        ? search.tab
+        : "top",
+    // Names this submission, so asking for it again isn't recorded as another search.
+    s: typeof search.s === "string" && /^[0-9a-f-]{36}$/i.test(search.s) ? search.s : "",
+  }),
+  component: SearchPage,
+});
+
 const placeRoute = createRoute({
   getParentRoute: () => gateRoute,
   path: "/places/$place",
@@ -212,6 +231,7 @@ const router = createRouter({
       modLogRoute,
       exploreRoute,
       tagRoute,
+      searchRoute,
       placeRoute,
       spaceModLogRoute,
       profileRoute,

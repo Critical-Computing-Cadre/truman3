@@ -76,6 +76,7 @@ export const TEMPLATES = {
       ...allFeatures,
       // Off unless a study turns it on, so studies that launched before it look the same.
       messages: false,
+      search: false,
       push: false,
       threads: false,
       votes: false,
@@ -139,6 +140,7 @@ export const TEMPLATES = {
       ...allFeatures,
       // Off unless a study turns it on, so studies that launched before it look the same.
       messages: false,
+      search: false,
       push: false,
       likes: false,
       following: false,
@@ -180,6 +182,7 @@ export const TEMPLATES = {
       ...allFeatures,
       // Off unless a study turns it on, so studies that launched before it look the same.
       messages: false,
+      search: false,
       push: false,
       votes: false,
       titles: false,
@@ -211,6 +214,7 @@ export const TEMPLATES = {
       ...allFeatures,
       // Off unless a study turns it on, so studies that launched before it look the same.
       messages: false,
+      search: false,
       push: false,
       votes: false,
       titles: false,
@@ -244,6 +248,7 @@ export const TEMPLATES = {
       ...allFeatures,
       // Off unless a study turns it on, so studies that launched before it look the same.
       messages: false,
+      search: false,
       push: false,
       votes: false,
       titles: false,
@@ -293,6 +298,7 @@ export const TEMPLATES = {
       ...allFeatures,
       // Off unless a study turns it on, so studies that launched before it look the same.
       messages: false,
+      search: false,
       push: false,
       votes: false,
       karma: false,

@@ -15,7 +15,7 @@ platform:
   template: shortVideo
   maxPostLength: 300
   # So the hello a new account gets has somewhere to arrive.
-  features: { messages: true }
+  features: { messages: true, search: true }
 flow:
   - { step: consent, page: pages/consent.md }
   - { step: account }

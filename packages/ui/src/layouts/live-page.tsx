@@ -1,5 +1,13 @@
 import { Fragment } from "react";
-import { AddedDecor, AddedMark, Decor, SearchBox, SmallPrint, useDecor } from "../chrome.tsx";
+import {
+  AddedDecor,
+  AddedMark,
+  Decor,
+  SearchBox,
+  SearchButton,
+  SmallPrint,
+  useDecor,
+} from "../chrome.tsx";
 import { LinkIcon } from "../icons.tsx";
 import type { PageHeaderProps } from "./page-props.ts";
 
@@ -57,6 +65,10 @@ export function LiveHeader({ renderBrand, home, links, action }: PageHeaderProps
             inputClassName="rounded-full border border-stone-300 py-2 focus:border-accent"
           />
           {action && <span className="ml-auto shrink-0 sm:ml-0">{action}</span>}
+          {/* On a phone there's no room for the box, so a button opens the search page. */}
+          <SearchButton
+            className={`${action ? "" : "ml-auto "}flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-stone-100 sm:hidden`}
+          />
         </nav>
       </header>
       <nav

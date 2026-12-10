@@ -76,7 +76,16 @@ function useContentDwell(contentId: string, surface: string) {
 }
 
 /** A post a participant can act on. How it looks comes from FeedPostView, shared with researchers. */
-export function PostCard({ post, surface = "feed" }: { post: FeedPost; surface?: string }) {
+export function PostCard({
+  post,
+  surface = "feed",
+  onOpen,
+}: {
+  post: FeedPost;
+  surface?: string;
+  /** Called when someone opens the post's own page from this card. */
+  onOpen?: () => void;
+}) {
   const ref = useContentDwell(post.id, surface);
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -107,6 +116,7 @@ export function PostCard({ post, surface = "feed" }: { post: FeedPost; surface?:
   const pinned = detail && layout !== "short-video";
   const pages = flow.data?.features.postPages ?? false;
   const openPost = () => {
+    onOpen?.();
     rememberOpenedFrom(surface);
     void navigate({ to: "/p/$postId", params: { postId: post.id } });
   };
@@ -203,7 +213,10 @@ export function PostCard({ post, surface = "feed" }: { post: FeedPost; surface?:
                     to="/p/$postId"
                     params={{ postId }}
                     className={className}
-                    onClick={() => rememberOpenedFrom(surface)}
+                    onClick={() => {
+                      onOpen?.();
+                      rememberOpenedFrom(surface);
+                    }}
                   >
                     {children}
                   </Link>
