@@ -399,12 +399,14 @@ export function createCommonsRoutes(
 
   // Every route needs a grant, checked before anything else is looked at.
   const needsGrant: MiddlewareHandler<CommonsEnv> = async (c, next) => {
-    const grant = await grantFromRequest(c, db, clock(), hosted);
+    const now = clock();
+    const grant = await grantFromRequest(c, db, now, hosted);
     if (!grant) {
       return refuse(c, 401, "no-grant", "This needs a commons grant that works.");
     }
     // A simulated line makes far more calls than this in a minute, so a copy doesn't count them.
-    if (!simulation && !(await allow(grant.id))) {
+    // On the API's clock, which a test moves, so a minute doesn't end partway through one.
+    if (!simulation && !(await allow(grant.id, now))) {
       return refuse(
         c,
         429,
