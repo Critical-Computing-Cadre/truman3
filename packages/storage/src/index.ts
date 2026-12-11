@@ -80,7 +80,14 @@ export function createStorage(config: StorageConfig) {
       try {
         await client.send(new HeadBucketCommand({ Bucket }));
       } catch {
-        await client.send(new CreateBucketCommand({ Bucket }));
+        try {
+          await client.send(new CreateBucketCommand({ Bucket }));
+        } catch (error) {
+          // Another process, such as a test file running alongside, made it in between.
+          if ((error as { name?: string }).name !== "BucketAlreadyOwnedByYou") {
+            throw error;
+          }
+        }
       }
     },
 
