@@ -136,6 +136,19 @@ describe("what's only for show", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it("marks the controls that open a written page, and none that open a menu", () => {
+    const pageOf = (layout: keyof typeof DECOR_ITEMS, label: string) =>
+      DECOR_ITEMS[layout].find((item) => item.label === label)?.page;
+    expect(pageOf("photo", "Jobs")).toBe("careers");
+    expect(pageOf("photo", "Help")).toBe("help");
+    expect(pageOf("forum", "User Agreement")).toBe("terms");
+    expect(pageOf("classic", "Ad Choices")).toBe("ad-choices");
+    expect(pageOf("classic", "Menu")).toBeUndefined();
+    expect(pageOf("classic", "See more")).toBeUndefined();
+    expect(pageOf("photo", "Locations")).toBeUndefined();
+    expect(DECOR_ITEMS.forum.find((item) => item.label === "Rules")?.page).toBeUndefined();
+  });
+
   it("is all shown, with nothing added, until a study says", () => {
     expect(platformFor(settings(), "a").decor).toEqual({ hide: [], add: [] });
   });

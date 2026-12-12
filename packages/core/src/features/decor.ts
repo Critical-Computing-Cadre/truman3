@@ -1,3 +1,4 @@
+import type { WrittenPageKey } from "../site-pages.ts";
 import type { LayoutKey } from "./templates.ts";
 
 /**
@@ -29,6 +30,8 @@ export interface DecorItem {
     | "Settings page";
   /** The real page it opens where the study has one. Without one, pressing it says it isn't available. */
   opens?: DecorTarget;
+  /** The written page it opens, which a study can replace or hide. See site-pages.ts. */
+  page?: WrittenPageKey;
 }
 
 /** When each target is real, in words, for the builder. */
@@ -43,14 +46,41 @@ export const DECOR_TARGETS: Record<DecorTarget, string> = {
   privacy: "Opens the privacy page when the study has one",
 };
 
+/** The written page each small-print label opens, where it opens one. */
+const PRINT_PAGES: Record<string, WrittenPageKey> = {
+  About: "about",
+  Company: "about",
+  Help: "help",
+  Press: "press",
+  Jobs: "careers",
+  API: "developers",
+  Developers: "developers",
+  Accessibility: "accessibility",
+  Advertising: "advertising",
+  Advertise: "advertising",
+  "Ad Choices": "ad-choices",
+  "Ads info": "ad-choices",
+  Cookies: "cookies",
+  Blog: "blog",
+  Safety: "safety",
+  Creators: "creators",
+  Programs: "creators",
+  Terms: "terms",
+  "User Agreement": "terms",
+  Privacy: "privacy",
+  "Privacy Policy": "privacy",
+};
+
 const print = (labels: readonly (string | [string, DecorTarget])[]): DecorItem[] =>
   labels.map((entry) => {
     const [label, opens] = typeof entry === "string" ? [entry, undefined] : entry;
+    const page = PRINT_PAGES[label];
     return {
       key: `print-${label.toLowerCase().replaceAll(" ", "-")}`,
       label,
       where: "Small print",
       ...(opens ? { opens } : {}),
+      ...(page ? { page } : {}),
     };
   });
 
@@ -64,7 +94,7 @@ export const SETTINGS_DECOR: readonly DecorItem[] = [
   { key: "settings-appearance", label: "Appearance", where: "Settings page" },
   { key: "settings-languages", label: "Languages", where: "Settings page" },
   { key: "settings-accessibility", label: "Accessibility", where: "Settings page" },
-  { key: "settings-help", label: "Help", where: "Settings page" },
+  { key: "settings-help", label: "Help", where: "Settings page", page: "help" },
 ];
 
 /**
@@ -140,10 +170,10 @@ export const DECOR_ITEMS: Record<LayoutKey, readonly DecorItem[]> = {
     { key: "popular", label: "Popular", where: "Menu", opens: "explore" },
     { key: "answers", label: "Answers", where: "Menu" },
     { key: "all", label: "All", where: "Menu" },
-    { key: "about", label: "About", where: "Menu" },
-    { key: "help", label: "Help", where: "Menu" },
-    { key: "blog", label: "Blog", where: "Menu" },
-    { key: "careers", label: "Careers", where: "Menu" },
+    { key: "about", label: "About", where: "Menu", page: "about" },
+    { key: "help", label: "Help", where: "Menu", page: "help" },
+    { key: "blog", label: "Blog", where: "Menu", page: "blog" },
+    { key: "careers", label: "Careers", where: "Menu", page: "careers" },
     { key: "corner", label: "Chat", where: "Corner" },
     ...SETTINGS_DECOR,
     ...print([

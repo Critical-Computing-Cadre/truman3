@@ -151,7 +151,13 @@ export const accentSchema = z.string().regex(ACCENT_PATTERN, "A color like #1f5f
 export const decorSchema = z.strictObject({
   hide: z.array(z.string().max(80)).max(80).optional(),
   add: z
-    .array(z.strictObject({ label: z.string().trim().min(1).max(MAX_DECOR_LABEL) }))
+    .array(
+      z.strictObject({
+        label: z.string().trim().min(1).max(MAX_DECOR_LABEL),
+        /** The written page it opens, such as `about`. Leave out for one that isn't available. */
+        page: keySchema.optional(),
+      }),
+    )
     .max(MAX_DECOR_ADDED)
     .optional(),
 });
@@ -297,6 +303,12 @@ export const studySettingsSchema = z.strictObject({
    * here, so a study that doesn't say is saved exactly as it was before this existed.
    */
   visitGapMinutes: z.number().int().min(1).max(1440).optional(),
+  /**
+   * Whether About, Help, Press and the rest open a written page. Off or left out, they say they
+   * aren't available. It has no default here, so a study that doesn't say is saved and hashed
+   * exactly as before. New studies start with it on; saving a version never turns it on.
+   */
+  sitePages: z.boolean().optional(),
   /**
    * Shared worlds: several participants in one world, who see each other. A world fills up to `size`
    * people, and starts when it's full or when `waitMinutes` have passed since its first person

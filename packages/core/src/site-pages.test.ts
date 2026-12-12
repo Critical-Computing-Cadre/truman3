@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import { DECOR_ITEMS } from "./features/decor.ts";
+import { LAYOUT_KEYS } from "./features/templates.ts";
+import {
+  defaultWrittenPage,
+  fillSiteName,
+  readSitePageFile,
+  resolveSitePage,
+  sitePageFile,
+  WRITTEN_PAGE_KEYS,
+  writeSitePageFile,
+  writtenPagesFor,
+} from "./site-pages.ts";
+import { studySettingsSchema } from "./study/definition.ts";
+
+const settings = (extra: object = {}) =>
+  studySettingsSchema.parse({
+    schemaVersion: 1,
+    slug: "demo",
+    title: "Demo",
+    site: { name: "Demo" },
+    length: { days: 1 },
+    entry: { idParam: "PID", idLabel: "ID", source: "x" },
+    conditions: {
+      assignment: { method: "uniform" },
+      arms: [{ key: "control" }, { key: "treatment" }],
+    },
+    flow: [{ step: "feed" }],
+    ...extra,
+  });
+
+describe("site page files", () => {
+  it("names the file for a page, and for a condition's own version", () => {
+    expect(sitePageFile("about")).toBe("site-pages/about.md");
+    expect(sitePageFile("about", "treatment")).toBe("site-pages/about.treatment.md");
+  });
+
+  it("reads optional front matter", () => {
+    expect(readSitePageFile("---\ntitle: About us\n---\n# Hi")).toEqual({
+      title: "About us",
+      hide: false,
+      text: "# Hi",
+    });
+    expect(readSitePageFile("---\nhide: true\n---\n")).toEqual({
+      title: null,
+      hide: true,
+      text: "",
+    });
+    expect(readSitePageFile("# Hi\n\nThere")).toEqual({
+      title: null,
+      hide: false,
+      text: "# Hi\n\nThere",
+    });
+  });
+
+  it("a page with nothing after its front matter is empty", () => {
+    expect(readSitePageFile("---\ntitle: X\n---\n").text).toBe("");
+  });
+
+  it("round-trips with and without front matter", () => {
+    for (const page of [
+      { title: "About us", hide: false, text: "# Hi\n\nThere" },
+      { title: null, hide: false, text: "# Hi" },
+      { title: "Gone", hide: true, text: "" },
+      { title: null, hide: true, text: "Text" },
+      { title: null, hide: false, text: "---\nnot front matter\n---\nbody" },
+    ]) {
+      expect(readSitePageFile(writeSitePageFile(page))).toEqual(page);
+    }
+  });
+});
+
+describe("the catalog", () => {
+  it.each(LAYOUT_KEYS)(
+    "%s: every control's page is offered, and every page has a default",
+    (layout) => {
+      const offered = writtenPagesFor(layout);
+      for (const item of DECOR_ITEMS[layout]) {
+        if (item.page) expect(offered).toContain(item.page);
+      }
+      for (const key of ["about", "help", "terms", "privacy"] as const) {
+        expect(offered).toContain(key);
+      }
+      for (const key of offered) {
+        const page = defaultWrittenPage(layout, key);
+        expect(page.title.length).toBeGreaterThan(0);
+        expect(page.text.length).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  it("the defaults make no claims about data", () => {
+    const forbidden = [
+      "collect",
+      "share",
+      "sell",
+      "retain",
+      "third part",
+      "track",
+      "personal data",
+      "personal information",
+      "store",
+    ];
+    for (const layout of LAYOUT_KEYS) {
+      for (const key of ["terms", "privacy", "cookies", "ad-choices", "advertising"] as const) {
+        const page = defaultWrittenPage(layout, key);
+        const text = `${page.title}\n${page.text}`.toLowerCase();
+        for (const word of forbidden) expect(text, `${layout} ${key}`).not.toContain(word);
+      }
+    }
+  });
+
+  it("no default names a real platform", () => {
+    const names =
+      /\b(facebook|instagram|twitter|x corp|tiktok|youtube|reddit|twitch|meta|google)\b/i;
+    for (const layout of LAYOUT_KEYS) {
+      for (const key of WRITTEN_PAGE_KEYS) {
+        const page = defaultWrittenPage(layout, key);
+        expect(`${page.title}\n${page.text}`).not.toMatch(names);
+      }
+    }
+  });
+
+  it("about and help read differently on different kinds of site", () => {
+    for (const key of ["about", "help"] as const) {
+      const texts = LAYOUT_KEYS.map((layout) => defaultWrittenPage(layout, key).text);
+      expect(new Set(texts).size).toBe(LAYOUT_KEYS.length);
+    }
+  });
+});
+
+describe("resolveSitePage", () => {
+  const pages = {
+    "site-pages/about.md": "---\ntitle: About {site}\n---\nFor everyone.",
+    "site-pages/about.treatment.md": "For the treatment.",
+  };
+
+  it("gives each condition its own version, falling back to the shared one", () => {
+    const study = settings({ sitePages: true });
+    expect(resolveSitePage(study, pages, "control", "about")).toEqual({
+      key: "about",
+      title: "About Demo",
+      text: "For everyone.",
+    });
+    expect(resolveSitePage(study, pages, "treatment", "about")?.text).toBe("For the treatment.");
+  });
+
+  it("hides a page in the condition whose file says so", () => {
+    const study = settings({ sitePages: true });
+    const hidden = { ...pages, "site-pages/about.treatment.md": "---\nhide: true\n---\n" };
+    expect(resolveSitePage(study, hidden, "treatment", "about")).toBeNull();
+    expect(resolveSitePage(study, hidden, "control", "about")).not.toBeNull();
+  });
+
+  it("is nothing for a key with no file", () => {
+    expect(resolveSitePage(settings({ sitePages: true }), pages, "control", "help")).toBeNull();
+  });
+
+  it("is nothing when site pages are off, or the decor feature is", () => {
+    expect(resolveSitePage(settings(), pages, "control", "about")).toBeNull();
+    expect(resolveSitePage(settings({ sitePages: false }), pages, "control", "about")).toBeNull();
+    const noDecor = settings({
+      sitePages: true,
+      platform: { style: "mixed", features: { decor: false } },
+    });
+    expect(resolveSitePage(noDecor, pages, "control", "about")).toBeNull();
+  });
+
+  it("a study's own terms page shows with site pages on or off", () => {
+    const own = { "pages/terms.md": "Be kind to {site}." };
+    for (const sitePages of [true, false]) {
+      const study = settings({ sitePages, site: { name: "Demo", terms: "pages/terms.md" } });
+      expect(resolveSitePage(study, own, "control", "terms")).toEqual({
+        key: "terms",
+        title: "Terms",
+        text: "Be kind to Demo.",
+      });
+    }
+    const noDecor = settings({
+      site: { name: "Demo", privacy: "pages/privacy.md" },
+      platform: { style: "mixed", features: { decor: false } },
+    });
+    expect(
+      resolveSitePage(noDecor, { "pages/privacy.md": "Hello" }, "control", "privacy")?.title,
+    ).toBe("Privacy");
+  });
+
+  it("fills in the site's name", () => {
+    expect(fillSiteName("{site} and {site}", "Demo")).toBe("Demo and Demo");
+  });
+});
