@@ -3,8 +3,9 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { loadEnvFile } from "node:process";
 import { Readable } from "node:stream";
+import { DeleteBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createStorage, storageConfigFromEnv } from "./index.ts";
+import { clientConfig, createStorage, storageConfigFromEnv } from "./index.ts";
 
 // Against the local S3-compatible storage, as the API and the import use it.
 const envFile = path.resolve(import.meta.dirname, "../../../.env");
@@ -45,5 +46,20 @@ describe("storage, for videos", () => {
     );
     await storage.copy(`${prefix}streamed`, `${prefix}copied.mp4`, "video/mp4");
     expect(await storage.getRange(`${prefix}copied.mp4`, 0, 1000)).toEqual(bytes);
+  });
+});
+
+describe("storage's bucket", () => {
+  it("is made once when test files ask for it at the same moment", async () => {
+    const config = { ...storageConfigFromEnv(), bucket: `itest-${randomUUID()}` };
+    const fresh = Array.from({ length: 4 }, () => createStorage(config));
+    try {
+      await Promise.all(fresh.map((s) => s.ensureBucket()));
+    } finally {
+      for (const s of fresh) s.close();
+      const client = new S3Client(clientConfig(config));
+      await client.send(new DeleteBucketCommand({ Bucket: config.bucket }));
+      client.destroy();
+    }
   });
 });

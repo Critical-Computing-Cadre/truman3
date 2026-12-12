@@ -5,7 +5,8 @@
  * own pages and vote on posts and comments, up, down, and taking a vote back, so a shared world
  * that counts everyone's votes (ADR 119) is tested too. It reports how long pages took, and how
  * long it took for what one person posted to reach the others: first as the "New posts" button,
- * then on their screen once they pressed it, a few seconds later, as a person would (ADR 69).
+ * then on their screen once they pressed it, a few seconds later, as a person would (ADR 69). Where
+ * the study has search (ADR 128), they search now and then too, and searches have their own target.
  *
  *   pnpm load-test <address> <slug> [participants] [minutes]
  *
@@ -25,6 +26,13 @@ const API = `${address.replace(/\/$/, "")}/api`;
 const RUN = Date.now().toString(36);
 /** The targets set in the shared worlds design note. */
 const PAGE_TARGET_MS = 1_000;
+/** A search goes through everything the feed would show, so it has a target of its own (ADR 128). */
+const TARGETS_MS: Record<string, number> = { search: 500 };
+/**
+ * What they search for: words in every load-test post, so a search goes through all of them and
+ * finds the most; a word in only some; and one that finds nothing.
+ */
+const SEARCHES = ["load test", "comment", "nothing matches this"] as const;
 const SEEN_TARGET_MS = 5_000;
 
 /** How long each kind of request took, in milliseconds. */
@@ -76,7 +84,13 @@ class Participant {
   buttonShowing = false;
   stopped = false;
   /** What the study turned on for them, from their flow. */
-  features: { titles?: boolean; votes?: boolean; likes?: boolean } = {};
+  features: {
+    titles?: boolean;
+    votes?: boolean;
+    likes?: boolean;
+    search?: boolean;
+    postPages?: boolean;
+  } = {};
 
   readonly n: number;
 
@@ -292,8 +306,13 @@ class Participant {
           });
         }
       }
-      if (posts.length > 0 && Math.random() < 0.4) {
+      // Only where posts have pages of their own: elsewhere every request for one is refused.
+      if (this.features.postPages && posts.length > 0 && Math.random() < 0.4) {
         await this.openPost(posts);
+      }
+      if (this.features.search && Math.random() < 0.3) {
+        const words = encodeURIComponent(pick(SEARCHES));
+        await this.call("search", "GET", `/search?q=${words}&tab=${pick(["top", "posts"])}`);
       }
       await sleep(10_000 + Math.random() * 30_000);
     }
@@ -307,11 +326,12 @@ function percentile(values: number[], p: number) {
 
 function report() {
   const ms = (value: number) => `${Math.round(value)} ms`;
-  console.log(`\nRequests (target: under ${PAGE_TARGET_MS} ms):`);
+  console.log(`\nRequests (target: under ${PAGE_TARGET_MS} ms, or as marked):`);
   for (const [kind, list] of [...timings].sort()) {
-    const slow = list.filter((value) => value > PAGE_TARGET_MS).length;
+    const target = TARGETS_MS[kind] ?? PAGE_TARGET_MS;
+    const slow = list.filter((value) => value > target).length;
     console.log(
-      `  ${kind.padEnd(17)} ${String(list.length).padStart(6)}  median ${ms(percentile(list, 50))}, 95% ${ms(percentile(list, 95))}, 99% ${ms(percentile(list, 99))}, slowest ${ms(Math.max(...list))}, over target ${slow}, failed ${failures.get(kind) ?? 0}`,
+      `  ${kind.padEnd(17)} ${String(list.length).padStart(6)}  median ${ms(percentile(list, 50))}, 95% ${ms(percentile(list, 95))}, 99% ${ms(percentile(list, 99))}, slowest ${ms(Math.max(...list))}, over target${target === PAGE_TARGET_MS ? "" : ` (${target} ms)`} ${slow}, failed ${failures.get(kind) ?? 0}`,
     );
   }
   const summary = (list: number[]) => {

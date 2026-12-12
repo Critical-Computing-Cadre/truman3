@@ -146,6 +146,9 @@ describe("a commons grant", () => {
     const over = await call("GET", "/about");
     expect(over.status).toBe(429);
     expect(await over.json()).toMatchObject({ error: "too-many-calls" });
+    // The minute is the API's, so it ends when the clock moves, not partway through the calls.
+    t.wait(1 / 60);
+    expect((await call("GET", "/about")).status).toBe(200);
   });
 });
 

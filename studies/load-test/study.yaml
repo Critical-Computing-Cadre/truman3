@@ -10,6 +10,6 @@ conditions:
   assignment: { method: uniform }
   arms: [{ key: main }]
 worlds: { size: 50, waitMinutes: 5 }
-platform: { style: text, features: { removal: true } }
+platform: { style: text, features: { removal: true, search: true } }
 feed: { ranker: chronological }
 flow: [{ step: feed }, { step: exit }]

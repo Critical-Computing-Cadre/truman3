@@ -244,7 +244,8 @@ function SaveBar({
           }}
           className="btn btn-primary"
         >
-          Save changes
+          {/* Says so while it saves, so "Save changes" greyed out means saved, for a test as for a person. */}
+          {saving ? "Saving…" : "Save changes"}
         </button>
         {(dirty || overtaken) && (
           <button type="button" onClick={onDiscard} className={smallButton}>
