@@ -222,5 +222,21 @@ describe("written site pages", () => {
       events: [{ ...meta(), type: "site_page.opened", payload: longFrom }],
     });
     expect(tooLong.status).toBe(400);
+
+    const atLimit = { ...opened, from: "x".repeat(80) };
+    const accepted = await call(control, "POST", "/events", {
+      events: [{ ...meta(), type: "site_page.opened", payload: atLimit }],
+    });
+    expect(await accepted.json()).toEqual({ recorded: 1 });
+
+    for (const payload of [
+      { ...left, ms: -1 },
+      { ...left, page: "x".repeat(81) },
+    ]) {
+      const refusedLeft = await call(control, "POST", "/events", {
+        events: [{ ...meta(), type: "site_page.left", payload }],
+      });
+      expect(refusedLeft.status).toBe(400);
+    }
   });
 });
