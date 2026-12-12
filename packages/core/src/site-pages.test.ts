@@ -8,6 +8,7 @@ import {
   readSitePageFile,
   resolveSitePage,
   sitePageFile,
+  sitePagesFor,
   WRITTEN_PAGE_KEYS,
   writeSitePageFile,
   writtenPagesFor,
@@ -179,6 +180,65 @@ describe("resolveSitePage", () => {
   it("is nothing for a key that is not a page", () => {
     const study = settings({ sitePages: true });
     expect(resolveSitePage(study, { "site-pages/nope.md": "Hi" }, "control", "nope")).toBeNull();
+  });
+
+  it("serves a page that something the study added names, under the same rules", () => {
+    const added = (extra: object = {}) =>
+      settings({
+        sitePages: true,
+        platform: {
+          style: "mixed",
+          decor: { add: [{ label: "Our story", page: "our-story" }, { label: "Shop" }] },
+          ...extra,
+        },
+      });
+    const story = { "site-pages/our-story.md": "How {site} began." };
+    expect(resolveSitePage(added(), story, "control", "our-story")).toEqual({
+      key: "our-story",
+      title: "Our story",
+      text: "How Demo began.",
+    });
+    const titled = { "site-pages/our-story.md": "---\ntitle: Where {site} began\n---\nHi" };
+    expect(resolveSitePage(added(), titled, "control", "our-story")?.title).toBe(
+      "Where Demo began",
+    );
+    const hidden = { ...story, "site-pages/our-story.treatment.md": "---\nhide: true\n---\n" };
+    expect(resolveSitePage(added(), hidden, "treatment", "our-story")).toBeNull();
+    expect(resolveSitePage(added(), hidden, "control", "our-story")).not.toBeNull();
+    expect(
+      resolveSitePage(added({ features: { decor: false } }), story, "control", "our-story"),
+    ).toBeNull();
+    // A file nothing added names is still not a page.
+    expect(resolveSitePage(added(), { "site-pages/shop.md": "Hi" }, "control", "shop")).toBeNull();
+  });
+
+  it("lists every page a condition can open, or null with site pages off", () => {
+    const study = settings({
+      sitePages: true,
+      site: { name: "Demo", terms: "pages/terms.md" },
+      platform: { style: "mixed", decor: { add: [{ label: "Our story", page: "our-story" }] } },
+    });
+    const files = {
+      "pages/terms.md": "Be kind.",
+      "site-pages/about.md": "---\ntitle: About {site}\n---\nHi",
+      "site-pages/about.treatment.md": "---\nhide: true\n---\n",
+      "site-pages/help.md": "---\ntitle: Help\n---\nHi",
+      "site-pages/our-story.md": "---\ntitle: Our story\n---\nHi",
+      "site-pages/stray.md": "Nothing opens this.",
+    };
+    expect(sitePagesFor(study, files, "control")).toEqual([
+      { key: "about", title: "About Demo" },
+      { key: "help", title: "Help" },
+      { key: "terms", title: "Terms" },
+      { key: "our-story", title: "Our story" },
+    ]);
+    expect(sitePagesFor(study, files, "treatment")?.map(({ key }) => key)).toEqual([
+      "help",
+      "terms",
+      "our-story",
+    ]);
+    const off = settings({ site: { name: "Demo", terms: "pages/terms.md" } });
+    expect(sitePagesFor(off, files, "control")).toBeNull();
   });
 
   it("is nothing for a key with no file", () => {

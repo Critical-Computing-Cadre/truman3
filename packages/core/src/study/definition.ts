@@ -18,7 +18,8 @@ export const MAX_PLACE_LENGTH = 80;
 /** In a post's `tagged`, stands for whoever is taking part. */
 export const PARTICIPANT_TAG = "{participant}";
 
-const keySchema = z
+/** A key for something a study names, such as a condition or a page. */
+export const keySchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9_-]*$/, "Use lowercase letters, numbers, dashes, and underscores");
 

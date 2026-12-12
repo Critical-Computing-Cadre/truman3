@@ -72,6 +72,8 @@ Whatever your study used is frozen with its version, so you can write your metho
 | `flow.step_completed`                                | They finished a step such as consent                                                                                                      |
 | `notifications.filtered`                             | They pressed a chip above their notifications to see one kind. `filter` says which                                                        |
 | `decor.pressed`                                      | They pressed something that's only for show, such as Marketplace. `key` and `label` say what, and `page` where                            |
+| `site_page.opened`                                   | They opened a written site page, such as About. `page` says which, and `from` what opened it                                              |
+| `site_page.left`                                     | They left a written site page. `ms` is how long it was open, and `scrolled` how far down they got, 0 to 1                                 |
 
 Three things are worth knowing when you read it:
 

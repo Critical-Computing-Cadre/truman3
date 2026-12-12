@@ -1994,6 +1994,10 @@ const EVENT_NOTES: Record<string, string> = {
     "They pressed a chip above their notifications to see one kind (`filter`: replies, reactions, follows, or moderation), or all of them again.",
   "decor.pressed":
     "They pressed something that's only for show, such as Marketplace or Help. `key` names it, `label` is what it said, and `page` is where they were. All they saw was a note that it isn't available right now.",
+  "site_page.opened":
+    "They opened a written site page, such as About or Help. `page` is its key, `kind` is always `written`, and `from` is what opened it: the key of the control they pressed, `settings` for the settings page, or `link` for a link on another page.",
+  "site_page.left":
+    "They left a written site page. `page` is its key, `kind` is always `written`, `ms` is how long it was open, and `scrolled` is how far down it they got, from 0 (the top) to 1 (the end).",
   "search.submitted":
     "They searched. `query` is what they typed, `tab` is the tab they were on, and the counts are how many of each the search found, in all, whatever the tab showed. Each tab they switch to and each recent search they click is a new submission, so it's recorded again. Reloading or going back to a search isn't.",
   "search.result_opened":

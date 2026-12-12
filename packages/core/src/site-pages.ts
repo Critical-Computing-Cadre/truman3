@@ -210,7 +210,9 @@ export function fillSiteName(text: string, site: string): string {
  *
  * A study's own terms and privacy pages (`site.terms`, `site.privacy`) show whenever they exist.
  * Everything else needs `sitePages` on and the `decor` feature on, and a file: the catalog's
- * defaults are copied into a saved version as files, so nothing here reads them.
+ * defaults are copied into a saved version as files, so nothing here reads them. A key is a page
+ * when it's one of `WRITTEN_PAGE_KEYS`, or something the study added to the menu (`decor.add`)
+ * names it.
  */
 export function resolveSitePage(
   settings: StudySettings,
@@ -234,12 +236,45 @@ export function resolveSitePage(
 
   if (!settings.sitePages) return null;
   if (!featuresFor(settings, conditionKey).decor) return null;
-  if (!(WRITTEN_PAGE_KEYS as readonly string[]).includes(key)) return null;
+  const written = (WRITTEN_PAGE_KEYS as readonly string[]).includes(key);
+  const added = addedPages(settings).find(({ page }) => page === key);
+  if (!written && !added) return null;
 
   const file = pages[sitePageFile(key, conditionKey)] ?? pages[sitePageFile(key)];
   if (file === undefined) return null;
   const page = readSitePageFile(file);
   if (page.hide) return null;
-  const title = page.title ?? defaultWrittenPage(layoutFor(settings), key as WrittenPageKey).title;
+  // A saved version has a title written into every page; these are for one that somehow doesn't.
+  const title =
+    page.title ??
+    (written
+      ? defaultWrittenPage(layoutFor(settings), key as WrittenPageKey).title
+      : (added?.label ?? key));
   return { key, title: fillSiteName(title, site), text: fillSiteName(page.text, site) };
+}
+
+/** What a study added to the menu (`decor.add`) that opens a page of its own. */
+function addedPages(settings: StudySettings): { label: string; page: string }[] {
+  return (settings.platform.decor?.add ?? []).flatMap(({ label, page }) =>
+    page ? [{ label, page }] : [],
+  );
+}
+
+/**
+ * Every page a participant in a condition can open, by key and title: those this kind of site has,
+ * those the study's own menu items open, and its own terms and privacy pages. Null when the study
+ * doesn't have site pages on (`sitePages`), where only `site.terms` and `site.privacy` show.
+ */
+export function sitePagesFor(
+  settings: StudySettings,
+  pages: Record<string, string>,
+  conditionKey: string,
+): { key: string; title: string }[] | null {
+  if (!settings.sitePages) return null;
+  const keys = new Set<string>(writtenPagesFor(layoutFor(settings)));
+  for (const { page } of addedPages(settings)) keys.add(page);
+  return [...keys].flatMap((key) => {
+    const page = resolveSitePage(settings, pages, conditionKey, key);
+    return page ? [{ key: page.key, title: page.title }] : [];
+  });
 }
