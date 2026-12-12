@@ -10,6 +10,7 @@ import {
   hasErrors,
   layoutFor,
   PARTICIPANT_TAG,
+  parseSitePageFile,
   pickFrom,
   readSitePageFile,
   readVideoInfo,
@@ -368,12 +369,12 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
 
   const pages = { ...study.pages };
   for (const [file, text] of Object.entries(study.pages)) {
-    if (!file.startsWith("site-pages/") || !file.endsWith(".md")) {
+    const parsed = parseSitePageFile(file);
+    if (!parsed) {
       continue;
     }
     const page = readSitePageFile(text);
-    const key = file.slice("site-pages/".length).split(".")[0] as string;
-    const title = titleFor(key);
+    const title = titleFor(parsed.key);
     if (page.title === null && title !== undefined) {
       pages[file] = writeSitePageFile({ ...page, title });
     }

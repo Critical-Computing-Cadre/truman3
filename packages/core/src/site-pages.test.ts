@@ -4,6 +4,7 @@ import { LAYOUT_KEYS } from "./features/templates.ts";
 import {
   defaultWrittenPage,
   fillSiteName,
+  parseSitePageFile,
   readSitePageFile,
   resolveSitePage,
   sitePageFile,
@@ -33,6 +34,19 @@ describe("site page files", () => {
   it("names the file for a page, and for a condition's own version", () => {
     expect(sitePageFile("about")).toBe("site-pages/about.md");
     expect(sitePageFile("about", "treatment")).toBe("site-pages/about.treatment.md");
+  });
+
+  it("reads which page and condition a file is for", () => {
+    expect(parseSitePageFile("site-pages/about.md")).toEqual({ key: "about", condition: null });
+    expect(parseSitePageFile("site-pages/about.treatment.md")).toEqual({
+      key: "about",
+      condition: "treatment",
+    });
+    expect(parseSitePageFile("site-pages/sub/about.md")).toBeNull();
+    expect(parseSitePageFile("site-pages/marketplace.csv")).toBeNull();
+    expect(parseSitePageFile("pages/about.md")).toBeNull();
+    expect(parseSitePageFile("site-pages/.md")).toBeNull();
+    expect(parseSitePageFile("site-pages/about..md")).toBeNull();
   });
 
   it("reads optional front matter", () => {

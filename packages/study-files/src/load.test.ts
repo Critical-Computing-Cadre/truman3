@@ -705,6 +705,62 @@ describe("site pages", () => {
     expect(definition?.pages["site-pages/rewards.md"]).toBe("Points!");
   });
 
+  it("warns that the pages won't show when sitePages is off, or decor is off everywhere", () => {
+    const off = {
+      ...study,
+      "study.yaml": study["study.yaml"].replace("sitePages: true", "sitePages: false"),
+      "site-pages/about.md": "Hello",
+    };
+    expect(messagesFor(off)).toEqual([
+      expect.stringContaining("won't show because sitePages isn't on"),
+    ]);
+
+    const noDecor = {
+      ...study,
+      "study.yaml": study["study.yaml"].replace(
+        "flow: [{ step: feed }]",
+        "platform: { style: mixed, features: { decor: false } }\nflow: [{ step: feed }]",
+      ),
+      "site-pages/about.md": "Hello",
+    };
+    expect(messagesFor(noDecor)).toEqual([
+      expect.stringContaining("won't show because the decor feature is off in every condition"),
+    ]);
+  });
+
+  it("warns that site.terms and site.privacy are shown instead of a written page", () => {
+    const own = {
+      ...study,
+      "study.yaml": study["study.yaml"].replace(
+        "site: { name: Demo }",
+        "site: { name: Demo, terms: pages/terms.md, privacy: pages/privacy.md }",
+      ),
+      "pages/terms.md": "Ours",
+      "pages/privacy.md": "Ours",
+      "site-pages/terms.md": "Also ours",
+      "site-pages/privacy.treatment.md": "Also ours",
+    };
+    expect(messagesFor(own)).toEqual([
+      `site-pages/privacy.treatment.md Participants see pages/privacy.md, which site.privacy in study.yaml names, instead of this page.`,
+      `site-pages/terms.md Participants see pages/terms.md, which site.terms in study.yaml names, instead of this page.`,
+    ]);
+  });
+
+  it("warns that a page in a folder inside site-pages/ won't be read", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder({ ...study, "site-pages/old/about.md": "Hello" }),
+    );
+
+    expect(issues).toEqual([
+      expect.objectContaining({
+        severity: "warning",
+        file: "site-pages/old/about.md",
+        message: expect.stringContaining("can't be in folders inside site-pages/"),
+      }),
+    ]);
+    expect(definition?.pages).toEqual({});
+  });
+
   it("says a page with no text after its front matter is an error, unless it hides the page", () => {
     const issues = loadStudyFolder(
       folder({

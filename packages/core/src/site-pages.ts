@@ -151,6 +151,22 @@ export function sitePageFile(key: string, condition?: string): string {
 }
 
 /**
+ * The page and condition a file in `site-pages/` is for, the reverse of `sitePageFile`: the page is
+ * the name before the first dot, and the condition what's between it and `.md`. Null for anything
+ * else, including a file in a folder inside `site-pages/`, which no page can be.
+ */
+export function parseSitePageFile(file: string): { key: string; condition: string | null } | null {
+  if (!file.startsWith("site-pages/") || !file.endsWith(".md")) return null;
+  const name = file.slice("site-pages/".length, -".md".length);
+  if (name.includes("/")) return null;
+  const dot = name.indexOf(".");
+  const key = dot === -1 ? name : name.slice(0, dot);
+  const condition = dot === -1 ? null : name.slice(dot + 1);
+  if (key === "" || condition === "") return null;
+  return { key, condition };
+}
+
+/**
  * Reads a page file. Front matter is optional: a first line `---`, then `title: ...` and
  * `hide: true` lines, then `---`. Nothing else in it is read.
  */

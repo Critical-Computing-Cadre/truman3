@@ -13,6 +13,7 @@ import {
   type ContextNoteDefinition,
   type FlagAnswerDefinition,
   type Flair,
+  featuresFor,
   hasErrors,
   type LabelDefinition,
   layoutFor,
@@ -22,6 +23,7 @@ import {
   PIN_PLACES,
   POST_TAGS,
   type PostDefinition,
+  parseSitePageFile,
   parseStudyTime,
   type ReactionDefinition,
   type RemovalDefinition,
@@ -1074,7 +1076,8 @@ export function readStudyTables(
 /**
  * Reads the study's written site pages into `pages`. A file is `site-pages/<page>.md`, or
  * `site-pages/<page>.<condition>.md` for one condition. A name that isn't a page this kind of site
- * has, or a condition that isn't in the study, is most likely misspelled, so it gets a warning.
+ * has, or a condition that isn't in the study, is most likely misspelled, so it gets a warning, as
+ * do pages that won't show at all.
  */
 function readSitePages(
   source: StudyFiles,
@@ -1089,9 +1092,21 @@ function readSitePages(
     }
   }
   const conditions = settings.conditions.arms.map(({ key }) => key);
+  const warn = (file: string, message: string) =>
+    issues.push({ severity: "warning", file, message });
 
+  let read = 0;
   for (const file of source.list("site-pages/")) {
+    if (file.slice("site-pages/".length).includes("/")) {
+      warn(file, "Pages can't be in folders inside site-pages/, so this file isn't read.");
+      continue;
+    }
     if (!file.endsWith(".md")) {
+      continue;
+    }
+    const parsed = parseSitePageFile(file);
+    if (!parsed) {
+      warn(file, "This isn't a page's file name, like about.md or about.treatment.md.");
       continue;
     }
     const text = source.read(file);
@@ -1099,30 +1114,46 @@ function readSitePages(
       continue;
     }
     pages[file] = text;
+    read += 1;
 
-    const name = file.slice("site-pages/".length, -".md".length);
-    const dot = name.indexOf(".");
-    const key = dot === -1 ? name : name.slice(0, dot);
-    const condition = dot === -1 ? undefined : name.slice(dot + 1);
+    const { key, condition } = parsed;
     if (!known.has(key)) {
-      issues.push({
-        severity: "warning",
+      warn(
         file,
-        message: `"${key}" isn't a page this kind of site has, so nothing opens it. The pages it has are ${[...known].join(", ")}.`,
-      });
+        `"${key}" isn't a page this kind of site has, so nothing opens it. The pages it has are ${[...known].join(", ")}.`,
+      );
     }
-    if (condition !== undefined && !conditions.includes(condition)) {
-      issues.push({
-        severity: "warning",
+    if (condition !== null && !conditions.includes(condition)) {
+      warn(
         file,
-        message: `"${condition}" isn't a condition in this study, so no one sees this page. The conditions are ${conditions.join(", ")}.`,
-      });
+        `"${condition}" isn't a condition in this study, so no one sees this page. The conditions are ${conditions.join(", ")}.`,
+      );
+    }
+    // The study's own terms and privacy pages are shown wherever they're set (resolveSitePage).
+    const own = key === "terms" || key === "privacy" ? settings.site[key] : undefined;
+    if (own) {
+      warn(
+        file,
+        `Participants see ${own}, which site.${key} in study.yaml names, instead of this page.`,
+      );
     }
     const page = readSitePageFile(text);
     // A file that only hides the page needs no text.
     if (!page.hide && page.text.trim() === "") {
       issues.push({ severity: "error", file, message: "This page has no text." });
     }
+  }
+
+  if (read > 0 && !settings.sitePages) {
+    warn(
+      "study.yaml",
+      "The pages in site-pages/ won't show because sitePages isn't on. Add sitePages: true to show them.",
+    );
+  } else if (read > 0 && !conditions.some((key) => featuresFor(settings, key).decor)) {
+    warn(
+      "study.yaml",
+      "The pages in site-pages/ won't show because the decor feature is off in every condition.",
+    );
   }
 }
 

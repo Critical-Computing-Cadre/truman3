@@ -400,16 +400,18 @@ describe("written site pages", () => {
         ...FILES(slug),
         "study.yaml": YAML(slug, "sitePages: true").replace(
           "site: { name: Demo }",
-          "site: { name: Demo, terms: pages/terms.md }",
+          "site: { name: Demo, terms: pages/terms.md, privacy: pages/privacy.md }",
         ),
         "pages/terms.md": "Our own terms.",
+        "pages/privacy.md": "Our own privacy page.",
         "site-pages/about.md": "We are Demo.",
         "site-pages/about.b.md": "---\ntitle: Who we are\n---\nWe are Demo, for b.",
       }),
     );
     const pages = await pagesOf(result.studyVersionId);
 
-    for (const key of writtenPagesFor("classic").filter((key) => key !== "terms")) {
+    const own = ["terms", "privacy"];
+    for (const key of writtenPagesFor("classic").filter((key) => !own.includes(key))) {
       expect(pages).toHaveProperty([sitePageFile(key)]);
     }
     // The study's own page keeps its words, and gets the default title written in.
@@ -418,9 +420,11 @@ describe("written site pages", () => {
     // A copied default carries its title, so the version never reads one from code.
     const help = defaultWrittenPage("classic", "help");
     expect(pages["site-pages/help.md"]).toBe(`---\ntitle: ${help.title}\n---\n${help.text}`);
-    // The study's own terms page stands for the written one, so no default is copied for it.
+    // The study's own terms and privacy pages stand for the written ones, so no default is copied.
     expect(pages).not.toHaveProperty(["site-pages/terms.md"]);
+    expect(pages).not.toHaveProperty(["site-pages/privacy.md"]);
     expect(pages["pages/terms.md"]).toBe("Our own terms.");
+    expect(pages["pages/privacy.md"]).toBe("Our own privacy page.");
   });
 
   it("titles a page that something the study added opens with that thing's label", async () => {
@@ -463,6 +467,8 @@ describe("written site pages", () => {
     expect(freezeSitePages(study)).toBe(study);
 
     // The hash this fixture had before site pages existed, so importing it again finds it unchanged.
+    // If FILES or YAML above change, re-pin it: run this test on main with the new fixture, and
+    // copy the hash it reports. A change here alone means older studies would hash differently.
     const result = await imported(folder(FILES("before-site-pages")));
     expect(result.contentHash).toBe(
       "fea0c70a6a4fb6d9198f7f1790647959229ba4a4a93c025944ca2d5c0b3a2fe8",
