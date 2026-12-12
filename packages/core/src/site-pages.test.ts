@@ -53,6 +53,16 @@ describe("site page files", () => {
     });
   });
 
+  it("reads front matter in a file with Windows line endings", () => {
+    expect(
+      readSitePageFile("---\r\ntitle: About us\r\nhide: true\r\n---\r\n# Hi\r\nThere"),
+    ).toEqual({
+      title: "About us",
+      hide: true,
+      text: "# Hi\nThere",
+    });
+  });
+
   it("a page with nothing after its front matter is empty", () => {
     expect(readSitePageFile("---\ntitle: X\n---\n").text).toBe("");
   });
@@ -150,6 +160,11 @@ describe("resolveSitePage", () => {
     const hidden = { ...pages, "site-pages/about.treatment.md": "---\nhide: true\n---\n" };
     expect(resolveSitePage(study, hidden, "treatment", "about")).toBeNull();
     expect(resolveSitePage(study, hidden, "control", "about")).not.toBeNull();
+  });
+
+  it("is nothing for a key that is not a page", () => {
+    const study = settings({ sitePages: true });
+    expect(resolveSitePage(study, { "site-pages/nope.md": "Hi" }, "control", "nope")).toBeNull();
   });
 
   it("is nothing for a key with no file", () => {

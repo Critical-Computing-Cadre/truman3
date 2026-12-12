@@ -47,37 +47,37 @@ export function writtenPagesFor(layout: LayoutKey): WrittenPageKey[] {
 
 type Page = { title: string; text: string };
 
-/** About and Help, worded for each kind of site. */
+/** About and Help, worded for each kind of site. They name no control a study may have turned off. */
 const ABOUT: Record<LayoutKey, string> = {
   classic:
-    "{site} helps people stay in touch with the people they know. Post what you are up to, see what friends and family have been doing, and talk about it.\n\nWe are a small team, and we like hearing from you.",
+    "{site} helps people stay in touch with the people they know. See what friends and family have been up to, and keep up with what matters to you.\n\nWe are a small team, and we like hearing from you.",
   photo:
-    "{site} is a place for pictures. Post a moment from your day, look through what other people have posted, and tell them what you think of it.\n\nWe started {site} because we like looking at the world through other people's eyes.",
+    "{site} is a place for pictures. Look at moments from other people's days, and see the world through their eyes.\n\nWe started {site} because we like looking at pictures.",
   "short-posts":
-    "{site} is for short posts. Say what is on your mind in a few words, read what others are saying right now, and join in.\n\nWhat is happening is what {site} is about.",
+    "{site} is for short posts. Read what people are saying right now, in just a few words.\n\nWhat is happening is what {site} is about.",
   forum:
-    "{site} is a set of communities. Each one is about something, from the serious to the silly, and is run by the people in it.\n\nFind a community you like, read what it is talking about, and add your voice.",
-  live: "{site} is where people go live. Watch someone play, make, or talk in real time, and chat with everyone else who is watching.\n\nThe best part of {site} is the chat.",
+    "{site} is a set of communities. Each one is about something, from the serious to the silly, and is run by the people in it.\n\nFind a community you like and see what it is talking about.",
+  live: "{site} is where people go live. Watch someone play, make, or talk in real time, along with everyone else who is watching.\n\nThe best part of {site} is the crowd.",
   "short-video":
-    "{site} is for short videos. Watch a quick clip, find another one you like, and make your own.\n\nWe are here for the funny, the clever and the odd.",
+    "{site} is for short videos. Watch a quick clip, then another one.\n\nWe are here for the funny, the clever and the odd.",
   video:
-    "{site} is a place to watch videos and the people who make them. Look for something new, subscribe to the channels you like, and come back when they post again.\n\nThere is always something to watch on {site}.",
+    "{site} is a place to watch videos and the people who make them. Look for something new, and come back when there is more.\n\nThere is always something to watch on {site}.",
 };
 
 const HELP: Record<LayoutKey, string> = {
   classic:
-    "Need a hand with {site}? You can change who sees your posts in Settings, and you can look for friends with the search box at the top.\n\nIf something is not working, try reloading the page.",
+    "Need a hand with {site}? If something is not working, try reloading the page.\n\nIf that does not help, come back a little later, or write to us.",
   photo:
-    "Need a hand with {site}? You can post a picture with the plus button, and look for people from the search box.\n\nIf a picture will not load, try reloading the page.",
+    "Need a hand with {site}? If a picture will not load, try reloading the page.\n\nIf that does not help, come back a little later, or write to us.",
   "short-posts":
-    "Need a hand with {site}? Press the post button to write something, press a post to reply to it, and find people from the search box.\n\nIf your feed looks out of date, try reloading the page.",
+    "Need a hand with {site}? If what you see looks out of date, try reloading the page.\n\nIf that does not help, come back a little later, or write to us.",
   forum:
-    "Need a hand with {site}? Each community has its own rules, which you can read from its page. Vote on posts you like, and reply to start a conversation.\n\nIf something is not working, try reloading the page.",
-  live: "Need a hand with {site}? Press a stream to watch it, and write in the chat box to join in. Each channel has its own chat rules.\n\nIf a stream looks stuck, try reloading the page.",
+    "Need a hand with {site}? Each community has its own ways of doing things, so a question about one is best asked there.\n\nIf something is not working, try reloading the page, or write to us.",
+  live: "Need a hand with {site}? If a stream looks stuck, try reloading the page.\n\nIf that does not help, come back a little later, or write to us.",
   "short-video":
-    "Need a hand with {site}? Swipe or scroll to the next video, and press the heart if you liked it.\n\nIf a video will not play, try reloading the page.",
+    "Need a hand with {site}? If a clip will not play, try reloading the page.\n\nIf that does not help, come back a little later, or write to us.",
   video:
-    "Need a hand with {site}? Press a video to watch it, and use the search box to look for something in particular.\n\nIf a video will not play, try reloading the page.",
+    "Need a hand with {site}? If a video will not play, try reloading the page.\n\nIf that does not help, come back a little later, or write to us.",
 };
 
 /** The pages that read the same on every kind of site. */
@@ -100,7 +100,7 @@ const GENERIC: Record<Exclude<WrittenPageKey, "about" | "help">, Page> = {
   },
   accessibility: {
     title: "Accessibility",
-    text: "We want {site} to work for everyone.\n\nYou can make text larger with your browser's zoom, and you can move around the site with the keyboard. If something is hard to use, please tell us.",
+    text: "We want {site} to work for everyone.\n\nIf something is hard to use, please tell us.",
   },
   advertising: {
     title: "Advertising",
@@ -108,15 +108,15 @@ const GENERIC: Record<Exclude<WrittenPageKey, "about" | "help">, Page> = {
   },
   "ad-choices": {
     title: "Ad choices",
-    text: "Ads on {site} are marked, so you can tell them from posts.\n\nIf you would rather not see an ad, you can hide it from its menu.",
+    text: "Ads should always be easy to tell apart from everything else.\n\nIf you have a question about an ad, write to us.",
   },
   cookies: {
     title: "Cookies",
-    text: "{site} uses cookies to make the site work.\n\nYou can turn cookies off in your browser's settings. Some parts of {site} may not work without them.",
+    text: "Cookies are small files that a website can ask your browser to keep.\n\nYour browser has settings for cookies, and you can change them whenever you like.",
   },
   safety: {
     title: "Safety",
-    text: "Everyone on {site} should feel welcome.\n\nBe kind, and report anything that does not belong. If you are worried about someone, reach out to a person you trust.",
+    text: "Everyone on {site} should feel welcome.\n\nBe kind to one another. If you are worried about someone, reach out to a person you trust.",
   },
   creators: {
     title: "Creators",
@@ -128,7 +128,7 @@ const GENERIC: Record<Exclude<WrittenPageKey, "about" | "help">, Page> = {
   },
   privacy: {
     title: "Privacy",
-    text: "This page is about privacy on {site}.\n\nYou can change who sees your posts in Settings. If you have a question, write to us.",
+    text: "This page is about privacy on {site}.\n\nIf you have a question, write to us.",
   },
 };
 
