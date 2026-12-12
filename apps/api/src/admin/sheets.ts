@@ -173,6 +173,8 @@ const asStudyFiles = (files: ReadonlyMap<string, Uint8Array>): StudyFiles => {
       return bytes ? decoder.decode(bytes) : null;
     },
     has: (file) => files.has(file),
+    list: (prefix) =>
+      [...files.keys()].filter((file) => file.startsWith(prefix) && !file.endsWith("/")).sort(),
   };
 };
 

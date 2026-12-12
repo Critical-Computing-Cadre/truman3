@@ -645,3 +645,77 @@ describe("chat.csv", () => {
     ).toContain('chat.csv:2 "soon" in seconds isn\'t a time into the stream, like 90 or 1:30.');
   });
 });
+
+describe("site pages", () => {
+  const withArms = YAML.replace(
+    "arms: [{ key: a }, { key: b, feed: { ranker: shuffle } }]",
+    "arms: [{ key: control }, { key: treatment, feed: { ranker: shuffle } }]",
+  );
+  const study = {
+    ...base,
+    "study.yaml": `${withArms}sitePages: true\n`,
+    "posts.csv": "id,body,actor,time,condition\n1,hello,ann,0:00,control|treatment\n",
+  };
+
+  it("reads every page in site-pages/, for everyone and for a condition", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/about.md": "---\ntitle: About us\n---\nWe make things.",
+        "site-pages/about.treatment.md": "We make other things.",
+      }),
+    );
+
+    expect(issues).toEqual([]);
+    expect(definition?.pages).toEqual({
+      "site-pages/about.md": "---\ntitle: About us\n---\nWe make things.",
+      "site-pages/about.treatment.md": "We make other things.",
+    });
+  });
+
+  it("a misspelled site page file is a warning", () => {
+    const issues = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/abuot.md": "Hello",
+        "site-pages/about.tretment.md": "Hello",
+      }),
+    ).issues;
+
+    expect(issues).toHaveLength(2);
+    expect(issues.every((issue) => issue.severity === "warning")).toBe(true);
+    expect(issues.find((issue) => issue.file === "site-pages/abuot.md")?.message).toContain(
+      "isn't a page this kind of site has",
+    );
+    expect(
+      issues.find((issue) => issue.file === "site-pages/about.tretment.md")?.message,
+    ).toContain(`"tretment" isn't a condition`);
+  });
+
+  it("doesn't warn about a page that something the study added opens", () => {
+    const added = study["study.yaml"].replace(
+      "flow: [{ step: feed }]",
+      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: rewards }] } }\nflow: [{ step: feed }]",
+    );
+    const { definition, issues } = loadStudyFolder(
+      folder({ ...study, "study.yaml": added, "site-pages/rewards.md": "Points!" }),
+    );
+
+    expect(issues).toEqual([]);
+    expect(definition?.pages["site-pages/rewards.md"]).toBe("Points!");
+  });
+
+  it("says a page with no text after its front matter is an error, unless it hides the page", () => {
+    const issues = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/help.md": "---\ntitle: Help\n---\n  \n",
+        "site-pages/about.treatment.md": "---\nhide: true\n---\n",
+      }),
+    ).issues;
+
+    expect(issues).toEqual([
+      expect.objectContaining({ severity: "error", file: "site-pages/help.md" }),
+    ]);
+  });
+});

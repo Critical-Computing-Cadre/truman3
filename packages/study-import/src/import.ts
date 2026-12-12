@@ -4,14 +4,23 @@ import path from "node:path";
 import {
   type Attachment,
   createRandom,
+  defaultWrittenPage,
+  featuresFor,
   freezePlatform,
   hasErrors,
+  layoutFor,
   PARTICIPANT_TAG,
   pickFrom,
+  readSitePageFile,
   readVideoInfo,
   type StudyDefinition,
   type StudyIssue,
+  sitePageFile,
   videoLimitProblem,
+  WRITTEN_PAGE_KEYS,
+  type WrittenPageKey,
+  writeSitePageFile,
+  writtenPagesFor,
 } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
 import type { Storage } from "@truman3/storage";
@@ -333,6 +342,54 @@ function attachmentsOf(
   return post.pictures.map((picture) => ({ type: "image", key: keyOf(picture) }));
 }
 
+/**
+ * Copies the catalog's default site pages into a study that has them on (`sitePages`), so a saved
+ * version holds every page it shows and never reads wording from code. A page the study wrote
+ * itself is kept, with a title written in where it has none. Where the study sets `site.terms` or
+ * `site.privacy`, that file is the page, and no default is copied for it. A study without
+ * `sitePages`, or with the `decor` feature off in every condition, comes back as it was.
+ */
+export function freezeSitePages(study: StudyDefinition): StudyDefinition {
+  const { settings } = study;
+  if (!settings.sitePages) {
+    return study;
+  }
+  if (!settings.conditions.arms.some(({ key }) => featuresFor(settings, key).decor)) {
+    return study;
+  }
+
+  // The kind of site is the same in every condition, so one set of defaults serves them all.
+  const layout = layoutFor(settings);
+  const added = settings.platform.decor?.add ?? [];
+  const titleFor = (key: string): string | undefined =>
+    (WRITTEN_PAGE_KEYS as readonly string[]).includes(key)
+      ? defaultWrittenPage(layout, key as WrittenPageKey).title
+      : added.find(({ page }) => page === key)?.label;
+
+  const pages = { ...study.pages };
+  for (const [file, text] of Object.entries(study.pages)) {
+    if (!file.startsWith("site-pages/") || !file.endsWith(".md")) {
+      continue;
+    }
+    const page = readSitePageFile(text);
+    const key = file.slice("site-pages/".length).split(".")[0] as string;
+    const title = titleFor(key);
+    if (page.title === null && title !== undefined) {
+      pages[file] = writeSitePageFile({ ...page, title });
+    }
+  }
+  for (const key of writtenPagesFor(layout)) {
+    if ((key === "terms" && settings.site.terms) || (key === "privacy" && settings.site.privacy)) {
+      continue;
+    }
+    const file = sitePageFile(key);
+    if (pages[file] === undefined) {
+      pages[file] = writeSitePageFile({ ...defaultWrittenPage(layout, key), hide: false });
+    }
+  }
+  return { ...study, pages };
+}
+
 export interface FreezeOptions {
   teamId?: string | undefined;
   /** Where each post and comment came from. Files are the default. */
@@ -353,7 +410,7 @@ export async function freezeStudy(
 ): Promise<ImportResult> {
   // Before hashing, so the hash covers what the template gave this version.
   const settings = freezePlatform(unfrozen.settings);
-  const study: StudyDefinition = { ...unfrozen, settings };
+  const study: StudyDefinition = freezeSitePages({ ...unfrozen, settings });
   const contentHash = hashStudy(study, mediaKeys);
 
   return db.transaction(async (tx) => {

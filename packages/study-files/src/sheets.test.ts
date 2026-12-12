@@ -53,6 +53,7 @@ const settingsFor = (template: TemplateKey, features: Record<string, boolean> = 
 const filesOf = (files: Record<string, string>): StudyFiles => ({
   read: (file) => files[file] ?? null,
   has: (file) => file in files,
+  list: (prefix) => Object.keys(files).filter((file) => file.startsWith(prefix)),
 });
 
 describe("sheets to fill in", () => {

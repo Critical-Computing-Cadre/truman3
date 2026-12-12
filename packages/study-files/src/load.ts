@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   type ActorDefinition,
@@ -15,6 +15,7 @@ import {
   type Flair,
   hasErrors,
   type LabelDefinition,
+  layoutFor,
   MAX_LABEL_LENGTH,
   PERSONAS_FILE,
   type PersonasFile,
@@ -25,6 +26,7 @@ import {
   type ReactionDefinition,
   type RemovalDefinition,
   type ReportAnswerDefinition,
+  readSitePageFile,
   SCENARIOS_FILE,
   type Scenario,
   type SpaceDefinition,
@@ -36,6 +38,7 @@ import {
   studySettingsSchema,
   validateStudy,
   type WatchedDefinition,
+  writtenPagesFor,
 } from "@truman3/core";
 import { parse as parseYaml } from "yaml";
 import { parseBeats } from "./beats.ts";
@@ -266,6 +269,8 @@ export interface StudyFiles {
   /** The file's text, or null if it isn't there. */
   read(file: string): string | null;
   has(file: string): boolean;
+  /** Every file under a folder, such as `site-pages/`, by its path in the study, in order. */
+  list(prefix: string): string[];
 }
 
 /** A study folder on disk. */
@@ -276,6 +281,16 @@ export function folderFiles(folder: string): StudyFiles {
       return existsSync(fullPath) ? readFileSync(fullPath, "utf8") : null;
     },
     has: (file) => existsSync(path.join(folder, file)),
+    list: (prefix) => {
+      const dir = path.join(folder, prefix);
+      if (!existsSync(dir) || !statSync(dir).isDirectory()) {
+        return [];
+      }
+      return readdirSync(dir, { recursive: true, encoding: "utf8" })
+        .map((name) => path.posix.join(prefix, name.split(path.sep).join("/")))
+        .filter((file) => statSync(path.join(folder, file)).isFile())
+        .sort();
+    },
   };
 }
 
@@ -931,6 +946,11 @@ export function readStudyTables(
     }
   }
 
+  // Written site pages (About, Help and the rest), each a markdown file in site-pages/.
+  if (!only) {
+    readSitePages(source, settings, pages, issues);
+  }
+
   // Beats are written by hand in YAML, so the file is kept as written, among the pages, and read
   // into what Christof uses. Adding sheets to a draft leaves them alone.
   const beatsText = only ? null : source.read(BEATS_FILE);
@@ -1049,6 +1069,61 @@ export function readStudyTables(
     },
     issues,
   };
+}
+
+/**
+ * Reads the study's written site pages into `pages`. A file is `site-pages/<page>.md`, or
+ * `site-pages/<page>.<condition>.md` for one condition. A name that isn't a page this kind of site
+ * has, or a condition that isn't in the study, is most likely misspelled, so it gets a warning.
+ */
+function readSitePages(
+  source: StudyFiles,
+  settings: StudySettings,
+  pages: Record<string, string>,
+  issues: StudyIssue[],
+) {
+  const known = new Set<string>(writtenPagesFor(layoutFor(settings)));
+  for (const added of settings.platform.decor?.add ?? []) {
+    if (added.page) {
+      known.add(added.page);
+    }
+  }
+  const conditions = settings.conditions.arms.map(({ key }) => key);
+
+  for (const file of source.list("site-pages/")) {
+    if (!file.endsWith(".md")) {
+      continue;
+    }
+    const text = source.read(file);
+    if (text === null) {
+      continue;
+    }
+    pages[file] = text;
+
+    const name = file.slice("site-pages/".length, -".md".length);
+    const dot = name.indexOf(".");
+    const key = dot === -1 ? name : name.slice(0, dot);
+    const condition = dot === -1 ? undefined : name.slice(dot + 1);
+    if (!known.has(key)) {
+      issues.push({
+        severity: "warning",
+        file,
+        message: `"${key}" isn't a page this kind of site has, so nothing opens it. The pages it has are ${[...known].join(", ")}.`,
+      });
+    }
+    if (condition !== undefined && !conditions.includes(condition)) {
+      issues.push({
+        severity: "warning",
+        file,
+        message: `"${condition}" isn't a condition in this study, so no one sees this page. The conditions are ${conditions.join(", ")}.`,
+      });
+    }
+    const page = readSitePageFile(text);
+    // A file that only hides the page needs no text.
+    if (!page.hide && page.text.trim() === "") {
+      issues.push({ severity: "error", file, message: "This page has no text." });
+    }
+  }
 }
 
 type CsvRowSource = { file: string; row: number };

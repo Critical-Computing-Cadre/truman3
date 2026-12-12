@@ -5,6 +5,8 @@ schemaVersion: 1
 slug: short-video-starter
 title: Short video sample
 site: { name: Loop }
+# About, Help and the rest open written pages, with the defaults for this kind of site.
+sitePages: true
 length: { days: 2 }
 entry: { idParam: PROLIFIC_PID, idLabel: Prolific ID, source: prolific }
 conditions:

@@ -1,12 +1,18 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import {
+  defaultWrittenPage,
+  sitePageFile,
+  studySettingsSchema,
+  writtenPagesFor,
+} from "@truman3/core";
 import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { importStudyFolder } from "./import.ts";
+import { freezeSitePages, importStudyFolder } from "./import.ts";
 
 const YAML = (slug: string, extra = "") => `
 schemaVersion: 1
@@ -371,5 +377,107 @@ describe("importStudyFolder", () => {
     } finally {
       await fresh.destroy();
     }
+  });
+});
+
+describe("written site pages", () => {
+  const pagesOf = async (studyVersionId: string) => {
+    const [version] = await database.db
+      .select({ pages: schema.studyVersions.pages })
+      .from(schema.studyVersions)
+      .where(eq(schema.studyVersions.id, studyVersionId));
+    return version?.pages as Record<string, string>;
+  };
+  const withSitePages = (slug: string, extra = "") => ({
+    ...FILES(slug),
+    "study.yaml": YAML(slug, `sitePages: true\n${extra}`),
+  });
+
+  it("copies every default page into the version, with its title, beside the study's own", async () => {
+    const slug = uniqueSlug();
+    const result = await imported(
+      folder({
+        ...FILES(slug),
+        "study.yaml": YAML(slug, "sitePages: true").replace(
+          "site: { name: Demo }",
+          "site: { name: Demo, terms: pages/terms.md }",
+        ),
+        "pages/terms.md": "Our own terms.",
+        "site-pages/about.md": "We are Demo.",
+        "site-pages/about.b.md": "---\ntitle: Who we are\n---\nWe are Demo, for b.",
+      }),
+    );
+    const pages = await pagesOf(result.studyVersionId);
+
+    for (const key of writtenPagesFor("classic").filter((key) => key !== "terms")) {
+      expect(pages).toHaveProperty([sitePageFile(key)]);
+    }
+    // The study's own page keeps its words, and gets the default title written in.
+    expect(pages["site-pages/about.md"]).toBe("---\ntitle: About {site}\n---\nWe are Demo.");
+    expect(pages["site-pages/about.b.md"]).toBe("---\ntitle: Who we are\n---\nWe are Demo, for b.");
+    // A copied default carries its title, so the version never reads one from code.
+    const help = defaultWrittenPage("classic", "help");
+    expect(pages["site-pages/help.md"]).toBe(`---\ntitle: ${help.title}\n---\n${help.text}`);
+    // The study's own terms page stands for the written one, so no default is copied for it.
+    expect(pages).not.toHaveProperty(["site-pages/terms.md"]);
+    expect(pages["pages/terms.md"]).toBe("Our own terms.");
+  });
+
+  it("titles a page that something the study added opens with that thing's label", async () => {
+    const result = await imported(
+      folder({
+        ...withSitePages(
+          uniqueSlug(),
+          "platform: { style: mixed, decor: { add: [{ label: Rewards, page: rewards }] } }",
+        ),
+        "site-pages/rewards.md": "Points!",
+      }),
+    );
+
+    expect((await pagesOf(result.studyVersionId))["site-pages/rewards.md"]).toBe(
+      "---\ntitle: Rewards\n---\nPoints!",
+    );
+  });
+
+  it("copies nothing when the decor feature is off everywhere", async () => {
+    const result = await imported(
+      folder(withSitePages(uniqueSlug(), "platform: { style: mixed, features: { decor: false } }")),
+    );
+
+    const pages = await pagesOf(result.studyVersionId);
+    expect(Object.keys(pages).filter((file) => file.startsWith("site-pages/"))).toEqual([]);
+  });
+
+  it("a study without sitePages is saved as before", async () => {
+    const before = studySettingsSchema.parse({
+      schemaVersion: 1,
+      slug: "x",
+      title: "X",
+      site: { name: "X" },
+      length: { days: 1 },
+      entry: { idParam: "PID", idLabel: "ID", source: "x" },
+      conditions: { assignment: { method: "uniform" }, arms: [{ key: "a" }] },
+      flow: [{ step: "feed" }],
+    });
+    const study = { settings: before, pages: { "pages/x.md": "x" } } as never;
+    expect(freezeSitePages(study)).toBe(study);
+
+    // The hash this fixture had before site pages existed, so importing it again finds it unchanged.
+    const result = await imported(folder(FILES("before-site-pages")));
+    expect(result.contentHash).toBe(
+      "fea0c70a6a4fb6d9198f7f1790647959229ba4a4a93c025944ca2d5c0b3a2fe8",
+    );
+    const pages = await pagesOf(result.studyVersionId);
+    expect(Object.keys(pages).filter((file) => file.startsWith("site-pages/"))).toEqual([]);
+  });
+
+  it("saving the same study twice gives one version", async () => {
+    const dir = folder(withSitePages(uniqueSlug()));
+
+    const first = await imported(dir);
+    const second = await imported(dir);
+
+    expect(first.status).toBe("imported");
+    expect(second).toMatchObject({ status: "unchanged", studyVersionId: first.studyVersionId });
   });
 });

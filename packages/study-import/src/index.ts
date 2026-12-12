@@ -1,6 +1,7 @@
 export {
   describeVideos,
   type FreezeOptions,
+  freezeSitePages,
   freezeStudy,
   type ImportResult,
   importStudyFolder,
