@@ -17,7 +17,7 @@ import {
   isSectionName,
   pageKeyOf,
   pageKeySchema,
-  pageTextSchema,
+  pageValueSchema,
   SETTINGS_SECTIONS,
   type SectionItem,
   type SectionState,
@@ -1182,7 +1182,9 @@ export async function saveSection(
     return { problem: "not-found", message: "That part of the settings doesn't exist." };
   }
   const parsed = (
-    pageKey !== null ? pageTextSchema : SETTINGS_SECTIONS[section as keyof typeof SETTINGS_SECTIONS]
+    pageKey !== null
+      ? pageValueSchema(pageKey)
+      : SETTINGS_SECTIONS[section as keyof typeof SETTINGS_SECTIONS]
   ).safeParse(value);
   if (!parsed.success) {
     const [issue] = parsed.error.issues;

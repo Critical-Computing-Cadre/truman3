@@ -571,7 +571,7 @@ export interface DraftChange {
 
 /** The parts of a study's settings that are edited together. */
 export interface DraftSections {
-  study: Pick<StudySettings, "title" | "site" | "platform">;
+  study: Pick<StudySettings, "title" | "site" | "platform" | "sitePages">;
   conditions: Pick<StudySettings, "conditions" | "worlds">;
   feed: Pick<StudySettings, "feed" | "likes" | "length">;
   flow: Pick<StudySettings, "flow" | "entry">;
@@ -583,6 +583,8 @@ export interface DraftSettings {
   canEdit: boolean;
   sections: { [K in keyof DraftSections]: { revision: number; value: DraftSections[K] } };
   pages: Record<string, { revision: number; text: string }>;
+  /** Pages saved and then taken out, with the revision to send back to write one again. */
+  removedPages: Record<string, number>;
   issues: { severity: "error" | "warning"; message: string; file?: string }[];
 }
 

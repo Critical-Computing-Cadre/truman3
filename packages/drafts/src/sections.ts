@@ -8,7 +8,13 @@ const { shape } = studySettingsSchema;
  * the same history and undo, and two people changing different sections never collide.
  */
 export const SETTINGS_SECTIONS = {
-  study: z.strictObject({ title: shape.title, site: shape.site, platform: shape.platform }),
+  /** With whether the site's written pages show (`sitePages`), which the Site pages page turns on. */
+  study: z.strictObject({
+    title: shape.title,
+    site: shape.site,
+    platform: shape.platform,
+    sitePages: shape.sitePages,
+  }),
   /** With shared worlds, since a world's condition is part of how people are assigned. */
   conditions: z.strictObject({ conditions: shape.conditions, worlds: shape.worlds }),
   feed: z.strictObject({ feed: shape.feed, likes: shape.likes, length: shape.length }),
@@ -29,6 +35,13 @@ export const pageKeyOf = (section: string) =>
 
 export const pageKeySchema = z.string().regex(/^[\w./-]{1,100}$/);
 export const pageTextSchema = z.string().trim().min(1, "A page can't be empty.");
+
+/**
+ * A written site page can also be saved as null, which takes it out of the draft, so the catalog's
+ * default is copied in again at the next save. Other pages can't: a flow step may need one.
+ */
+export const pageValueSchema = (key: string) =>
+  key.startsWith("site-pages/") ? pageTextSchema.nullable() : pageTextSchema;
 
 export interface SectionItem {
   section: string;

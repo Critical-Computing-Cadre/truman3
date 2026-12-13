@@ -33,6 +33,7 @@ const ICONS = {
   personas: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   agent:
     "M12 3l1.800 4.700L18.500 9.500l-4.700 1.800L12 16l-1.800-4.700L5.500 9.500l4.700-1.800zM18 15l.900 2.100L21 18l-2.100.900L18 21l-.900-2.100L15 18l2.100-.900z",
+  pages: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
   settings:
     "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM6 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0z",
 } as const;
@@ -108,6 +109,7 @@ function StudyMenu({ draftId, here }: { draftId: string; here: string }) {
       | "/scenarios"
       | "/personas"
       | "/agent"
+      | "/site-pages"
       | "/settings",
     label: string,
     icon: keyof typeof ICONS,
@@ -146,6 +148,7 @@ function StudyMenu({ draftId, here }: { draftId: string; here: string }) {
         {conditions.some(({ features }) => features.stories) &&
           page("/stories", "Stories", "stories")}
         {conditions.some(({ features }) => features.spaces) && page("/spaces", "Spaces", "spaces")}
+        {page("/site-pages", "Site pages", "pages")}
       </Group>
       <Group label="What happens">
         {page("/beats", "Beats", "beats")}

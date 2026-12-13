@@ -33,6 +33,7 @@ import { RecruitPage } from "./pages/RecruitPage.tsx";
 import { ScenariosPage } from "./pages/ScenariosPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { SimulatePage } from "./pages/SimulatePage.tsx";
+import { SitePagesPage } from "./pages/SitePagesPage.tsx";
 import { SpacesPage } from "./pages/SpacesPage.tsx";
 import { StoriesPage } from "./pages/StoriesPage.tsx";
 import { StudiesPage } from "./pages/StudiesPage.tsx";
@@ -132,6 +133,12 @@ const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/drafts/$draftId/settings",
   component: SettingsPage,
+});
+
+const sitePagesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/drafts/$draftId/site-pages",
+  component: SitePagesPage,
 });
 
 const newStudyRoute = createRoute({
@@ -263,6 +270,7 @@ const router = createRouter({
     previewRoute,
     draftRoute,
     settingsRoute,
+    sitePagesRoute,
     castRoute,
     spacesRoute,
     moderationRoute,

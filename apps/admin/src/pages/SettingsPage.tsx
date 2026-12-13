@@ -18,19 +18,18 @@ import {
   TEMPLATES,
   type TemplateDefinition,
 } from "@truman3/core";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useState,
-} from "react";
-import Markdown from "react-markdown";
+import { type ReactNode, useEffect, useState } from "react";
 import { type DraftSections, type DraftSettings, get, send } from "../api.ts";
-import { DraftCrumbs, PageHead, useLeaveWarning } from "../components/PageHead.tsx";
+import { PageEditor } from "../components/PageEditor.tsx";
+import { DraftCrumbs, PageHead } from "../components/PageHead.tsx";
 import { PrerollAds } from "../components/PrerollAds.tsx";
+import {
+  ReportUnsaved,
+  SaveBar,
+  useEdit,
+  useSaver,
+  useUnsavedReports,
+} from "../components/SaveBar.tsx";
 import { featureGroups } from "../feature-groups.ts";
 import { foldBelowFrom, REACTION_CHOICES, sharesWorlds } from "../reactions-settings.ts";
 import { RecentChanges, useDraftPresence } from "./DraftPage.tsx";
@@ -162,111 +161,6 @@ function useTextFor<T>(value: T, format: (value: T) => string, parse: (text: str
   const parsed = parse(typed);
   const inStep = parsed === null || JSON.stringify(parsed) === JSON.stringify(value);
   return { text: inStep ? typed : format(value), setText: setTyped, parse };
-}
-
-/** Holds someone's unsaved edit. Until they make one, it follows what's saved, including others' changes. */
-function useEdit<T>(saved: { revision: number; value: T }) {
-  const [edit, setEdit] = useState<{ value: T; base: number } | null>(null);
-  const value = edit?.value ?? saved.value;
-  return {
-    value,
-    set: (next: T) => setEdit({ value: next, base: edit?.base ?? saved.revision }),
-    base: edit?.base ?? saved.revision,
-    dirty: edit !== null && JSON.stringify(edit.value) !== JSON.stringify(saved.value),
-    // They've got unsaved work, and someone has saved over the version it started from.
-    overtaken: edit !== null && edit.base !== saved.revision,
-    reset: () => setEdit(null),
-  };
-}
-
-/**
- * Each save bar says here whether it has unsaved edits, so the page can ask before someone leaves
- * with any.
- */
-const ReportUnsaved = createContext<(key: string, unsaved: boolean) => void>(() => {});
-
-function SaveBar({
-  dirty,
-  overtaken,
-  saving,
-  error,
-  problem,
-  onSave,
-  onDiscard,
-}: {
-  dirty: boolean;
-  overtaken: boolean;
-  saving: boolean;
-  error: Error | null;
-  problem?: string | null | undefined;
-  onSave: () => void;
-  onDiscard: () => void;
-}) {
-  const report = useContext(ReportUnsaved);
-  const key = useId();
-  // Once Save is pressed, leaving doesn't stop the save, so it doesn't need to ask.
-  const unsaved = dirty && !saving;
-  useEffect(() => {
-    report(key, unsaved);
-    return () => report(key, false);
-  }, [report, key, unsaved]);
-
-  return (
-    // With unsaved edits it stays at the bottom of the screen, so it can be found from the top of
-    // a long section.
-    <div
-      className={`space-y-2 border-t border-stone-200 pt-3 ${
-        dirty || overtaken
-          ? "sticky bottom-0 z-10 bg-white pb-3 shadow-[0_-6px_8px_-6px_rgb(0_0_0/0.15)]"
-          : ""
-      }`}
-    >
-      {dirty && !overtaken && (
-        <p className="text-sm font-medium text-amber-800">This section has unsaved changes.</p>
-      )}
-      {overtaken && (
-        <p role="alert" className="rounded bg-amber-50 p-2 text-sm text-amber-900">
-          Someone else saved this while you were editing it. Discard your changes to see theirs.
-        </p>
-      )}
-      {!overtaken && (problem || error) && (
-        <p role="alert" className="text-sm text-rose-700">
-          {problem ?? error?.message}
-        </p>
-      )}
-      <div className="flex items-center gap-2">
-        <button
-          type="submit"
-          disabled={!dirty || saving || overtaken || Boolean(problem)}
-          onClick={(event) => {
-            event.preventDefault();
-            onSave();
-          }}
-          className="btn btn-primary"
-        >
-          {/* Says so while it saves, so "Save changes" greyed out means saved, for a test as for a person. */}
-          {saving ? "Saving…" : "Save changes"}
-        </button>
-        {(dirty || overtaken) && (
-          <button type="button" onClick={onDiscard} className={smallButton}>
-            Discard
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function useSaver(draftId: string, section: string, onSaved: () => void) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (body: { value: unknown; baseRevision: number; renames?: object }) =>
-      send("PUT", `/admin/drafts/${draftId}/settings`, { section, ...body }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ["draft", draftId] });
-      onSaved();
-    },
-  });
 }
 
 /** One card of settings, which saves on its own. */
@@ -1758,75 +1652,6 @@ function FeedForm({
   );
 }
 
-/** The text of a consent or other page, saved on its own. */
-function PageEditor({
-  draftId,
-  pageKey,
-  page,
-  canEdit,
-  others,
-  onFocus,
-}: {
-  draftId: string;
-  pageKey: string;
-  page: { revision: number; text: string } | undefined;
-  canEdit: boolean;
-  others: Others;
-  onFocus: (section: string) => void;
-}) {
-  const section = `page:${pageKey}`;
-  const edit = useEdit({ revision: page?.revision ?? 0, value: page?.text ?? "" });
-  const save = useSaver(draftId, section, edit.reset);
-  const [previewing, setPreviewing] = useState(false);
-  const editors = others.filter((person) => person.section === section);
-
-  return (
-    <div className="space-y-2" onFocusCapture={() => onFocus(section)}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">Page text</span>
-        <button type="button" onClick={() => setPreviewing(!previewing)} className={smallButton}>
-          {previewing ? "Edit the text" : "See it as participants will"}
-        </button>
-      </div>
-      {editors.length > 0 && (
-        <p className="inline-block rounded bg-sky-100 px-2 py-0.5 text-xs text-sky-900">
-          {editors.map((person) => person.name).join(", ")} editing this
-        </p>
-      )}
-      {previewing ? (
-        <div className="prose-page rounded border border-stone-200 p-3 text-sm">
-          <Markdown>{edit.value}</Markdown>
-        </div>
-      ) : (
-        <>
-          <textarea
-            aria-label="Page text"
-            rows={8}
-            disabled={!canEdit || save.isPending}
-            value={edit.value}
-            onChange={(event) => edit.set(event.target.value)}
-            className={`${input} w-full font-mono`}
-          />
-          <Hint># makes a heading, and **bold** makes bold text.</Hint>
-        </>
-      )}
-      {canEdit && (edit.dirty || edit.overtaken) && (
-        <SaveBar
-          dirty={edit.dirty}
-          overtaken={edit.overtaken}
-          saving={save.isPending}
-          error={save.error}
-          onSave={() => save.mutate({ value: edit.value, baseRevision: edit.base })}
-          onDiscard={() => {
-            save.reset();
-            edit.reset();
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
 const STEP_NAMES: Record<Step["step"], string> = {
   consent: "Consent",
   account: "Create a profile",
@@ -2200,21 +2025,7 @@ export function SettingsPage() {
   });
   const [section, setSection] = useState<string | null>(null);
   const others = useDraftPresence(draftId, null, section);
-  const [unsaved, setUnsaved] = useState<string[]>([]);
-  const report = useCallback(
-    (key: string, isUnsaved: boolean) =>
-      setUnsaved((keys) =>
-        isUnsaved
-          ? keys.includes(key)
-            ? keys
-            : [...keys, key]
-          : keys.includes(key)
-            ? keys.filter((other) => other !== key)
-            : keys,
-      ),
-    [],
-  );
-  useLeaveWarning(unsaved.length > 0);
+  const report = useUnsavedReports();
 
   if (!settings.data) {
     return null;
