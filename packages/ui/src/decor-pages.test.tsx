@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TEMPLATES } from "@truman3/core";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AddedDecor, type Chrome, ChromeProvider, Decor } from "./chrome.tsx";
+import { AddedDecor, type Chrome, ChromeProvider, Decor, SmallPrint } from "./chrome.tsx";
 import { PlatformProvider } from "./platform.tsx";
 
 const features = TEMPLATES.forum.features;
@@ -65,14 +65,36 @@ describe("controls that open a written page", () => {
     );
   });
 
-  it("something a study added keeps its notice when its page isn't there", () => {
+  it("something a study added isn't drawn when its page isn't there", () => {
+    draw({ ...base, sitePage: sitePage(["about"]) }, <AddedDecor render={(label) => label} />, {
+      "Our story": "our-story",
+    });
+    expect(screen.queryByText("Our story")).toBeNull();
+  });
+
+  it("something a study added that opens no page keeps its notice", () => {
     const onDecor = vi.fn();
     draw(
       { ...base, onDecor, sitePage: sitePage(["about"]) },
       <AddedDecor render={(label) => label} />,
-      { "Our story": "our-story" },
     );
     fireEvent.click(screen.getByRole("button", { name: "Our story" }));
     expect(onDecor).toHaveBeenCalledWith("added-our-story", "Our story");
+  });
+
+  it("with decor off, the small print still links the pages the study wrote itself", () => {
+    render(
+      <PlatformProvider platform={{ layout: "classic", features: { ...features, decor: false } }}>
+        <ChromeProvider value={{ ...base, sitePage: sitePage(["terms"]) }}>
+          <SmallPrint />
+        </ChromeProvider>
+      </PlatformProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe(
+      "/site/terms?from=print-terms",
+    );
+    expect(screen.queryByText("Privacy")).toBeNull();
+    expect(screen.queryByText("About")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

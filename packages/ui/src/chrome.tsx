@@ -234,8 +234,8 @@ export function Decor({
 
 /**
  * What a study added of its own, for a layout's menu. One that names a written page opens it,
- * where this condition has it. The rest do what the others do: say they aren't available, and are
- * recorded. A layout says how to draw one, since a rail of icons has no room for words.
+ * and isn't drawn where this condition doesn't have that page. The rest do what the others do: say
+ * they aren't available, and are recorded. A layout says how to draw one, since a rail of icons has no room for words.
  */
 export function AddedDecor({
   className = "",
@@ -254,7 +254,11 @@ export function AddedDecor({
   }
   return added.map((label) => {
     const page = platformDecor?.pages?.[label];
-    if (sitePage && page && sitePage.keys.has(page)) {
+    // A page hidden in this condition takes its control with it, as for the site's own controls.
+    if (sitePage && page && !sitePage.keys.has(page)) {
+      return null;
+    }
+    if (sitePage && page) {
       const link = sitePage.render(page, addedDecorKey(label), className, render(label));
       // Named by its label, as the button below is, since a rail of icons draws only its mark.
       return isValidElement(link) ? (

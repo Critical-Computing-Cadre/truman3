@@ -36,6 +36,7 @@ import {
   type StudyDefinition,
   type StudyIssue,
   type StudySettings,
+  sitePageFile,
   studyDefinitionSchema,
   studySettingsSchema,
   validateStudy,
@@ -1154,6 +1155,20 @@ function readSitePages(
       "study.yaml",
       "The pages in site-pages/ won't show because the decor feature is off in every condition.",
     );
+  }
+
+  // With site pages on, something added that opens a page with no file isn't drawn at all.
+  if (settings.sitePages) {
+    const defaults = new Set<string>(writtenPagesFor(layoutFor(settings)));
+    for (const { label, page } of settings.platform.decor?.add ?? []) {
+      const file = page ? sitePageFile(page) : undefined;
+      if (page && file && !defaults.has(page) && pages[file] === undefined) {
+        warn(
+          "study.yaml",
+          `"${label}" opens ${file}, which isn't there, so it isn't shown where a condition has no page of its own. Add the file, or take out its page.`,
+        );
+      }
+    }
   }
 }
 

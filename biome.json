@@ -24,7 +24,7 @@
   },
   "overrides": [
     {
-      "includes": ["**/site-pages/**"],
+      "includes": ["**/site-pages/**/*.md"],
       "formatter": {
         "enabled": false
       }

@@ -18,40 +18,52 @@ function windowDepth() {
   return scrollDepth(window.scrollY, window.innerHeight, document.documentElement.scrollHeight);
 }
 
+interface Visit {
+  timer: ReturnType<typeof createDwellTimer>;
+  ms: number;
+  scrolled: number;
+  leaving: ReturnType<typeof setTimeout> | null;
+  left: boolean;
+}
+
+/** Starts timing a new opening of the page. */
+function newVisit(): Visit {
+  const timer = createDwellTimer();
+  timer.setInView(true);
+  timer.setTabVisible(document.visibilityState === "visible");
+  return { timer, ms: 0, scrolled: windowDepth(), leaving: null, left: false };
+}
+
 /**
- * Records one opening of a page: `site_page.opened` when it shows, and `site_page.left` when they
+ * Records each opening of a page: `site_page.opened` when it shows, and `site_page.left` when they
  * leave it or close the tab, with the time it was on screen in front of them and the deepest they
- * scrolled. In development React mounts everything twice on purpose, which isn't leaving, so leaving
- * waits a moment to see whether the page comes straight back.
+ * scrolled. A page the browser brings back from its back-forward cache, after `pagehide` recorded
+ * leaving it, is opened again. In development React mounts everything twice on purpose, which
+ * isn't leaving, so leaving waits a moment to see whether the page comes straight back.
  */
 function usePageVisit(page: string, from: string, shown: boolean) {
-  const visit = useRef<{
-    timer: ReturnType<typeof createDwellTimer>;
-    ms: number;
-    scrolled: number;
-    leaving: ReturnType<typeof setTimeout> | null;
-    left: boolean;
-  } | null>(null);
+  const visit = useRef<Visit | null>(null);
 
   useEffect(() => {
     if (!shown) {
       return;
     }
-    if (visit.current === null) {
-      const timer = createDwellTimer();
-      timer.setInView(true);
-      timer.setTabVisible(document.visibilityState === "visible");
-      visit.current = { timer, ms: 0, scrolled: windowDepth(), leaving: null, left: false };
+    const open = () => {
+      visit.current = newVisit();
       track({ type: "site_page.opened", payload: { page, kind: "written", from } });
+    };
+    if (visit.current === null) {
+      open();
     }
-    const current = visit.current;
-    if (current.leaving !== null) {
-      clearTimeout(current.leaving);
-      current.leaving = null;
+    const pending = visit.current?.leaving;
+    if (pending) {
+      clearTimeout(pending);
+      if (visit.current) visit.current.leaving = null;
     }
 
     const leave = () => {
-      if (current.left) {
+      const current = visit.current;
+      if (!current || current.left) {
         return;
       }
       current.left = true;
@@ -61,21 +73,36 @@ function usePageVisit(page: string, from: string, shown: boolean) {
         payload: { page, kind: "written", ms: current.ms, scrolled: current.scrolled },
       });
     };
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted && visit.current?.left) {
+        open();
+      }
+    };
     const onScroll = () => {
-      current.scrolled = Math.max(current.scrolled, windowDepth());
+      if (visit.current) {
+        visit.current.scrolled = Math.max(visit.current.scrolled, windowDepth());
+      }
     };
     const onVisibility = () => {
-      current.ms += current.timer.setTabVisible(document.visibilityState === "visible");
+      if (visit.current && !visit.current.left) {
+        visit.current.ms += visit.current.timer.setTabVisible(
+          document.visibilityState === "visible",
+        );
+      }
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     // Ahead of tracking's own listeners, which send what's waiting as the page closes.
     document.addEventListener("visibilitychange", onVisibility, { capture: true });
     window.addEventListener("pagehide", leave, { capture: true });
+    window.addEventListener("pageshow", onShow);
     return () => {
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVisibility, { capture: true });
       window.removeEventListener("pagehide", leave, { capture: true });
-      current.leaving = setTimeout(leave, 0);
+      window.removeEventListener("pageshow", onShow);
+      if (visit.current) {
+        visit.current.leaving = setTimeout(leave, 0);
+      }
     };
   }, [page, from, shown]);
 }

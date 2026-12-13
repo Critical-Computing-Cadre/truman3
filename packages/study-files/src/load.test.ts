@@ -705,6 +705,23 @@ describe("site pages", () => {
     expect(definition?.pages["site-pages/rewards.md"]).toBe("Points!");
   });
 
+  it("warns when something the study added names a page with no file, since it won't be drawn", () => {
+    const added = study["study.yaml"].replace(
+      "flow: [{ step: feed }]",
+      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: rewards }, { label: Story, page: about }] } }\nflow: [{ step: feed }]",
+    );
+    const issues = loadStudyFolder(folder({ ...study, "study.yaml": added })).issues;
+
+    // About has a default, so only Rewards is missing.
+    expect(issues).toEqual([
+      {
+        severity: "warning",
+        file: "study.yaml",
+        message: expect.stringContaining('"Rewards" opens site-pages/rewards.md'),
+      },
+    ]);
+  });
+
   it("warns that the pages won't show when sitePages is off, or decor is off everywhere", () => {
     const off = {
       ...study,

@@ -64,6 +64,19 @@ test("Help on the settings page opens the Help page, and opening and leaving it 
   await expect
     .poll(async () => (await reported(id, "site_page.opened")).map(({ from }) => from))
     .toEqual(["settings-help", "settings"]);
+
+  // Leaving for another site and coming back through the browser's back-forward cache is leaving,
+  // then a new opening of the same page.
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await expect
+    .poll(async () => (await reported(id, "site_page.opened")).map(({ page }) => page), {
+      timeout: 15_000,
+    })
+    .toEqual(["help", "about", "about"]);
+  expect((await reported(id, "site_page.left")).map(({ page }) => page)).toEqual(["help", "about"]);
 });
 
 test("a condition that hides About has no About line on its settings page", async ({
@@ -74,12 +87,6 @@ test("a condition that hides About has no About line on its settings page", asyn
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Help" }).first()).toBeVisible();
-  console.log(
-    "DEBUG",
-    await page
-      .getByRole("link", { name: /^About/ })
-      .evaluateAll((els) => els.map((e) => e.outerHTML)),
-  );
   await expect(page.getByRole("link", { name: /^About/ })).toHaveCount(0);
   // Nothing else on the page leads to it either.
   await expect(page.locator('a[href^="/site/about"]')).toHaveCount(0);
