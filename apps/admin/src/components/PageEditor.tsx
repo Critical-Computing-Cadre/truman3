@@ -1,6 +1,7 @@
-import { fillSiteName, readSitePageFile, writeSitePageFile } from "@truman3/core";
+import { fillSiteName } from "@truman3/core";
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
+import { readEditing, writeEditing } from "../page-editing.ts";
 import type { useDraftPresence } from "../pages/DraftPage.tsx";
 import { SaveBar, useEdit, useSaver } from "./SaveBar.tsx";
 
@@ -9,16 +10,12 @@ type Others = ReturnType<typeof useDraftPresence>;
 const input = "rounded border border-stone-300 px-2 py-1.5 text-sm disabled:bg-stone-100";
 const smallButton = "rounded border border-stone-300 px-2 py-1 text-xs disabled:opacity-40";
 
-/** A page as it's edited: a written site page has a title of its own, and other pages don't. */
-interface Editing {
-  title: string;
-  text: string;
-}
-
 /**
  * The text of a consent or other page, saved on its own. A written site page (`titled`) also has a
  * title, kept in the file's front matter, and shows `fallback`, such as the catalog's default, until
- * someone saves one of its own.
+ * someone saves one of its own. A study's own terms or privacy page (`own`) is titled too, but its
+ * file is read and written back as participants' pages read it, so text that starts with a `---`
+ * rule isn't mistaken for front matter.
  */
 export function PageEditor({
   draftId,
@@ -27,6 +24,7 @@ export function PageEditor({
   emptyRevision = 0,
   fallback = "",
   titled = false,
+  own = false,
   siteName,
   canEdit,
   others,
@@ -41,6 +39,8 @@ export function PageEditor({
   /** The file shown until there's a page. */
   fallback?: string;
   titled?: boolean;
+  /** A terms or privacy page the study names in `site.terms` or `site.privacy`. */
+  own?: boolean;
   /** Put in for `{site}` when it's seen as participants will. */
   siteName?: string;
   canEdit: boolean;
@@ -50,13 +50,9 @@ export function PageEditor({
   onUnsaved?: (unsaved: boolean) => void;
 }) {
   const section = `page:${pageKey}`;
-  const read = (file: string): Editing => {
-    if (!titled) return { title: "", text: file };
-    const { title, text } = readSitePageFile(file);
-    return { title: title ?? "", text };
-  };
-  const write = ({ title, text }: Editing) =>
-    titled ? writeSitePageFile({ title: title.trim() || null, hide: false, text }) : text;
+  const kind = own ? "own" : titled ? "site" : "plain";
+  const read = (file: string) => readEditing(file, kind);
+  const write = (editing: ReturnType<typeof read>) => writeEditing(editing, kind);
   const edit = useEdit({
     revision: page?.revision ?? emptyRevision,
     value: read(page?.text ?? fallback),

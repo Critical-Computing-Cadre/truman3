@@ -80,6 +80,35 @@ describe("showing a hidden page again", () => {
     expect(showAgain(about, files, "control")).toBe(fallback);
   });
 
+  it("never writes a page with no text: a hide-only file for everyone goes back to the default", () => {
+    const files = pages({ "site-pages/about.md": "---\nhide: true\n---\n" });
+    expect(showAgain(about, files, null)).toBeNull();
+  });
+
+  it("follows All conditions again when a condition's file only hid the page", () => {
+    const files = pages({
+      "site-pages/about.md": "---\ntitle: About\n---\nOur story.",
+      "site-pages/about.control.md": "---\nhide: true\n---\n",
+    });
+    expect(showAgain(about, files, "control")).toBeNull();
+  });
+
+  it("gives a hide-only condition file the default's text when every file only hides the page", () => {
+    const files = pages({
+      "site-pages/about.md": "---\nhide: true\n---\n",
+      "site-pages/about.control.md": "---\nhide: true\n---\n",
+    });
+    expect(showAgain(about, files, "control")).toBe(fallback);
+  });
+
+  it("gives a hide-only condition file the hidden All conditions page's text", () => {
+    const files = pages({
+      "site-pages/about.md": "---\ntitle: About\nhide: true\n---\nOur story.",
+      "site-pages/about.control.md": "---\nhide: true\n---\n",
+    });
+    expect(showAgain(about, files, "control")).toBe("---\ntitle: About\n---\nOur story.");
+  });
+
   it("takes out the file for everyone when it only hid the default", () => {
     const files = pages({ "site-pages/about.md": hidden(fallback) });
     expect(showAgain(about, files, null)).toBeNull();

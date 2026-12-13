@@ -225,6 +225,7 @@ function OwnPage({ page, context }: { page: Listed & { own: string }; context: C
         page={settings.pages[page.own]}
         emptyRevision={settings.removedPages[page.own] ?? 0}
         titled
+        own
         siteName={siteName}
         canEdit={settings.canEdit}
         others={others}

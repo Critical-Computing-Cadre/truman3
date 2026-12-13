@@ -56,13 +56,24 @@ export function statusOf(
  * would show without it, so the page follows All conditions (or the default) again; otherwise the
  * same file, no longer hidden. When what it would follow is itself hidden (the page is hidden for
  * everyone), following it would leave the page hidden, so the condition keeps a file of its own.
+ * A file that only hid the page has no text, and a page can't be saved without any, so it takes
+ * the text of what it would follow, or else the default's.
  */
 export function showAgain(page: ListedPage, pages: Pages, condition: string | null): string | null {
   const own = pages[sitePageFile(page.key, condition ?? undefined)]?.text;
   const without = condition === null ? page.fallback : fileIn(page, pages, null);
+  const read = readSitePageFile(own ?? without ?? "");
+  let shown = { ...read, hide: false };
+  if (shown.text.trim() === "") {
+    const source = [without, page.fallback]
+      .flatMap((file) => (file === null ? [] : [readSitePageFile(file)]))
+      .find(({ text }) => text.trim() !== "");
+    if (source) shown = { title: read.title ?? source.title, hide: false, text: source.text };
+  }
+  const file = writeSitePageFile(shown);
   const followable = without !== null && !readSitePageFile(without).hide;
-  if (followable && asShown(own ?? without) === asShown(without)) return null;
-  return writeSitePageFile({ ...readSitePageFile(own ?? without ?? ""), hide: false });
+  if (followable && asShown(file) === asShown(without)) return null;
+  return file;
 }
 
 /**
