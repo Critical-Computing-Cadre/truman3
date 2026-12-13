@@ -78,7 +78,8 @@ export interface FlowState {
   commentBox: "open" | "onReply";
   theme: "light" | "dark" | "device";
   accent: string | null;
-  decor: { hide: string[]; add: string[] };
+  /** `pages` is the written page each added item opens, by its label. */
+  decor: { hide: string[]; add: string[]; pages: Record<string, string> };
   sureButton: "goBack" | "postAnyway";
   /** How videos that play by themselves get their sound (ADR 95). */
   videoSound: "tap" | "askFirst";
@@ -108,6 +109,11 @@ export interface FlowState {
     hasRules: boolean;
     hasTerms: boolean;
     hasPrivacy: boolean;
+    /**
+     * Every written page they can open, such as About and Help. Null when the study doesn't have
+     * site pages on, where hasTerms and hasPrivacy say all.
+     */
+    pages: { key: string; title: string }[] | null;
     /** What the page for votes and residents is called, where the civic door is on (ADR 122). */
     community: string | null;
   };

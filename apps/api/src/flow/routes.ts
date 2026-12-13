@@ -63,8 +63,15 @@ const flowStateSchema = z.object({
   theme: z.enum(["light", "dark", "device"]),
   /** The site's main color, or null for the one its kind of site comes with. */
   accent: z.string().nullable(),
-  /** What's only for show that the study left out, and what it added. */
-  decor: z.object({ hide: z.array(z.string()), add: z.array(z.string()) }),
+  /**
+   * What's only for show that the study left out, and what it added, by label. `pages` says which
+   * written page an added item opens, at GET /site/{page}, by its label.
+   */
+  decor: z.object({
+    hide: z.array(z.string()),
+    add: z.array(z.string()),
+    pages: z.record(z.string(), z.string()),
+  }),
   /** Which button an "are you sure?" box makes dark. */
   sureButton: z.enum(["goBack", "postAnyway"]),
   videoSound: z.enum(VIDEO_SOUNDS),

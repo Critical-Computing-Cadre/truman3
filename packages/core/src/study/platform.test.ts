@@ -150,14 +150,32 @@ describe("what's only for show", () => {
   });
 
   it("is all shown, with nothing added, until a study says", () => {
-    expect(platformFor(settings(), "a").decor).toEqual({ hide: [], add: [] });
+    expect(platformFor(settings(), "a").decor).toEqual({ hide: [], add: [], pages: {} });
   });
 
   it("carries what a study hides and adds to the page", () => {
     const study = settings({
       platform: { style: "mixed", decor: { hide: ["events"], add: [{ label: " Coupons " }] } },
     });
-    expect(platformFor(study, "a").decor).toEqual({ hide: ["events"], add: ["Coupons"] });
+    expect(platformFor(study, "a").decor).toEqual({
+      hide: ["events"],
+      add: ["Coupons"],
+      pages: {},
+    });
+  });
+
+  it("says which page each thing a study added opens, by its label", () => {
+    const study = settings({
+      platform: {
+        style: "mixed",
+        decor: { add: [{ label: "Our story", page: "our-story" }, { label: "Shop" }] },
+      },
+    });
+    expect(platformFor(study, "a").decor).toEqual({
+      hide: [],
+      add: ["Our story", "Shop"],
+      pages: { "Our story": "our-story" },
+    });
   });
 
   it("takes a short name for something added, and only so many", () => {

@@ -181,6 +181,12 @@ export function platformFor(settings: StudySettings, conditionKey: string) {
     decor: {
       hide: settings.platform.decor?.hide ?? [],
       add: (settings.platform.decor?.add ?? []).map(({ label }) => label),
+      /** The written page each added item opens, by its label, for those that open one. */
+      pages: Object.fromEntries(
+        (settings.platform.decor?.add ?? []).flatMap(({ label, page }) =>
+          page ? [[label, page]] : [],
+        ),
+      ) as Record<string, string>,
     },
     sureButton: sureButtonFor(settings, conditionKey),
     videoSound: settings.platform.videoSound ?? ("tap" as const),

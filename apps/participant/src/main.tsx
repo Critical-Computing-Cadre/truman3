@@ -5,8 +5,10 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  redirect,
   useParams,
   useRouterState,
+  useSearch,
 } from "@tanstack/react-router";
 import { usePlatform } from "@truman3/ui";
 import { StrictMode, useEffect } from "react";
@@ -25,11 +27,12 @@ import { NotificationsPage } from "./pages/NotificationsPage.tsx";
 import { PilotPage } from "./pages/PilotPage.tsx";
 import { PostPage } from "./pages/PostPage.tsx";
 import { ProfilePage } from "./pages/ProfilePage.tsx";
-import { RulesPage, SitePage } from "./pages/RulesPage.tsx";
+import { RulesPage } from "./pages/RulesPage.tsx";
 import { SearchPage } from "./pages/SearchPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { SpacePage, SpacesPage } from "./pages/SpacesPage.tsx";
 import { StreamsPage } from "./pages/StreamsPage.tsx";
+import { WrittenSitePage } from "./pages/WrittenSitePage.tsx";
 import { track } from "./tracking.ts";
 
 function PageViews() {
@@ -133,16 +136,38 @@ const rulesRoute = createRoute({
   component: RulesPage,
 });
 
+/** A written page of the site, such as About or Help (ADR 129), and what opened it, to record. */
+function SitePageRoute() {
+  const { page } = useParams({ from: "/gate/site/$page" });
+  const { from } = useSearch({ from: "/gate/site/$page" });
+  // A new opening for each page, so each one is recorded on its own.
+  return <WrittenSitePage key={`${page} ${from}`} page={page} from={from} />;
+}
+
+const sitePageRoute = createRoute({
+  getParentRoute: () => gateRoute,
+  path: "/site/$page",
+  validateSearch: (search: Record<string, unknown>): { from: string } => ({
+    from: typeof search.from === "string" && search.from ? search.from.slice(0, 80) : "link",
+  }),
+  component: SitePageRoute,
+});
+
+// Where the terms and privacy pages were before every written page had one place (ADR 129).
 const termsRoute = createRoute({
   getParentRoute: () => gateRoute,
   path: "/terms",
-  component: () => <SitePage page="terms" />,
+  beforeLoad: () => {
+    throw redirect({ to: "/site/$page", params: { page: "terms" }, search: { from: "link" } });
+  },
 });
 
 const privacyRoute = createRoute({
   getParentRoute: () => gateRoute,
   path: "/privacy",
-  component: () => <SitePage page="privacy" />,
+  beforeLoad: () => {
+    throw redirect({ to: "/site/$page", params: { page: "privacy" }, search: { from: "link" } });
+  },
 });
 
 const exploreRoute = createRoute({
@@ -225,6 +250,7 @@ const router = createRouter({
       messagesRoute,
       rulesRoute,
       communityRoute,
+      sitePageRoute,
       termsRoute,
       privacyRoute,
       conversationRoute,

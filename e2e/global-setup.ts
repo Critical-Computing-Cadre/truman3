@@ -202,6 +202,16 @@ export default async function globalSetup() {
   if (shared.status === "failed") {
     throw new Error(shared.issues.map((issue) => issue.message).join("\n"));
   }
+  // Site pages, with About hidden in its one condition.
+  const sitePages = await importStudyFolder(
+    database.db,
+    storage,
+    path.join(import.meta.dirname, "fixtures/site-pages"),
+    { launch: true },
+  );
+  if (sitePages.status === "failed") {
+    throw new Error(sitePages.issues.map((issue) => issue.message).join("\n"));
+  }
   // The civic door's study, in the other lab, whose researcher makes a grant for it (ADR 122).
   const civic = await importStudyFolder(
     database.db,

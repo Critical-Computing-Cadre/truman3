@@ -74,6 +74,7 @@ const call = (cookie: string, method: string, url: string, body?: object) =>
 
 type Flow = {
   features: Record<string, boolean>;
+  decor: { add: string[]; pages: Record<string, string> };
   site: { hasTerms: boolean; pages: { key: string; title: string }[] | null };
 };
 
@@ -155,10 +156,10 @@ describe("written site pages", () => {
       title: "Our story",
       text: "How Demo began.",
     });
-    expect((await flowOf(control)).site.pages).toContainEqual({
-      key: "our-story",
-      title: "Our story",
-    });
+    const flow = await flowOf(control);
+    expect(flow.site.pages).toContainEqual({ key: "our-story", title: "Our story" });
+    // The menu item says which page it opens, so the app doesn't have to match it by title.
+    expect(flow.decor).toMatchObject({ add: ["Our story"], pages: { "Our story": "our-story" } });
     expect((await call(control, "GET", "/site/Not_A_Key")).status).toBe(400);
     expect((await call(control, "GET", "/site/nothing-here")).status).toBe(404);
   });
