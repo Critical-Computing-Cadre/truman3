@@ -24,7 +24,14 @@ import {
   useSaver,
   useUnsavedReports,
 } from "../components/SaveBar.tsx";
-import { asShown, fileIn, type ListedPage, showAgain, statusOf } from "../site-pages-status.ts";
+import {
+  asShown,
+  fileIn,
+  type ListedPage,
+  showAgain,
+  statusOf,
+  switchWarning,
+} from "../site-pages-status.ts";
 import { useDraftPresence } from "./DraftPage.tsx";
 
 type Others = ReturnType<typeof useDraftPresence>;
@@ -336,6 +343,7 @@ function SitePagesSwitch({
   const edit = useEdit(saved);
   const save = useSaver(draftId, "study", edit.reset);
   const on = edit.value.sitePages === true;
+  const warning = switchWarning(launched, saved.value.sitePages === true, on);
 
   return (
     <section aria-label="Written pages" className="card space-y-3 p-4">
@@ -360,10 +368,9 @@ function SitePagesSwitch({
             </span>
           </span>
         </label>
-        {launched && on && saved.value.sitePages !== true && (
+        {warning && (
           <p role="alert" className="rounded bg-amber-50 p-2 text-sm text-amber-900">
-            People who join after this is saved will see these pages. People already in the study
-            won't, so they'd be on a different site. If that matters, start a new study instead.
+            {warning}
           </p>
         )}
         {settings.canEdit && (

@@ -722,6 +722,20 @@ describe("site pages", () => {
     ]);
   });
 
+  it("warns when two things the study added have the same name, since only one can open a page", () => {
+    const added = study["study.yaml"].replace(
+      "flow: [{ step: feed }]",
+      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: about }, { label: rewards, page: help }] } }\nflow: [{ step: feed }]",
+    );
+    expect(loadStudyFolder(folder({ ...study, "study.yaml": added })).issues).toEqual([
+      {
+        severity: "warning",
+        file: "study.yaml",
+        message: expect.stringContaining('Two things in decor.add are called "rewards"'),
+      },
+    ]);
+  });
+
   it("warns that the pages won't show when sitePages is off, or decor is off everywhere", () => {
     const off = {
       ...study,

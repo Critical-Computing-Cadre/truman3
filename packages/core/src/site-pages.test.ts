@@ -274,7 +274,25 @@ describe("resolveSitePage", () => {
     ).toBe("Privacy");
   });
 
+  it("reads a study's own terms file as text unless its front matter is only a title or hide", () => {
+    const study = settings({ site: { name: "Demo", terms: "pages/terms.md" } });
+    const ruled = "---\nSection one\n\n---\nSection two";
+    expect(resolveSitePage(study, { "pages/terms.md": ruled }, "control", "terms")).toEqual({
+      key: "terms",
+      title: "Terms",
+      text: ruled,
+    });
+    const titled = "---\ntitle: House rules\n---\nBe kind.";
+    expect(resolveSitePage(study, { "pages/terms.md": titled }, "control", "terms")).toEqual({
+      key: "terms",
+      title: "House rules",
+      text: "Be kind.",
+    });
+  });
+
   it("fills in the site's name", () => {
     expect(fillSiteName("{site} and {site}", "Demo")).toBe("Demo and Demo");
+    // A name with dollar signs goes in as written, not as a replacement pattern.
+    expect(fillSiteName("Welcome to {site}.", "Buy$$ & $&")).toBe("Welcome to Buy$$ & $&.");
   });
 });

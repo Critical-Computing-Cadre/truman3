@@ -54,11 +54,26 @@ export function statusOf(
 /**
  * What "Show it again" saves for a hidden page's file: nothing (null), when the file says what it
  * would show without it, so the page follows All conditions (or the default) again; otherwise the
- * same file, no longer hidden.
+ * same file, no longer hidden. When what it would follow is itself hidden (the page is hidden for
+ * everyone), following it would leave the page hidden, so the condition keeps a file of its own.
  */
 export function showAgain(page: ListedPage, pages: Pages, condition: string | null): string | null {
-  const file = pages[sitePageFile(page.key, condition ?? undefined)]?.text ?? "";
+  const own = pages[sitePageFile(page.key, condition ?? undefined)]?.text;
   const without = condition === null ? page.fallback : fileIn(page, pages, null);
-  if (without !== null && asShown(file) === asShown(without)) return null;
-  return writeSitePageFile({ ...readSitePageFile(file), hide: false });
+  const followable = without !== null && !readSitePageFile(without).hide;
+  if (followable && asShown(own ?? without) === asShown(without)) return null;
+  return writeSitePageFile({ ...readSitePageFile(own ?? without ?? ""), hide: false });
+}
+
+/**
+ * What the builder warns when the `sitePages` switch changes on a study people have joined, or null.
+ * Participants stay on the version they joined, so only people who join after a version with the
+ * change is saved and launched see it.
+ */
+export function switchWarning(launched: boolean, savedOn: boolean, on: boolean): string | null {
+  if (!launched || savedOn === on) return null;
+  const change = on
+    ? "People who join after a version with these pages is saved and launched will see them. People already in the study won't"
+    : "People who join after a version without these pages is saved and launched will see “isn't available” notices instead. People already in the study will still see the pages";
+  return `${change}, so they'd be on a different site. If that matters, start a new study instead.`;
 }

@@ -636,7 +636,8 @@ function ForShow({
     <fieldset className="space-y-3 rounded border border-stone-200 p-3">
       <legend className="px-1 text-sm font-medium">What's shown for show?</legend>
       <Hint>
-        These make the site look used. Pressing one tells the participant it isn't available right
+        These make the site look used. With site pages on, one that names a written page, such as
+        Help or About, opens it. Pressing any other tells the participant it isn't available right
         now, and is recorded as <code>decor.pressed</code>. Untick any you don't want. One marked
         "real" opens a page of your study when it has that page.
       </Hint>

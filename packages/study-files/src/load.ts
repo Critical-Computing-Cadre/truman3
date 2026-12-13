@@ -1157,6 +1157,20 @@ function readSitePages(
     );
   }
 
+  // The site knows which page an added control opens by its name (decor.pages), so two with the
+  // same name can't open different pages, and are recorded under the same key.
+  const named = new Set<string>();
+  for (const { label } of settings.platform.decor?.add ?? []) {
+    const name = label.trim().toLowerCase();
+    if (named.has(name)) {
+      warn(
+        "study.yaml",
+        `Two things in decor.add are called "${label}". Only one of them can open a page, and pressing either is recorded the same way, so give each its own name.`,
+      );
+    }
+    named.add(name);
+  }
+
   // With site pages on, something added that opens a page with no file isn't drawn at all.
   if (settings.sitePages) {
     const defaults = new Set<string>(writtenPagesFor(layoutFor(settings)));

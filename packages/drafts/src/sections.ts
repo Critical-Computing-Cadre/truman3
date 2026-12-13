@@ -1,4 +1,4 @@
-import { type StudySettings, studySettingsSchema } from "@truman3/core";
+import { readSitePageFile, type StudySettings, studySettingsSchema } from "@truman3/core";
 import { z } from "zod";
 
 const { shape } = studySettingsSchema;
@@ -36,12 +36,18 @@ export const pageKeyOf = (section: string) =>
 export const pageKeySchema = z.string().regex(/^[\w./-]{1,100}$/);
 export const pageTextSchema = z.string().trim().min(1, "A page can't be empty.");
 
+/** A written site page needs text after its front matter, unless it only hides the page. */
+const sitePageTextSchema = pageTextSchema.refine((text) => {
+  const page = readSitePageFile(text);
+  return page.hide || page.text.trim() !== "";
+}, "This page has no text. Write some, or hide it.");
+
 /**
  * A written site page can also be saved as null, which takes it out of the draft, so the catalog's
  * default is copied in again at the next save. Other pages can't: a flow step may need one.
  */
 export const pageValueSchema = (key: string) =>
-  key.startsWith("site-pages/") ? pageTextSchema.nullable() : pageTextSchema;
+  key.startsWith("site-pages/") ? sitePageTextSchema.nullable() : pageTextSchema;
 
 export interface SectionItem {
   section: string;

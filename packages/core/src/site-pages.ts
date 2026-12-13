@@ -199,9 +199,27 @@ export function writeSitePageFile(page: SitePageFile): string {
   return `---\n${lines.map((line) => `${line}\n`).join("")}---\n${page.text}`;
 }
 
+/**
+ * Reads a study's own terms or privacy file (`site.terms`, `site.privacy`), which was written
+ * before site pages had front matter: a page can start with a `---` rule and have another later.
+ * So its front matter is read only when every line in it is `title: ...` or `hide: ...`, and
+ * otherwise the whole file is the page's text.
+ */
+export function readOwnPageFile(file: string): SitePageFile {
+  const content = file.replaceAll("\r\n", "\n");
+  const lines = content.split("\n");
+  const end = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
+  const frontMatter = end === -1 ? [] : lines.slice(1, end);
+  if (frontMatter.every((line) => /^(title|hide):/.test(line))) {
+    return readSitePageFile(content);
+  }
+  return { title: null, hide: false, text: content };
+}
+
 /** Puts the site's name where a page says `{site}`. */
 export function fillSiteName(text: string, site: string): string {
-  return text.replaceAll("{site}", site);
+  // Not replaceAll with a string, which reads `$&` and `$$` in the name as patterns.
+  return text.split("{site}").join(site);
 }
 
 /**
@@ -225,7 +243,7 @@ export function resolveSitePage(
     key === "terms" ? settings.site.terms : key === "privacy" ? settings.site.privacy : undefined;
   const ownFile = own === undefined ? undefined : pages[own];
   if (ownFile !== undefined) {
-    const page = readSitePageFile(ownFile);
+    const page = readOwnPageFile(ownFile);
     const title = page.title ?? (key === "terms" ? "Terms" : "Privacy");
     return {
       key,

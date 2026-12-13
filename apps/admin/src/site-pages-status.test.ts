@@ -1,6 +1,6 @@
 import { defaultWrittenPage, writeSitePageFile } from "@truman3/core";
 import { describe, expect, it } from "vitest";
-import { type ListedPage, showAgain, statusOf } from "./site-pages-status.ts";
+import { type ListedPage, showAgain, statusOf, switchWarning } from "./site-pages-status.ts";
 
 const fallback = writeSitePageFile({ ...defaultWrittenPage("forum", "about"), hide: false });
 const about: ListedPage = { key: "about", fallback };
@@ -67,8 +67,41 @@ describe("showing a hidden page again", () => {
     expect(showAgain(about, files, "control")).toBe("Our story.");
   });
 
+  it("keeps a condition's file, no longer hidden, when the page is hidden for everyone", () => {
+    const files = pages({
+      "site-pages/about.md": hidden(fallback),
+      "site-pages/about.control.md": hidden(fallback),
+    });
+    expect(showAgain(about, files, "control")).toBe(fallback);
+  });
+
+  it("writes a condition its own file when it only followed the hidden page for everyone", () => {
+    const files = pages({ "site-pages/about.md": hidden(fallback) });
+    expect(showAgain(about, files, "control")).toBe(fallback);
+  });
+
   it("takes out the file for everyone when it only hid the default", () => {
     const files = pages({ "site-pages/about.md": hidden(fallback) });
     expect(showAgain(about, files, null)).toBeNull();
+  });
+});
+
+describe("the warning when site pages are turned on or off", () => {
+  it("says nothing before anyone has joined, or when nothing changed", () => {
+    expect(switchWarning(false, false, true)).toBeNull();
+    expect(switchWarning(true, true, true)).toBeNull();
+    expect(switchWarning(true, false, false)).toBeNull();
+  });
+
+  it("says people see the pages once a version with them is saved and launched", () => {
+    const warning = switchWarning(true, false, true);
+    expect(warning).toContain("after a version with these pages is saved and launched");
+    expect(warning).toContain("start a new study");
+  });
+
+  it("warns as well when the pages are turned off", () => {
+    const warning = switchWarning(true, true, false);
+    expect(warning).toContain("after a version without these pages is saved and launched");
+    expect(warning).toContain("start a new study");
   });
 });

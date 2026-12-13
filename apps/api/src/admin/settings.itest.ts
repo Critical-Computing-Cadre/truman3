@@ -295,6 +295,10 @@ describe("draft settings", () => {
     expect((await team.save(page, "Again.", 2)).status).toBe(200);
     expect((await team.read()).pages["site-pages/about.md"]?.text).toBe("Again.");
 
+    // A page needs text after its front matter, unless it only hides the page.
+    expect((await team.save(page, "---\ntitle: About\n---\n", 3)).status).toBe(400);
+    expect((await team.save(page, "---\nhide: true\n---\n", 3)).status).toBe(200);
+
     // Only site pages can be taken out this way: a flow step may need any other.
     expect((await team.save("page:pages/consent.md", null, 0)).status).toBe(400);
   });
