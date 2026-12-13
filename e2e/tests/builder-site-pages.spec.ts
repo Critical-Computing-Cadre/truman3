@@ -18,9 +18,10 @@ async function reachFeed(page: Page) {
   const agree = page.getByRole("button", { name: "I agree" });
   const username = page.getByLabel("Username");
   const next = page.getByRole("button", { name: "Continue" });
+  // Their own profile is linked from the feed's menu, on every kind of site.
+  const feed = page.locator('a[href^="/u/"]');
   for (let step = 0; step < 6; step++) {
-    await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(300);
+    await agree.or(username).or(next).or(feed).filter({ visible: true }).first().waitFor();
     if (await agree.isVisible()) {
       await agree.click();
       await agree.waitFor({ state: "hidden" });
@@ -91,24 +92,41 @@ test("a researcher rewrites About for one condition and hides Careers", async ({
   // The treatment gets an About of its own.
   await about.getByRole("button", { name: /^Edit/ }).click();
   const editing = page.getByRole("region", { name: /^About/ });
+  // Only the tab being looked at is shown.
+  const aboutTab = editing.getByRole("tabpanel");
   await expect(editing.getByRole("tab", { name: "All conditions" })).toBeVisible();
   // It shows the default until the researcher writes their own.
-  await expect(editing.getByLabel("Page text")).toHaveValue(/is a set of communities/);
+  await expect(aboutTab.getByLabel("Page text")).toHaveValue(/is a set of communities/);
   await editing.getByRole("tab", { name: "treatment" }).click();
   const story = `We started this site in a garage, in ${stamp}.`;
-  await editing.getByLabel("Page text").fill(story);
-  await editing.getByRole("button", { name: "Save changes" }).click();
-  await expect(editing.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await aboutTab.getByLabel("Page text").fill(story);
+  // Looking at another tab, or closing the page, keeps what's written but not saved.
+  await editing.getByRole("tab", { name: "control" }).click();
+  await about.getByRole("button", { name: /^Close/ }).click();
+  await about.getByRole("button", { name: /^Edit/ }).click();
+  await editing.getByRole("tab", { name: "treatment" }).click();
+  await expect(aboutTab.getByLabel("Page text")).toHaveValue(story);
+  // Hiding it would replace that text, so it waits until the text is saved.
+  await expect(aboutTab.getByRole("button", { name: "Hide in this condition" })).toBeDisabled();
+  await aboutTab.getByRole("button", { name: "Save changes" }).click();
+  await expect(aboutTab.getByRole("button", { name: "Save changes" })).toHaveCount(0);
   await expect(about).toContainText("Changed");
   await page.screenshot({ path: testInfo.outputPath("about.png"), fullPage: true });
 
-  // Careers is hidden in the control condition.
+  // Careers is hidden in the control condition. Shown again, it's the default again.
   const careers = page.getByRole("listitem", { name: "Careers" });
   await careers.getByRole("button", { name: /^Edit/ }).click();
   const hiding = page.getByRole("region", { name: "Careers" });
+  const careersTab = hiding.getByRole("tabpanel");
   await hiding.getByRole("tab", { name: "control" }).click();
-  await hiding.getByRole("button", { name: "Hide in this condition" }).click();
-  await expect(hiding.getByText("Hidden in this condition.")).toBeVisible();
+  await careersTab.getByRole("button", { name: "Hide in this condition" }).click();
+  await expect(careersTab.getByText("Hidden in this condition.")).toBeVisible();
+  await expect(careers).toContainText("Hidden in control");
+  await careersTab.getByRole("button", { name: "Show it again" }).click();
+  await expect(careersTab.getByText("The same as All conditions.")).toBeVisible();
+  await expect(careers).toContainText("Default");
+  await expect(careers).not.toContainText("Hidden");
+  await careersTab.getByRole("button", { name: "Hide in this condition" }).click();
   await expect(careers).toContainText("Hidden in control");
 
   // Saved as a version. Each page above finished saving: its Save button went away.

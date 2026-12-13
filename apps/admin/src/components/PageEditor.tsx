@@ -1,5 +1,5 @@
 import { fillSiteName, readSitePageFile, writeSitePageFile } from "@truman3/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import type { useDraftPresence } from "../pages/DraftPage.tsx";
 import { SaveBar, useEdit, useSaver } from "./SaveBar.tsx";
@@ -31,6 +31,7 @@ export function PageEditor({
   canEdit,
   others,
   onFocus,
+  onUnsaved,
 }: {
   draftId: string;
   pageKey: string;
@@ -45,6 +46,8 @@ export function PageEditor({
   canEdit: boolean;
   others: Others;
   onFocus: (section: string) => void;
+  /** Told whether there's text that isn't saved, for what would replace it. */
+  onUnsaved?: (unsaved: boolean) => void;
 }) {
   const section = `page:${pageKey}`;
   const read = (file: string): Editing => {
@@ -59,6 +62,8 @@ export function PageEditor({
     value: read(page?.text ?? fallback),
   });
   const save = useSaver(draftId, section, edit.reset);
+  const unsaved = edit.dirty || edit.overtaken;
+  useEffect(() => onUnsaved?.(unsaved), [onUnsaved, unsaved]);
   const [previewing, setPreviewing] = useState(false);
   const editors = others.filter((person) => person.section === section);
   const filled = (text: string) => (siteName === undefined ? text : fillSiteName(text, siteName));

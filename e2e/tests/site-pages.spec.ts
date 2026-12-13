@@ -12,13 +12,15 @@ test.afterAll(async () => {
   await database.close();
 });
 
-/** What someone's browser reported about a page, by type. */
+/** What someone's browser reported about a page, by type, oldest first. */
 async function reported(externalId: string, type: string) {
   const rows = await database.db
     .select({ payload: schema.events.payload })
     .from(schema.events)
     .innerJoin(schema.participants, eq(schema.participants.id, schema.events.participantId))
-    .where(and(eq(schema.participants.externalId, externalId), eq(schema.events.type, type)));
+    .where(and(eq(schema.participants.externalId, externalId), eq(schema.events.type, type)))
+    // In the order they happened: without this, the database may return them in any order.
+    .orderBy(schema.events.occurredAt, schema.events.id);
   return rows.map(({ payload }) => payload as Record<string, unknown>);
 }
 

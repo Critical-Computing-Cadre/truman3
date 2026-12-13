@@ -1,0 +1,64 @@
+import { readSitePageFile, sitePageFile, writeSitePageFile } from "@truman3/core";
+
+/** A page in the Site pages list, as far as working out its status needs. */
+export interface ListedPage {
+  key: string;
+  /** The file it has until a study writes its own, or null for a page only the study has. */
+  fallback: string | null;
+  /** A terms or privacy page the study names in `site.terms` or `site.privacy`. */
+  own?: string;
+}
+
+type Pages = Record<string, { revision: number; text: string }>;
+
+/** What a file shows, ignoring whether it's hidden, in one spelling, so two can be compared. */
+export function asShown(file: string): string {
+  return writeSitePageFile({ ...readSitePageFile(file), hide: false }).trim();
+}
+
+/** The file a condition reads: its own, else the one for everyone, else the fallback. */
+export function fileIn(page: ListedPage, pages: Pages, condition: string | null): string | null {
+  const own = condition === null ? undefined : pages[sitePageFile(page.key, condition)]?.text;
+  return own ?? pages[sitePageFile(page.key)]?.text ?? page.fallback;
+}
+
+/**
+ * Changed when any file of the page says something other than the default (or, for a page only
+ * the study has, when it's written at all), and the conditions it's hidden in. A file that says
+ * what the default says, such as a copy made by saving a version, is still the default (ruling 1).
+ */
+export function statusOf(
+  page: ListedPage,
+  pages: Pages,
+  conditions: string[],
+): { changed: boolean; hidden: string[] } {
+  // A study's own terms or privacy page is one file, shown in every condition.
+  if (page.own) return { changed: false, hidden: [] };
+  const fallback = page.fallback;
+  const differs = (file: string | undefined) =>
+    file !== undefined && (fallback === null || asShown(file) !== asShown(fallback));
+  const base = pages[sitePageFile(page.key)]?.text;
+  const changed =
+    differs(base) ||
+    conditions.some((condition) => {
+      const file = pages[sitePageFile(page.key, condition)]?.text;
+      return file !== undefined && !readSitePageFile(file).hide && differs(file);
+    });
+  const hidden = conditions.filter((condition) => {
+    const file = fileIn(page, pages, condition);
+    return file !== null && readSitePageFile(file).hide;
+  });
+  return { changed, hidden };
+}
+
+/**
+ * What "Show it again" saves for a hidden page's file: nothing (null), when the file says what it
+ * would show without it, so the page follows All conditions (or the default) again; otherwise the
+ * same file, no longer hidden.
+ */
+export function showAgain(page: ListedPage, pages: Pages, condition: string | null): string | null {
+  const file = pages[sitePageFile(page.key, condition ?? undefined)]?.text ?? "";
+  const without = condition === null ? page.fallback : fileIn(page, pages, null);
+  if (without !== null && asShown(file) === asShown(without)) return null;
+  return writeSitePageFile({ ...readSitePageFile(file), hide: false });
+}

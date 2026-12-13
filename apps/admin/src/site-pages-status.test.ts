@@ -1,0 +1,74 @@
+import { defaultWrittenPage, writeSitePageFile } from "@truman3/core";
+import { describe, expect, it } from "vitest";
+import { type ListedPage, showAgain, statusOf } from "./site-pages-status.ts";
+
+const fallback = writeSitePageFile({ ...defaultWrittenPage("forum", "about"), hide: false });
+const about: ListedPage = { key: "about", fallback };
+const conditions = ["control", "treatment"];
+const pages = (files: Record<string, string>) =>
+  Object.fromEntries(Object.entries(files).map(([key, text]) => [key, { revision: 1, text }]));
+const hidden = (file: string) => file.replace("---\n", "---\nhide: true\n");
+
+describe("whether a page is the default, changed, or hidden", () => {
+  it("is the default with no file", () => {
+    expect(statusOf(about, pages({}), conditions)).toEqual({ changed: false, hidden: [] });
+  });
+
+  it("is the default when the file says what the default says", () => {
+    expect(statusOf(about, pages({ "site-pages/about.md": `${fallback}\n` }), conditions)).toEqual({
+      changed: false,
+      hidden: [],
+    });
+  });
+
+  it("is changed when the file says something else", () => {
+    const files = pages({ "site-pages/about.md": "---\ntitle: About\n---\nOur story." });
+    expect(statusOf(about, files, conditions).changed).toBe(true);
+  });
+
+  it("is the default when a condition's file says what the default says", () => {
+    const files = pages({ "site-pages/about.control.md": fallback });
+    expect(statusOf(about, files, conditions)).toEqual({ changed: false, hidden: [] });
+  });
+
+  it("is changed when a condition's file says something else", () => {
+    const files = pages({ "site-pages/about.treatment.md": "Our story." });
+    expect(statusOf(about, files, conditions).changed).toBe(true);
+  });
+
+  it("is hidden in a condition whose file hides it, and only there", () => {
+    const files = pages({ "site-pages/about.control.md": hidden(fallback) });
+    expect(statusOf(about, files, conditions)).toEqual({ changed: false, hidden: ["control"] });
+  });
+
+  it("is hidden everywhere when the file for everyone hides it, unless a condition shows it", () => {
+    const files = pages({
+      "site-pages/about.md": hidden(fallback),
+      "site-pages/about.treatment.md": fallback,
+    });
+    expect(statusOf(about, files, conditions).hidden).toEqual(["control"]);
+  });
+
+  it("a page the study wrote itself, in site.terms, shows no status from site-pages files", () => {
+    const own: ListedPage = { key: "terms", fallback: null, own: "pages/terms.md" };
+    const files = pages({ "site-pages/terms.control.md": "---\nhide: true\n---\n" });
+    expect(statusOf(own, files, conditions)).toEqual({ changed: false, hidden: [] });
+  });
+});
+
+describe("showing a hidden page again", () => {
+  it("takes out a condition's file that was only there to hide it", () => {
+    const files = pages({ "site-pages/about.control.md": hidden(fallback) });
+    expect(showAgain(about, files, "control")).toBeNull();
+  });
+
+  it("keeps a condition's own wording", () => {
+    const files = pages({ "site-pages/about.control.md": "---\nhide: true\n---\nOur story." });
+    expect(showAgain(about, files, "control")).toBe("Our story.");
+  });
+
+  it("takes out the file for everyone when it only hid the default", () => {
+    const files = pages({ "site-pages/about.md": hidden(fallback) });
+    expect(showAgain(about, files, null)).toBeNull();
+  });
+});

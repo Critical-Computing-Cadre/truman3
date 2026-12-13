@@ -24,23 +24,16 @@ import {
   useSaver,
   useUnsavedReports,
 } from "../components/SaveBar.tsx";
+import { asShown, fileIn, type ListedPage, showAgain, statusOf } from "../site-pages-status.ts";
 import { useDraftPresence } from "./DraftPage.tsx";
 
 type Others = ReturnType<typeof useDraftPresence>;
 
-/** Words a study's people won't notice, so "Default" means nobody changed what the catalog says. */
-const same = (a: string, b: string) => a.trim() === b.trim();
-
 /** One page in the list, and what's needed to show and edit it. */
-interface Listed {
-  key: string;
+interface Listed extends ListedPage {
   title: string;
   /** Where on this kind of site it's opened from. */
   from: string[];
-  /** The file it has until a study writes its own, or null for a page only the study has. */
-  fallback: string | null;
-  /** A terms or privacy page the study names in `site.terms` or `site.privacy`. */
-  own?: string;
 }
 
 interface Context {
@@ -50,31 +43,6 @@ interface Context {
   siteName: string;
   others: Others;
   onFocus: (section: string) => void;
-}
-
-/** The file a condition reads: its own, else the one for everyone, else the fallback. */
-function fileIn(page: Listed, pages: DraftSettings["pages"], condition: string | null) {
-  const own = condition === null ? undefined : pages[sitePageFile(page.key, condition)]?.text;
-  return own ?? pages[sitePageFile(page.key)]?.text ?? page.fallback;
-}
-
-/** Default, or Changed, and the conditions it's hidden in. */
-function statusOf(page: Listed, { settings, conditions }: Context) {
-  const { pages } = settings;
-  const base = pages[sitePageFile(page.key)]?.text;
-  const asShown = (file: string) => writeSitePageFile({ ...readSitePageFile(file), hide: false });
-  const changed =
-    (base !== undefined &&
-      (page.fallback === null || !same(asShown(base), asShown(page.fallback)))) ||
-    conditions.some((condition) => {
-      const file = pages[sitePageFile(page.key, condition)]?.text;
-      return file !== undefined && !readSitePageFile(file).hide;
-    });
-  const hidden = conditions.filter((condition) => {
-    const file = fileIn(page, pages, condition);
-    return file !== null && readSitePageFile(file).hide;
-  });
-  return { changed, hidden };
 }
 
 function Tabs({
@@ -133,11 +101,13 @@ function PageInCondition({
   const shown = readSitePageFile(saved?.text ?? inherited ?? "");
   const save = useSaver(draftId, `page:${path}`, () => {});
   const everyone = condition === null;
+  // Hiding or resetting replaces what's being written, so it waits until that's saved or discarded.
+  const [unsaved, setUnsaved] = useState(false);
 
   const quick = (label: string, value: string | null) => (
     <button
       type="button"
-      disabled={save.isPending}
+      disabled={save.isPending || unsaved}
       onClick={() => save.mutate({ value, baseRevision: revision })}
       className="btn btn-sm"
     >
@@ -152,7 +122,7 @@ function PageInCondition({
           {everyone ? "Hidden in every condition." : "Hidden in this condition."} Nothing on the
           site opens it{everyone ? "" : " here"}.
         </p>
-        {settings.canEdit && quick("Show it again", writeSitePageFile({ ...shown, hide: false }))}
+        {settings.canEdit && quick("Show it again", showAgain(page, settings.pages, condition))}
         {save.error && (
           <p role="alert" className="text-sm text-rose-700">
             {save.error.message}
@@ -164,8 +134,7 @@ function PageInCondition({
 
   const isDefault =
     page.fallback !== null &&
-    (saved === undefined ||
-      same(saved.text, writeSitePageFile({ ...readSitePageFile(page.fallback), hide: false })));
+    (saved === undefined || asShown(saved.text) === asShown(page.fallback));
 
   return (
     <div className="space-y-3">
@@ -202,12 +171,18 @@ function PageInCondition({
           </>
         )}
       </div>
+      {settings.canEdit && unsaved && (
+        <p className="text-sm text-stone-600">
+          Save or discard your changes to the text first, then you can hide or reset this page.
+        </p>
+      )}
       {save.error && (
         <p role="alert" className="text-sm text-rose-700">
           {save.error.message}
         </p>
       )}
       <PageEditor
+        onUnsaved={setUnsaved}
         key={path}
         draftId={draftId}
         pageKey={path}
@@ -256,7 +231,10 @@ function PageRow({ page, context }: { page: Listed; context: Context }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("");
   const { conditions, siteName } = context;
-  const { changed, hidden } = statusOf(page, context);
+  const { changed, hidden } = statusOf(page, context.settings.pages, conditions);
+  // Once opened, a page's editors stay on the page, hidden when closed or on another tab, so text
+  // that isn't saved yet is kept, and leaving still asks about it.
+  const [opened, setOpened] = useState(false);
   const title = fillSiteName(page.title, siteName);
   const tabs = [
     { key: "", label: "All conditions" },
@@ -295,15 +273,22 @@ function PageRow({ page, context }: { page: Listed; context: Context }) {
         <button
           type="button"
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            setOpen(!open);
+            setOpened(true);
+          }}
           className="btn btn-sm"
         >
           {open ? "Close" : "Edit"}
           <span className="sr-only"> {title}</span>
         </button>
       </div>
-      {open && (
-        <section aria-label={title} className="space-y-3 border-t border-stone-200 pt-3">
+      {opened && (
+        <section
+          aria-label={title}
+          hidden={!open}
+          className="space-y-3 border-t border-stone-200 pt-3"
+        >
           {page.own ? (
             <OwnPage page={{ ...page, own: page.own }} context={context} />
           ) : (
@@ -311,14 +296,24 @@ function PageRow({ page, context }: { page: Listed; context: Context }) {
               {tabs.length > 1 && (
                 <Tabs label={`${title}, by condition`} tabs={tabs} chosen={tab} onChoose={setTab} />
               )}
-              <div role={tabs.length > 1 ? "tabpanel" : undefined}>
-                <PageInCondition
-                  key={tab}
-                  page={page}
-                  condition={tab === "" ? null : tab}
-                  context={context}
-                />
-              </div>
+              {tabs.length === 1 ? (
+                <PageInCondition page={page} condition={null} context={context} />
+              ) : (
+                tabs.map((item) => (
+                  <div
+                    key={item.key}
+                    role="tabpanel"
+                    aria-label={item.label}
+                    hidden={item.key !== tab}
+                  >
+                    <PageInCondition
+                      page={page}
+                      condition={item.key === "" ? null : item.key}
+                      context={context}
+                    />
+                  </div>
+                ))
+              )}
             </>
           )}
         </section>
