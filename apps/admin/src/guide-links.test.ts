@@ -10,6 +10,17 @@ const routes = [
   ),
 ].map((match) => match[1] as string);
 
+/** The anchors the site makes for a page's headings, as VitePress spells them. */
+function headingAnchors(text: string) {
+  return [...text.matchAll(/^#{2,6} (.+)$/gm)].map((match) =>
+    (match[1] as string)
+      .toLowerCase()
+      .replaceAll(/[^\w\s-]/g, "")
+      .trim()
+      .replaceAll(/\s+/g, "-"),
+  );
+}
+
 describe("help for each page", () => {
   it("finds this app's routes", () => {
     expect(routes.length).toBeGreaterThan(15);
@@ -26,11 +37,22 @@ describe("help for each page", () => {
 
   it("links only to pages the site has, by the title they have", () => {
     for (const { page, about } of Object.values(GUIDE_PAGES)) {
-      const file = path.join(SITE, `${page}.md`);
+      const [name, anchor] = page.split("#");
+      const file = path.join(SITE, `${name}.md`);
       expect(existsSync(file), `${page} isn't a page of the site`).toBe(true);
-      const title = /^# (.+)$/m.exec(readFileSync(file, "utf8"))?.[1];
+      const text = readFileSync(file, "utf8");
+      const title = /^# (.+)$/m.exec(text)?.[1];
       expect(title, `${page} is titled differently`).toBe(about);
+      if (anchor !== undefined) {
+        expect(headingAnchors(text), `${page} has no such heading`).toContain(anchor);
+      }
     }
+  });
+
+  it("links the Site pages page to the guide's section on them", () => {
+    expect(guideFor("/drafts/$draftId/site-pages").href).toBe(
+      "https://truman-research.org/guide/kinds-of-site#site-pages",
+    );
   });
 
   it("falls back to the guide's first page", () => {
