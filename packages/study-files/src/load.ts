@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   type ActorDefinition,
@@ -13,18 +13,22 @@ import {
   type ContextNoteDefinition,
   type FlagAnswerDefinition,
   type Flair,
+  featuresFor,
   hasErrors,
   type LabelDefinition,
+  layoutFor,
   MAX_LABEL_LENGTH,
   PERSONAS_FILE,
   type PersonasFile,
   PIN_PLACES,
   POST_TAGS,
   type PostDefinition,
+  parseSitePageFile,
   parseStudyTime,
   type ReactionDefinition,
   type RemovalDefinition,
   type ReportAnswerDefinition,
+  readSitePageFile,
   SCENARIOS_FILE,
   type Scenario,
   type SpaceDefinition,
@@ -32,10 +36,12 @@ import {
   type StudyDefinition,
   type StudyIssue,
   type StudySettings,
+  sitePageFile,
   studyDefinitionSchema,
   studySettingsSchema,
   validateStudy,
   type WatchedDefinition,
+  writtenPagesFor,
 } from "@truman3/core";
 import { parse as parseYaml } from "yaml";
 import { parseBeats } from "./beats.ts";
@@ -266,6 +272,8 @@ export interface StudyFiles {
   /** The file's text, or null if it isn't there. */
   read(file: string): string | null;
   has(file: string): boolean;
+  /** Every file under a folder, such as `site-pages/`, by its path in the study, in order. */
+  list(prefix: string): string[];
 }
 
 /** A study folder on disk. */
@@ -276,6 +284,16 @@ export function folderFiles(folder: string): StudyFiles {
       return existsSync(fullPath) ? readFileSync(fullPath, "utf8") : null;
     },
     has: (file) => existsSync(path.join(folder, file)),
+    list: (prefix) => {
+      const dir = path.join(folder, prefix);
+      if (!existsSync(dir) || !statSync(dir).isDirectory()) {
+        return [];
+      }
+      return readdirSync(dir, { recursive: true, encoding: "utf8" })
+        .map((name) => path.posix.join(prefix, name.split(path.sep).join("/")))
+        .filter((file) => statSync(path.join(folder, file)).isFile())
+        .sort();
+    },
   };
 }
 
@@ -931,6 +949,11 @@ export function readStudyTables(
     }
   }
 
+  // Written site pages (About, Help and the rest), each a markdown file in site-pages/.
+  if (!only) {
+    readSitePages(source, settings, pages, issues);
+  }
+
   // Beats are written by hand in YAML, so the file is kept as written, among the pages, and read
   // into what Christof uses. Adding sheets to a draft leaves them alone.
   const beatsText = only ? null : source.read(BEATS_FILE);
@@ -1049,6 +1072,118 @@ export function readStudyTables(
     },
     issues,
   };
+}
+
+/**
+ * Reads the study's written site pages into `pages`. A file is `site-pages/<page>.md`, or
+ * `site-pages/<page>.<condition>.md` for one condition. A name that isn't a page this kind of site
+ * has, or a condition that isn't in the study, is most likely misspelled, so it gets a warning, as
+ * do pages that won't show at all.
+ */
+function readSitePages(
+  source: StudyFiles,
+  settings: StudySettings,
+  pages: Record<string, string>,
+  issues: StudyIssue[],
+) {
+  const known = new Set<string>(writtenPagesFor(layoutFor(settings)));
+  for (const added of settings.platform.decor?.add ?? []) {
+    if (added.page) {
+      known.add(added.page);
+    }
+  }
+  const conditions = settings.conditions.arms.map(({ key }) => key);
+  const warn = (file: string, message: string) =>
+    issues.push({ severity: "warning", file, message });
+
+  let read = 0;
+  for (const file of source.list("site-pages/")) {
+    if (file.slice("site-pages/".length).includes("/")) {
+      warn(file, "Pages can't be in folders inside site-pages/, so this file isn't read.");
+      continue;
+    }
+    if (!file.endsWith(".md")) {
+      continue;
+    }
+    const parsed = parseSitePageFile(file);
+    if (!parsed) {
+      warn(file, "This isn't a page's file name, like about.md or about.treatment.md.");
+      continue;
+    }
+    const text = source.read(file);
+    if (text === null) {
+      continue;
+    }
+    pages[file] = text;
+    read += 1;
+
+    const { key, condition } = parsed;
+    if (!known.has(key)) {
+      warn(
+        file,
+        `"${key}" isn't a page this kind of site has, so nothing opens it. The pages it has are ${[...known].join(", ")}.`,
+      );
+    }
+    if (condition !== null && !conditions.includes(condition)) {
+      warn(
+        file,
+        `"${condition}" isn't a condition in this study, so no one sees this page. The conditions are ${conditions.join(", ")}.`,
+      );
+    }
+    // The study's own terms and privacy pages are shown wherever they're set (resolveSitePage).
+    const own = key === "terms" || key === "privacy" ? settings.site[key] : undefined;
+    if (own) {
+      warn(
+        file,
+        `Participants see ${own}, which site.${key} in study.yaml names, instead of this page.`,
+      );
+    }
+    const page = readSitePageFile(text);
+    // A file that only hides the page needs no text.
+    if (!page.hide && page.text.trim() === "") {
+      issues.push({ severity: "error", file, message: "This page has no text." });
+    }
+  }
+
+  if (read > 0 && !settings.sitePages) {
+    warn(
+      "study.yaml",
+      "The pages in site-pages/ won't show because sitePages isn't on. Add sitePages: true to show them.",
+    );
+  } else if (read > 0 && !conditions.some((key) => featuresFor(settings, key).decor)) {
+    warn(
+      "study.yaml",
+      "The pages in site-pages/ won't show because the decor feature is off in every condition.",
+    );
+  }
+
+  // The site knows which page an added control opens by its name (decor.pages), so two with the
+  // same name can't open different pages, and are recorded under the same key.
+  const named = new Set<string>();
+  for (const { label } of settings.platform.decor?.add ?? []) {
+    const name = label.trim().toLowerCase();
+    if (named.has(name)) {
+      warn(
+        "study.yaml",
+        `Two things in decor.add are called "${label}". Only one of them can open a page, and pressing either is recorded the same way, so give each its own name.`,
+      );
+    }
+    named.add(name);
+  }
+
+  // With site pages on, something added that opens a page with no file isn't drawn at all.
+  if (settings.sitePages) {
+    const defaults = new Set<string>(writtenPagesFor(layoutFor(settings)));
+    for (const { label, page } of settings.platform.decor?.add ?? []) {
+      const file = page ? sitePageFile(page) : undefined;
+      if (page && file && !defaults.has(page) && pages[file] === undefined) {
+        warn(
+          "study.yaml",
+          `"${label}" opens ${file}, which isn't there, so it isn't shown where a condition has no page of its own. Add the file, or take out its page.`,
+        );
+      }
+    }
+  }
 }
 
 type CsvRowSource = { file: string; row: number };

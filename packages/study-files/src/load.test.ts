@@ -645,3 +645,164 @@ describe("chat.csv", () => {
     ).toContain('chat.csv:2 "soon" in seconds isn\'t a time into the stream, like 90 or 1:30.');
   });
 });
+
+describe("site pages", () => {
+  const withArms = YAML.replace(
+    "arms: [{ key: a }, { key: b, feed: { ranker: shuffle } }]",
+    "arms: [{ key: control }, { key: treatment, feed: { ranker: shuffle } }]",
+  );
+  const study = {
+    ...base,
+    "study.yaml": `${withArms}sitePages: true\n`,
+    "posts.csv": "id,body,actor,time,condition\n1,hello,ann,0:00,control|treatment\n",
+  };
+
+  it("reads every page in site-pages/, for everyone and for a condition", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/about.md": "---\ntitle: About us\n---\nWe make things.",
+        "site-pages/about.treatment.md": "We make other things.",
+      }),
+    );
+
+    expect(issues).toEqual([]);
+    expect(definition?.pages).toEqual({
+      "site-pages/about.md": "---\ntitle: About us\n---\nWe make things.",
+      "site-pages/about.treatment.md": "We make other things.",
+    });
+  });
+
+  it("a misspelled site page file is a warning", () => {
+    const issues = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/abuot.md": "Hello",
+        "site-pages/about.tretment.md": "Hello",
+      }),
+    ).issues;
+
+    expect(issues).toHaveLength(2);
+    expect(issues.every((issue) => issue.severity === "warning")).toBe(true);
+    expect(issues.find((issue) => issue.file === "site-pages/abuot.md")?.message).toContain(
+      "isn't a page this kind of site has",
+    );
+    expect(
+      issues.find((issue) => issue.file === "site-pages/about.tretment.md")?.message,
+    ).toContain(`"tretment" isn't a condition`);
+  });
+
+  it("doesn't warn about a page that something the study added opens", () => {
+    const added = study["study.yaml"].replace(
+      "flow: [{ step: feed }]",
+      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: rewards }] } }\nflow: [{ step: feed }]",
+    );
+    const { definition, issues } = loadStudyFolder(
+      folder({ ...study, "study.yaml": added, "site-pages/rewards.md": "Points!" }),
+    );
+
+    expect(issues).toEqual([]);
+    expect(definition?.pages["site-pages/rewards.md"]).toBe("Points!");
+  });
+
+  it("warns when something the study added names a page with no file, since it won't be drawn", () => {
+    const added = study["study.yaml"].replace(
+      "flow: [{ step: feed }]",
+      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: rewards }, { label: Story, page: about }] } }\nflow: [{ step: feed }]",
+    );
+    const issues = loadStudyFolder(folder({ ...study, "study.yaml": added })).issues;
+
+    // About has a default, so only Rewards is missing.
+    expect(issues).toEqual([
+      {
+        severity: "warning",
+        file: "study.yaml",
+        message: expect.stringContaining('"Rewards" opens site-pages/rewards.md'),
+      },
+    ]);
+  });
+
+  it("warns when two things the study added have the same name, since only one can open a page", () => {
+    const added = study["study.yaml"].replace(
+      "flow: [{ step: feed }]",
+      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: about }, { label: rewards, page: help }] } }\nflow: [{ step: feed }]",
+    );
+    expect(loadStudyFolder(folder({ ...study, "study.yaml": added })).issues).toEqual([
+      {
+        severity: "warning",
+        file: "study.yaml",
+        message: expect.stringContaining('Two things in decor.add are called "rewards"'),
+      },
+    ]);
+  });
+
+  it("warns that the pages won't show when sitePages is off, or decor is off everywhere", () => {
+    const off = {
+      ...study,
+      "study.yaml": study["study.yaml"].replace("sitePages: true", "sitePages: false"),
+      "site-pages/about.md": "Hello",
+    };
+    expect(messagesFor(off)).toEqual([
+      expect.stringContaining("won't show because sitePages isn't on"),
+    ]);
+
+    const noDecor = {
+      ...study,
+      "study.yaml": study["study.yaml"].replace(
+        "flow: [{ step: feed }]",
+        "platform: { style: mixed, features: { decor: false } }\nflow: [{ step: feed }]",
+      ),
+      "site-pages/about.md": "Hello",
+    };
+    expect(messagesFor(noDecor)).toEqual([
+      expect.stringContaining("won't show because the decor feature is off in every condition"),
+    ]);
+  });
+
+  it("warns that site.terms and site.privacy are shown instead of a written page", () => {
+    const own = {
+      ...study,
+      "study.yaml": study["study.yaml"].replace(
+        "site: { name: Demo }",
+        "site: { name: Demo, terms: pages/terms.md, privacy: pages/privacy.md }",
+      ),
+      "pages/terms.md": "Ours",
+      "pages/privacy.md": "Ours",
+      "site-pages/terms.md": "Also ours",
+      "site-pages/privacy.treatment.md": "Also ours",
+    };
+    expect(messagesFor(own)).toEqual([
+      `site-pages/privacy.treatment.md Participants see pages/privacy.md, which site.privacy in study.yaml names, instead of this page.`,
+      `site-pages/terms.md Participants see pages/terms.md, which site.terms in study.yaml names, instead of this page.`,
+    ]);
+  });
+
+  it("warns that a page in a folder inside site-pages/ won't be read", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder({ ...study, "site-pages/old/about.md": "Hello" }),
+    );
+
+    expect(issues).toEqual([
+      expect.objectContaining({
+        severity: "warning",
+        file: "site-pages/old/about.md",
+        message: expect.stringContaining("can't be in folders inside site-pages/"),
+      }),
+    ]);
+    expect(definition?.pages).toEqual({});
+  });
+
+  it("says a page with no text after its front matter is an error, unless it hides the page", () => {
+    const issues = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/help.md": "---\ntitle: Help\n---\n  \n",
+        "site-pages/about.treatment.md": "---\nhide: true\n---\n",
+      }),
+    ).issues;
+
+    expect(issues).toEqual([
+      expect.objectContaining({ severity: "error", file: "site-pages/help.md" }),
+    ]);
+  });
+});

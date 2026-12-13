@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySections } from "./sections.ts";
+import { applySections, pageValueSchema } from "./sections.ts";
 
 const base = {
   schemaVersion: 1,
@@ -29,5 +29,22 @@ describe("applySections", () => {
     ]);
     expect(solo.settings.worlds).toBeUndefined();
     expect(solo.settings.title).toBe("S");
+  });
+});
+
+describe("pageValueSchema", () => {
+  it("refuses a site page with nothing after its front matter, unless it hides the page", () => {
+    const about = pageValueSchema("site-pages/about.md");
+    expect(about.safeParse("---\ntitle: About\n---\n").success).toBe(false);
+    expect(about.safeParse("---\ntitle: About\n---\n  \n").success).toBe(false);
+    expect(about.safeParse("---\nhide: true\n---\n").success).toBe(true);
+    expect(about.safeParse("---\ntitle: About\n---\nOur story.").success).toBe(true);
+    expect(about.safeParse(null).success).toBe(true);
+  });
+
+  it("leaves other pages' front matter alone", () => {
+    expect(pageValueSchema("pages/rules.md").safeParse("---\ntitle: Rules\n---\n").success).toBe(
+      true,
+    );
   });
 });

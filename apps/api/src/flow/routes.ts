@@ -11,6 +11,7 @@ import {
   maxPostLengthFor,
   platformFor,
   prerollsFor,
+  sitePagesFor,
   VIDEO_SOUNDS,
   worldsOnArrival,
 } from "@truman3/core";
@@ -62,8 +63,15 @@ const flowStateSchema = z.object({
   theme: z.enum(["light", "dark", "device"]),
   /** The site's main color, or null for the one its kind of site comes with. */
   accent: z.string().nullable(),
-  /** What's only for show that the study left out, and what it added. */
-  decor: z.object({ hide: z.array(z.string()), add: z.array(z.string()) }),
+  /**
+   * What's only for show that the study left out, and what it added, by label. `pages` says which
+   * written page an added item opens, at GET /site/{page}, by its label.
+   */
+  decor: z.object({
+    hide: z.array(z.string()),
+    add: z.array(z.string()),
+    pages: z.record(z.string(), z.string()),
+  }),
   /** Which button an "are you sure?" box makes dark. */
   sureButton: z.enum(["goBack", "postAnyway"]),
   videoSound: z.enum(VIDEO_SOUNDS),
@@ -114,6 +122,11 @@ const flowStateSchema = z.object({
     /** Whether the site has its own terms of service and privacy policy, at GET /site/{page}. */
     hasTerms: z.boolean(),
     hasPrivacy: z.boolean(),
+    /**
+     * Every written page they can open at GET /site/{page}, such as About and Help, by key and
+     * title. Null when the study doesn't have site pages on, where hasTerms and hasPrivacy say all.
+     */
+    pages: z.array(z.object({ key: z.string(), title: z.string() })).nullable(),
     /** What the page for votes and residents is called, where the civic door is on (ADR 122). */
     community: z.string().nullable(),
   }),
@@ -216,6 +229,14 @@ const reportedEventSchema = z.discriminatedUnion("type", [
   actionMetaSchema.extend({
     type: z.literal("decor.pressed"),
     payload: eventPayloadSchemas["decor.pressed"],
+  }),
+  actionMetaSchema.extend({
+    type: z.literal("site_page.opened"),
+    payload: eventPayloadSchemas["site_page.opened"],
+  }),
+  actionMetaSchema.extend({
+    type: z.literal("site_page.left"),
+    payload: eventPayloadSchemas["site_page.left"],
   }),
   actionMetaSchema.extend({
     type: z.literal("search.result_opened"),
@@ -489,6 +510,7 @@ export function createFlowRoutes({
           hasRules: Boolean(site.rules && pages[site.rules]),
           hasTerms: Boolean(site.terms && pages[site.terms]),
           hasPrivacy: Boolean(site.privacy && pages[site.privacy]),
+          pages: sitePagesFor(context.settings, pages, context.conditionKey),
           community: civicOn(context.settings) ? communityPageName(context.settings) : null,
         },
       },

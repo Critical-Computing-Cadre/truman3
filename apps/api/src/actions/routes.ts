@@ -9,6 +9,7 @@ import {
   feedPostSchema,
   feedWarningSchema,
   highlightSchema,
+  keySchema,
   MAX_ATTACHMENTS,
   MAX_LINK_LENGTH,
   MAX_PLACE_LENGTH,
@@ -20,6 +21,7 @@ import {
   type PostTag,
   platformStyleFor,
   pollOptionsProblem,
+  resolveSitePage,
   safeLink,
   startingFollowersFor,
   storyGroupSchema,
@@ -308,12 +310,17 @@ const labelAnswerRoute = createRoute({
 const sitePageRoute = createRoute({
   method: "get",
   path: "/site/{page}",
-  summary: "The site's own terms of service or privacy policy, in Markdown",
-  request: { params: z.object({ page: z.enum(["terms", "privacy"]) }) },
+  summary:
+    "A written page of the site, such as About, Help, or its terms of service, as it is in their condition",
+  request: { params: z.object({ page: keySchema }) },
   responses: {
     200: {
-      description: "The page, in Markdown",
-      content: { "application/json": { schema: z.object({ text: z.string() }) } },
+      description: "The page, with its title, and its text in Markdown",
+      content: {
+        "application/json": {
+          schema: z.object({ key: z.string(), title: z.string(), text: z.string() }),
+        },
+      },
     },
     401: notSignedIn,
     404: errorResponse("This site has no such page"),
@@ -2881,15 +2888,18 @@ export function createActionRoutes({
     if (!context) {
       return c.json(pleaseSignIn, 401);
     }
-    const page = context.settings.site[c.req.valid("param").page];
-    const [version] = page
-      ? await db
-          .select({ pages: schema.studyVersions.pages })
-          .from(schema.studyVersions)
-          .where(eq(schema.studyVersions.id, context.studyVersionId))
-      : [];
-    const text = page ? (version?.pages as Record<string, string> | undefined)?.[page] : undefined;
-    return text === undefined ? c.json(notAvailable, 404) : c.json({ text }, 200);
+    const [version] = await db
+      .select({ pages: schema.studyVersions.pages })
+      .from(schema.studyVersions)
+      .where(eq(schema.studyVersions.id, context.studyVersionId));
+    // Hidden in their condition, or the decor feature off, is the same as no page at all.
+    const page = resolveSitePage(
+      context.settings,
+      (version?.pages ?? {}) as Record<string, string>,
+      context.conditionKey,
+      c.req.valid("param").page,
+    );
+    return page ? c.json(page, 200) : c.json(notAvailable, 404);
   });
 
   app.openapi(rulesRoute, async (c) => {

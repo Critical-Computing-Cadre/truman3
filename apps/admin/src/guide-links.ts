@@ -22,6 +22,10 @@ export const GUIDE_PAGES: Record<string, { page: string; about: string }> = {
   "/drafts/$draftId/chat/$postId": { page: "/guide/live-streams", about: "A live stream study" },
   "/drafts/$draftId/community": { page: "/guide/ai", about: "AI in Truman" },
   "/drafts/$draftId/spaces": { page: "/guide/kinds-of-site", about: "Kinds of site" },
+  "/drafts/$draftId/site-pages": {
+    page: "/guide/kinds-of-site#site-pages",
+    about: "Kinds of site",
+  },
   "/drafts/$draftId/beats": { page: "/guide/beats", about: "Making things happen" },
   "/drafts/$draftId/moderation": { page: "/guide/moderation", about: "Moderation" },
   "/drafts/$draftId/scenarios": { page: "/guide/testing", about: "Testing a study" },

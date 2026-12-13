@@ -5,7 +5,7 @@ import { Decor, SmallPrint, useChrome, useDecor } from "./chrome.tsx";
 
 /** One line on the settings page that opens a real page of this study's. */
 export interface SettingsRow {
-  /** Which icon it gets: "profile", "saved", "rules", "mod-log", "terms", or "privacy". */
+  /** Which icon it gets: "profile", "saved", "rules", "mod-log", "terms", "privacy", or "about". */
   key: string;
   label: string;
   render: (className: string, children: ReactNode) => ReactNode;
@@ -18,6 +18,7 @@ const ICONS: Record<string, string> = {
   "mod-log": "M12 3l8 3v6c0 5-3 8-8 9-5-1-8-4-8-9V6z",
   terms: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h3",
   privacy: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
+  about: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01",
   "settings-security": "M12 3l8 3v6c0 5-3 8-8 9-5-1-8-4-8-9V6zM9 12l2 2 4-4",
   "settings-notifications": "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
   "settings-appearance": "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v2M12 19v2M3 12h2M19 12h2",

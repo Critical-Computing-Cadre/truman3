@@ -5,6 +5,8 @@ schemaVersion: 1
 slug: live-stream-starter
 title: Live stream sample
 site: { name: Onair }
+# About, Help and the rest open written pages, with the defaults for this kind of site.
+sitePages: true
 length: { days: 2 }
 entry: { idParam: PROLIFIC_PID, idLabel: Prolific ID, source: prolific }
 conditions:

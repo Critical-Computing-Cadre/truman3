@@ -46,6 +46,7 @@ export {
   contextNoteDefinitionSchema,
   type FlagAnswerDefinition,
   flagAnswerDefinitionSchema,
+  keySchema,
   type LabelDefinition,
   labelDefinitionSchema,
   MAX_CHAT_LENGTH,

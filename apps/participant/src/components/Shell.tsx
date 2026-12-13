@@ -402,7 +402,12 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
       ...(flow.site.hasTerms
         ? {
             terms: (className, children) => (
-              <Link to="/terms" className={className}>
+              <Link
+                to="/site/$page"
+                params={{ page: "terms" }}
+                search={{ from: "link" }}
+                className={className}
+              >
                 {children}
               </Link>
             ),
@@ -411,13 +416,28 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
       ...(flow.site.hasPrivacy
         ? {
             privacy: (className, children) => (
-              <Link to="/privacy" className={className}>
+              <Link
+                to="/site/$page"
+                params={{ page: "privacy" }}
+                search={{ from: "link" }}
+                className={className}
+              >
                 {children}
               </Link>
             ),
           }
         : {}),
     },
+    sitePage: flow.site.pages
+      ? {
+          keys: new Set(flow.site.pages.map(({ key }) => key)),
+          render: (page, from, className, children) => (
+            <Link to="/site/$page" params={{ page }} search={{ from }} className={className}>
+              {children}
+            </Link>
+          ),
+        }
+      : undefined,
     onDecor: (key, label) =>
       track({ type: "decor.pressed", payload: { key, label, page: window.location.pathname } }),
     compose: canPost ? () => newPost.current?.showModal() : undefined,
@@ -497,12 +517,22 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
                 // Small print at the bottom, as real sites have.
                 <footer className="mt-8 flex justify-center gap-4 text-xs text-stone-500">
                   {flow.site.hasTerms && (
-                    <Link to="/terms" className="hover:underline">
+                    <Link
+                      to="/site/$page"
+                      params={{ page: "terms" }}
+                      search={{ from: "link" }}
+                      className="hover:underline"
+                    >
                       Terms of service
                     </Link>
                   )}
                   {flow.site.hasPrivacy && (
-                    <Link to="/privacy" className="hover:underline">
+                    <Link
+                      to="/site/$page"
+                      params={{ page: "privacy" }}
+                      search={{ from: "link" }}
+                      className="hover:underline"
+                    >
                       Privacy policy
                     </Link>
                   )}

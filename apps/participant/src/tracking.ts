@@ -7,6 +7,11 @@ const MAX_BATCH = 200;
 type ReportedEvent =
   | { type: "page.viewed"; payload: { page: string } }
   | { type: "decor.pressed"; payload: { key: string; label: string; page: string } }
+  | { type: "site_page.opened"; payload: { page: string; kind: "written"; from: string } }
+  | {
+      type: "site_page.left";
+      payload: { page: string; kind: "written"; ms: number; scrolled: number };
+    }
   | {
       type: "search.result_opened";
       payload: {

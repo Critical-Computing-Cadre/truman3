@@ -136,15 +136,46 @@ describe("what's only for show", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it("marks the controls that open a written page, and none that open a menu", () => {
+    const pageOf = (layout: keyof typeof DECOR_ITEMS, label: string) =>
+      DECOR_ITEMS[layout].find((item) => item.label === label)?.page;
+    expect(pageOf("photo", "Jobs")).toBe("careers");
+    expect(pageOf("photo", "Help")).toBe("help");
+    expect(pageOf("forum", "User Agreement")).toBe("terms");
+    expect(pageOf("classic", "Ad Choices")).toBe("ad-choices");
+    expect(pageOf("classic", "Menu")).toBeUndefined();
+    expect(pageOf("classic", "See more")).toBeUndefined();
+    expect(pageOf("photo", "Locations")).toBeUndefined();
+    expect(DECOR_ITEMS.forum.find((item) => item.label === "Rules")?.page).toBeUndefined();
+  });
+
   it("is all shown, with nothing added, until a study says", () => {
-    expect(platformFor(settings(), "a").decor).toEqual({ hide: [], add: [] });
+    expect(platformFor(settings(), "a").decor).toEqual({ hide: [], add: [], pages: {} });
   });
 
   it("carries what a study hides and adds to the page", () => {
     const study = settings({
       platform: { style: "mixed", decor: { hide: ["events"], add: [{ label: " Coupons " }] } },
     });
-    expect(platformFor(study, "a").decor).toEqual({ hide: ["events"], add: ["Coupons"] });
+    expect(platformFor(study, "a").decor).toEqual({
+      hide: ["events"],
+      add: ["Coupons"],
+      pages: {},
+    });
+  });
+
+  it("says which page each thing a study added opens, by its label", () => {
+    const study = settings({
+      platform: {
+        style: "mixed",
+        decor: { add: [{ label: "Our story", page: "our-story" }, { label: "Shop" }] },
+      },
+    });
+    expect(platformFor(study, "a").decor).toEqual({
+      hide: [],
+      add: ["Our story", "Shop"],
+      pages: { "Our story": "our-story" },
+    });
   });
 
   it("takes a short name for something added, and only so many", () => {

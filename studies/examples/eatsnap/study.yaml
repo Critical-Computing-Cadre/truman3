@@ -8,6 +8,8 @@ site:
   logo: media/site/logo.png
   favicon: media/site/favicon.ico
   homepageImage: media/site/homepage.jpg
+# About, Help and the rest open written pages, with the defaults for this kind of site.
+sitePages: true
 length:
   days: 2
 entry:

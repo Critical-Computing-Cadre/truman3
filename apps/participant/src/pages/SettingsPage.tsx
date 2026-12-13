@@ -7,8 +7,9 @@ import { BackBar } from "../components/BackBar.tsx";
 
 /**
  * A settings page, as apps have one (ADR 105). Each line at the top opens a real page this study
- * has: editing a profile, saved posts, the rules, the terms. Under them, where the study shows
- * things for show, are the lines a real app would also have.
+ * has: editing a profile, saved posts, the rules, the terms, and About where the study has written
+ * site pages. Under them, where the study shows things for show, are the lines a real app would
+ * also have.
  */
 export function SettingsPage() {
   const flow = useQuery(flowQuery);
@@ -18,6 +19,7 @@ export function SettingsPage() {
   }
   const { features, site } = flow.data;
   const { username } = me.data;
+  const about = site.pages?.find(({ key }) => key === "about");
   const rows: SettingsRow[] = [
     {
       key: "profile",
@@ -73,7 +75,12 @@ export function SettingsPage() {
             key: "terms",
             label: "Terms of service",
             render: (className: string, children: ReactNode) => (
-              <Link to="/terms" className={className}>
+              <Link
+                to="/site/$page"
+                params={{ page: "terms" }}
+                search={{ from: "settings" }}
+                className={className}
+              >
                 {children}
               </Link>
             ),
@@ -86,7 +93,32 @@ export function SettingsPage() {
             key: "privacy",
             label: "Privacy policy",
             render: (className: string, children: ReactNode) => (
-              <Link to="/privacy" className={className}>
+              <Link
+                to="/site/$page"
+                params={{ page: "privacy" }}
+                search={{ from: "settings" }}
+                className={className}
+              >
+                {children}
+              </Link>
+            ),
+          },
+        ]
+      : []),
+    // The cover story, on every kind of site, where the study has site pages and this condition
+    // has About (ADR 129). Its title is "About" and the site's name.
+    ...(about
+      ? [
+          {
+            key: "about",
+            label: about.title,
+            render: (className: string, children: ReactNode) => (
+              <Link
+                to="/site/$page"
+                params={{ page: "about" }}
+                search={{ from: "settings" }}
+                className={className}
+              >
                 {children}
               </Link>
             ),

@@ -24,6 +24,12 @@
   },
   "overrides": [
     {
+      "includes": ["**/site-pages/**/*.md"],
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
       "includes": ["**/*.test.ts", "**/*.test.tsx", "**/*.itest.ts"],
       "linter": {
         "rules": {

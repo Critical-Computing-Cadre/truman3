@@ -74,6 +74,7 @@ A platform is built from features that a study turns on or off, for everyone or 
 | Captions on pre-roll ads                                                                                          | Production          | 101                |
 | Comments folded below a score the study sets, with a Show button                                                  | Production          | 119                |
 | Search: the box finds posts, people, and communities a participant could already see, and each search is recorded | Built, not released | 128                |
+| Written site pages: About, Help and the like open a page the study writes, per condition, or hides                | Built, not released | 129                |
 
 ## Building a study
 

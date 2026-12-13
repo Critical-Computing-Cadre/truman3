@@ -19,8 +19,11 @@ export interface PlatformChoices {
   features: FeatureSet;
   /** The study's own main color, as #rrggbb. Without one, the layout's. */
   accent?: string | null | undefined;
-  /** What's only for show that the study left out, by key, and what it added, by label. */
-  decor?: { hide: string[]; add: string[] } | undefined;
+  /**
+   * What's only for show that the study left out, by key, and what it added, by label. `pages` is
+   * the written page an added item opens, by its label.
+   */
+  decor?: { hide: string[]; add: string[]; pages?: Record<string, string> } | undefined;
   /** How videos that play by themselves get their sound (ADR 95). Without one, a tap. */
   videoSound?: "tap" | "askFirst" | undefined;
 }

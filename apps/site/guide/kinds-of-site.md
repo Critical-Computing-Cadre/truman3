@@ -200,7 +200,7 @@ Press **Save changes** on the card when you're done.
 
 A real site has more on the page than posts: a search box, a long menu, a place for messages in the corner, and small print such as About and Help. Each kind of site draws these the way that kind of platform does, so the study looks like a site people have been using.
 
-Most of it is only for show. Pressing one shows a short note that it isn't available right now, as a real site does when part of it is down. The press is recorded as a `decor.pressed` event, with what was pressed and the page they were on. See [Your data](/guide/data).
+Most of it is only for show. Pressing one shows a short note that it isn't available right now, as a real site does when part of it is down. The press is recorded as a `decor.pressed` event, with what was pressed and the page they were on. See [Your data](/guide/data). With [site pages](#site-pages) on, About, Help and the other controls that name a written page open it instead.
 
 Some become real when your study has the page for them. Then they open it, and aren't for show any more.
 
@@ -308,6 +308,16 @@ On every kind, the search box goes to a hashtag's page when hashtags are on, and
 A feature can also differ between conditions, so likes can be on in one condition and off in another. See [Conditions](/guide/conditions).
 
 The builder also warns you about leftovers, such as written comments that won't show because comments are off in a condition.
+
+### Site pages
+
+About, Help, Careers, Terms, Privacy and the other small print can open pages that look like the rest of the site, instead of the note that they aren't available. Turn them on under **Site pages** in the builder, with **Open written pages from About, Help, and the rest**. New studies start with it on.
+
+Each page starts with wording that suits your kind of site, with your site's name in it, and says nothing about data. You can change a page for every condition or for one, hide it, or go back to the default. Hiding a page also takes away every control that opens it. Every settings page gets an **About** line that opens the About page.
+
+A saved version keeps the pages it was saved with. Participants see them once a version with them is saved and launched, and people already in a study stay on the version they joined. Opening a page is recorded as `site_page.opened`, and leaving it as `site_page.left`, with how long it was on screen and how far down they scrolled. Terms and privacy pages your study set with `site.terms` and `site.privacy` show whether this is on or not.
+
+If you write studies as files, the pages are files in a `site-pages/` folder. How to write them is in [the templates README](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/templates/README.md#written-site-pages).
 
 ## A few features worth knowing about
 

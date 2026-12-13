@@ -106,4 +106,17 @@ describe("draftToDefinition", () => {
       "second",
     ]);
   });
+
+  it("keeps the study's site pages, and leaves out a page no step uses", () => {
+    const pages = {
+      "site-pages/about.md": "We make things.",
+      "site-pages/help.a.md": "Ask us.",
+      "pages/removed-step.md": "Gone",
+    };
+
+    expect(draftToDefinition(settings, pages, ITEMS).definition.pages).toEqual({
+      "site-pages/about.md": "We make things.",
+      "site-pages/help.a.md": "Ask us.",
+    });
+  });
 });

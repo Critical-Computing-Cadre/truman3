@@ -42,6 +42,7 @@ import {
   openDraft,
   type PostData,
   type Provenance,
+  pageKeyOf,
   pageSection,
   type ReactionData,
   type RemovalData,
@@ -182,6 +183,8 @@ const settingsRoute = createRoute({
             canEdit: z.boolean(),
             sections: z.record(z.string(), sectionStateSchema),
             pages: z.record(z.string(), z.object({ revision: z.number(), text: z.string() })),
+            /** Pages saved and then taken out, with the revision to send back to write one again. */
+            removedPages: z.record(z.string(), z.number()),
             issues: z.array(
               z.object({
                 severity: z.enum(["error", "warning"]),
@@ -1124,6 +1127,12 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
             key,
             { revision: sections.get(pageSection(key))?.revision ?? 0, text },
           ]),
+        ),
+        removedPages: Object.fromEntries(
+          [...sections].flatMap(([section, { revision }]) => {
+            const key = pageKeyOf(section);
+            return key !== null && !(key in pages) ? [[key, revision]] : [];
+          }),
         ),
         issues: checkDraft(loaded).map(({ severity, message, file }) => ({
           severity,

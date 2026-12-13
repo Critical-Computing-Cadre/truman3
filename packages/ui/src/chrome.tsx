@@ -1,7 +1,11 @@
-import { addedDecorKey, DECOR_ITEMS, type DecorTarget } from "@truman3/core";
+import { addedDecorKey, DECOR_ITEMS, type DecorItem, type DecorTarget } from "@truman3/core";
 import {
+  cloneElement,
   createContext,
   type FormEvent,
+  Fragment,
+  isValidElement,
+  type ReactElement,
   type ReactNode,
   useContext,
   useEffect,
@@ -41,6 +45,18 @@ export interface Chrome {
    * available. One that's missing here stays for show.
    */
   go: Partial<Record<DecorTarget, (className: string, children: ReactNode) => ReactNode>>;
+  /**
+   * The written pages they can open, such as About and Help (ADR 129), where the study has site
+   * pages on. A control that names a page opens it when `keys` has it, and isn't drawn when it
+   * doesn't, so nothing leads to a page that's hidden. Without this, controls work as they did
+   * before site pages: for show, or a real page from `go`. `from` is the control's key, recorded.
+   */
+  sitePage?:
+    | {
+        keys: ReadonlySet<string>;
+        render: (key: string, from: string, className: string, children: ReactNode) => ReactNode;
+      }
+    | undefined;
   /** Someone pressed something that's only for show, to be recorded. */
   onDecor?: ((key: string, label: string) => void) | undefined;
   /** Opens the window for writing a post, where they can post. */
@@ -133,6 +149,24 @@ export function useDecorShown(id: string) {
   return decor && !hidden;
 }
 
+/**
+ * What a control from `DECOR_ITEMS` opens: a link drawn by `render`, nothing at all (`hidden`) for
+ * a written page this condition doesn't have, or null where it's for show.
+ */
+function openerFor(
+  chrome: Chrome | null,
+  item: DecorItem | undefined,
+): ((className: string, children: ReactNode) => ReactNode) | "hidden" | null {
+  const sitePage = chrome?.sitePage;
+  if (sitePage && item?.page) {
+    const { key, page } = item;
+    return sitePage.keys.has(page)
+      ? (className, children) => sitePage.render(page, key, className, children)
+      : "hidden";
+  }
+  return (item?.opens && chrome?.go[item.opens]) || null;
+}
+
 /** What pressing something for show does: says it isn't available, and has it recorded. */
 function usePress() {
   const say = useContext(NoticeContext);
@@ -145,9 +179,10 @@ function usePress() {
 
 /**
  * Something a real site of this kind would have here, from the list in `DECOR_ITEMS`. Where the
- * study has a real page for it, it's a link to that page. Otherwise pressing it says it isn't
- * available right now, as a real site would of a part that's down, and the press is recorded. A
- * study can hide any of them. One that's only for show is marked `data-decor`, so tests can tell.
+ * study has a real page for it, it's a link to that page, and where it names a written page this
+ * condition hides, it isn't drawn. Otherwise pressing it says it isn't available right now, as a
+ * real site would of a part that's down, and the press is recorded. A study can hide any of them.
+ * One that's only for show is marked `data-decor`, so tests can tell.
  */
 export function Decor({
   id,
@@ -171,7 +206,10 @@ export function Decor({
   }
   const item = DECOR_ITEMS[layout].find(({ key }) => key === id);
   const label = item?.label ?? id;
-  const real = item?.opens ? chrome?.go[item.opens] : undefined;
+  const real = openerFor(chrome, item);
+  if (real === "hidden") {
+    return null;
+  }
   if (real) {
     return real(
       className,
@@ -195,9 +233,9 @@ export function Decor({
 }
 
 /**
- * What a study added of its own, for a layout's menu. Each does what the rest do: says it isn't
- * available, and is recorded. A layout says how to draw one, since a rail of icons has no room for
- * words.
+ * What a study added of its own, for a layout's menu. One that names a written page opens it,
+ * and isn't drawn where this condition doesn't have that page. The rest do what the others do: say
+ * they aren't available, and are recorded. A layout says how to draw one, since a rail of icons has no room for words.
  */
 export function AddedDecor({
   className = "",
@@ -206,24 +244,46 @@ export function AddedDecor({
   className?: string;
   render: (label: string) => ReactNode;
 }) {
-  const added = usePlatform().decor?.add ?? [];
+  const platformDecor = usePlatform().decor;
+  const added = platformDecor?.add ?? [];
+  const sitePage = useChrome()?.sitePage;
   const decor = useDecor();
   const press = usePress();
   if (!decor) {
     return null;
   }
-  return added.map((label) => (
-    <button
-      key={label}
-      type="button"
-      data-decor={addedDecorKey(label)}
-      title={label}
-      onClick={() => press(addedDecorKey(label), label)}
-      className={`cursor-pointer text-left ${className}`}
-    >
-      {render(label)}
-    </button>
-  ));
+  return added.map((label) => {
+    const page = platformDecor?.pages?.[label];
+    // A page hidden in this condition takes its control with it, as for the site's own controls.
+    if (sitePage && page && !sitePage.keys.has(page)) {
+      return null;
+    }
+    if (sitePage && page) {
+      const link = sitePage.render(page, addedDecorKey(label), className, render(label));
+      // Named by its label, as the button below is, since a rail of icons draws only its mark.
+      return isValidElement(link) ? (
+        cloneElement(link as ReactElement<Record<string, unknown>>, {
+          key: label,
+          "aria-label": label,
+          title: label,
+        })
+      ) : (
+        <Fragment key={label}>{link}</Fragment>
+      );
+    }
+    return (
+      <button
+        key={label}
+        type="button"
+        data-decor={addedDecorKey(label)}
+        title={label}
+        onClick={() => press(addedDecorKey(label), label)}
+        className={`cursor-pointer text-left ${className}`}
+      >
+        {render(label)}
+      </button>
+    );
+  });
 }
 
 /** A plain mark for something a study added, which has no icon of its own: its first letter. */
@@ -316,22 +376,30 @@ export function SmallPrint({ className = "", owner }: { className?: string; owne
   }
   const words = DECOR_ITEMS[layout].filter(({ where }) => where === "Small print");
   // With what's for show turned off, the study's own pages are still worth a link.
-  const shown = decor ? words : words.filter(({ opens }) => opens && chrome.go[opens]);
+  const shown = decor
+    ? words
+    : words.filter((item) => typeof openerFor(chrome, item) === "function");
   if (shown.length === 0) {
     return null;
   }
   return (
     <footer className={`text-xs leading-relaxed text-stone-500 ${className}`}>
       <p className="flex flex-wrap gap-x-2">
-        {shown.map(({ key, label, opens }) =>
-          decor ? (
-            <Decor key={key} id={key} className="hover:underline">
-              {label}
-            </Decor>
-          ) : (
-            <span key={key}>{opens && chrome.go[opens]?.("hover:underline", label)}</span>
-          ),
-        )}
+        {shown.map((item) => {
+          if (decor) {
+            return (
+              <Decor key={item.key} id={item.key} className="hover:underline">
+                {item.label}
+              </Decor>
+            );
+          }
+          const open = openerFor(chrome, item);
+          return (
+            <span key={item.key}>
+              {typeof open === "function" && open("hover:underline", item.label)}
+            </span>
+          );
+        })}
       </p>
       {decor && (
         <p className="mt-2">

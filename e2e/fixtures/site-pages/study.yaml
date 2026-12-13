@@ -1,0 +1,13 @@
+schemaVersion: 1
+slug: site-pages-e2e
+title: Site pages
+site: { name: Commons }
+sitePages: true
+length: { days: 1 }
+entry: { idParam: PROLIFIC_PID, idLabel: ID, source: test }
+conditions:
+  assignment: { method: uniform }
+  arms: [{ key: quiet }]
+platform: { style: mixed, template: classic }
+feed: { ranker: chronological }
+flow: [{ step: feed }, { step: exit }]

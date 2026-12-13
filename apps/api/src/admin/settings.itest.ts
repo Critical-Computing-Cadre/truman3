@@ -20,6 +20,7 @@ interface Settings {
   canEdit: boolean;
   sections: Record<string, { revision: number; value: Record<string, never> }>;
   pages: Record<string, { revision: number; text: string }>;
+  removedPages: Record<string, number>;
   issues: { severity: string; message: string }[];
 }
 
@@ -278,6 +279,36 @@ describe("draft settings", () => {
       .orderBy(desc(schema.studyVersions.version))
       .limit(1);
     expect(Object.keys(version?.pages as object)).toEqual(["pages/kept.md"]);
+  });
+
+  it("removes a written site page, and says what revision writes it again", async () => {
+    const team = await lab();
+    const page = "page:site-pages/about.md";
+    expect((await team.save(page, "Our story.", 0)).status).toBe(200);
+    expect((await team.read()).pages["site-pages/about.md"]?.text).toBe("Our story.");
+
+    // Null takes it out, so the catalog's default is copied in at the next save.
+    expect((await team.save(page, null, 1)).status).toBe(200);
+    const removed = await team.read();
+    expect(removed.pages["site-pages/about.md"]).toBeUndefined();
+    expect(removed.removedPages["site-pages/about.md"]).toBe(2);
+    expect((await team.save(page, "Again.", 2)).status).toBe(200);
+    expect((await team.read()).pages["site-pages/about.md"]?.text).toBe("Again.");
+
+    // A page needs text after its front matter, unless it only hides the page.
+    expect((await team.save(page, "---\ntitle: About\n---\n", 3)).status).toBe(400);
+    expect((await team.save(page, "---\nhide: true\n---\n", 3)).status).toBe(200);
+
+    // Only site pages can be taken out this way: a flow step may need any other.
+    expect((await team.save("page:pages/consent.md", null, 0)).status).toBe(400);
+  });
+
+  it("turns site pages on and off with the study section", async () => {
+    const team = await lab();
+    const study = (await team.read()).sections.study?.value as object;
+    expect(study).not.toHaveProperty("sitePages");
+    expect((await team.save("study", { ...study, sitePages: true }, 0)).status).toBe(200);
+    expect((await team.read()).sections.study?.value).toMatchObject({ sitePages: true });
   });
 
   it("a settings change alone is enough to save a new version", async () => {

@@ -147,6 +147,8 @@ export function draftToDefinition(
           key === settings.site.rules ||
           key === settings.site.terms ||
           key === settings.site.privacy ||
+          // Written site pages, such as About and Help.
+          key.startsWith("site-pages/") ||
           settings.flow.some((step) => "page" in step && step.page === key),
       ),
     ),

@@ -329,6 +329,40 @@ describe("starting a study", () => {
     expect(((await frozen.json()) as { status: string }).status).toBe("frozen");
   });
 
+  it("has written site pages on, from nothing and from a pack", async () => {
+    const team = await lab();
+    for (const fields of [{}, { packId }]) {
+      const draftId = await startedDraft(team, fields);
+      const [draft] = await database.db
+        .select({ settings: schema.studyDrafts.settings })
+        .from(schema.studyDrafts)
+        .where(eq(schema.studyDrafts.id, draftId));
+      expect((draft?.settings as { sitePages?: boolean } | undefined)?.sitePages).toBe(true);
+    }
+  });
+
+  it("saves its site pages into the version, and saving the same draft again changes nothing", async () => {
+    const team = await lab();
+    const draftId = await startedDraft(team, {});
+    const frozen = await team.call("POST", `/admin/drafts/${draftId}/freeze`);
+    expect(((await frozen.json()) as { status: string }).status).toBe("frozen");
+    const [saved] = await database.db
+      .select({ versionId: schema.studyDrafts.frozenVersionId })
+      .from(schema.studyDrafts)
+      .where(eq(schema.studyDrafts.id, draftId));
+    const [version] = await database.db
+      .select({ pages: schema.studyVersions.pages })
+      .from(schema.studyVersions)
+      .where(eq(schema.studyVersions.id, saved?.versionId as string));
+    expect(version?.pages).toHaveProperty(["site-pages/about.md"]);
+
+    // A draft from that version has the copied pages as its own, and saves to the same version.
+    const next = await team.call("POST", `/admin/versions/${saved?.versionId}/draft`);
+    const { draftId: again } = (await next.json()) as { draftId: string };
+    const refrozen = await team.call("POST", `/admin/drafts/${again}/freeze`);
+    expect(await refrozen.json()).toEqual({ status: "unchanged", version: 1 });
+  });
+
   it("needs a choice of assignment, with no default", async () => {
     const team = await lab();
     const response = await team.call("POST", "/admin/studies", {

@@ -396,6 +396,8 @@ export async function startStudy(
           },
         }
       : {}),
+    // New studies open About, Help and the rest as written pages. Saving never turns this on.
+    sitePages: true,
     flow: [
       { step: "consent", page: consentPage },
       { step: "account" },
