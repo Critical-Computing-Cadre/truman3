@@ -16,7 +16,7 @@ They open a link, usually from a recruitment service such as Prolific, and enter
 
 ## Deception and debriefing
 
-Most Truman studies involve deception. The other users are a cast written by the researcher, and the site has its own name. Participant screens don't say it's a research platform unless the study does. A study can also show made-up terms of service, or tell a participant their post broke a rule.
+Most Truman studies involve deception. The other users are a cast written by the researcher, and the site has its own name. Participant screens don't say it's a research platform unless the study does. A study can also show made-up terms of service, write pages such as About and Help for its site, or tell a participant their post broke a rule. Those pages are written by the researcher, so ask to see them.
 
 Truman doesn't decide whether that is justified. The protocol does. Debriefing is a page the researcher writes, shown at the end or in the survey that follows.
 
