@@ -18,7 +18,6 @@ import {
   type LabelDefinition,
   layoutFor,
   MAX_LABEL_LENGTH,
-  needsDebrief,
   PERSONAS_FILE,
   type PersonasFile,
   PIN_PLACES,
@@ -1083,8 +1082,8 @@ export function readStudyTables(
  * `site-pages/<page>.md`, and a settings page `site-pages/<page>.yaml`, or
  * `site-pages/<page>.<condition>.md` (or `.yaml`) for one condition. A name that isn't a page this
  * kind of site has, or a condition that isn't in the study, is most likely misspelled, so it gets a
- * warning, as do pages that won't show at all. A study whose participants can change settings, with
- * nowhere to tell them those settings changed nothing, is an error (needsDebrief).
+ * warning, as do pages that won't show at all. Whether the study has somewhere for the settings
+ * debrief is checked with the rest of the study, in validateStudy.
  */
 function readSitePages(
   source: StudyFiles,
@@ -1177,15 +1176,6 @@ function readSitePages(
       // A file that only hides the page needs no text.
       issues.push({ severity: "error", file, message: "This page has no text." });
     }
-  }
-
-  if (needsDebrief(settings, pages)) {
-    issues.push({
-      severity: "error",
-      file: "study.yaml",
-      message:
-        "Participants can change settings on the site, and nothing tells them afterwards that those settings were part of the study. The debrief goes at the end of a page step after the feed, or in the exit message, which an exit that redirects doesn't show. Add a page step after the feed, or set debriefInSurvey to where the study's survey says it.",
-    });
   }
 
   if (read > 0 && !settings.sitePages) {
