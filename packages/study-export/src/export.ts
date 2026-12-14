@@ -89,7 +89,10 @@ function writeCsv(
 
 /**
  * Writes a study's data as tidy CSV files, plus a codebook. Everything comes from the event log,
- * what was shown, and the frozen versions. It never reads the tables that hold current state.
+ * what was shown, and the frozen versions. It reads almost no current-state tables. The exceptions
+ * are assignments and vote_choices, and site_setting_choices, which holds each participant's final
+ * settings. A settings choice is written in the same transaction as its `site_page.setting_changed`
+ * event, so that table and the event log agree.
  */
 /** What the platform was in each condition, so a report can say what people could do. */
 function platformLines(settings: StudySettings) {
@@ -1121,6 +1124,9 @@ export async function exportStudy(
         .from(schema.siteSettingChoices)
         .where(inArray(schema.siteSettingChoices.participantId, participantIds))
     : [];
+  const choiceOf = new Map(
+    choices.map((choice) => [`${choice.participantId}|${choice.page}|${choice.setting}`, choice]),
+  );
   for (const participant of participants) {
     const assignment = assignments.findLast((a) => a.participantId === participant.id);
     const condition = assignment ? conditionById.get(assignment.conditionId) : undefined;
@@ -1137,15 +1143,10 @@ export async function exportStudy(
       }
       hasSettingsPages = true;
       for (const setting of page.groups.flatMap((group) => group.settings)) {
-        const chosen = choices.find(
-          (choice) =>
-            choice.participantId === participant.id &&
-            choice.page === key &&
-            choice.setting === setting.key,
-        );
+        const chosen = choiceOf.get(`${participant.id}|${key}|${setting.key}`);
         const valid = chosen !== undefined && settingValueValid(setting, chosen.value);
         settingsRows.push({
-          participant: participant.id,
+          participant_id: participant.id,
           condition: condition.key,
           page: key,
           setting: setting.key,
@@ -1161,7 +1162,7 @@ export async function exportStudy(
       writeCsv(
         folder,
         "site_settings.csv",
-        ["participant", "condition", "page", "setting", "value", "changed", "changed_at"],
+        ["participant_id", "condition", "page", "setting", "value", "changed", "changed_at"],
         settingsRows,
       ),
     );
@@ -1549,7 +1550,7 @@ const FILE_DOCS: Record<string, [string, string][]> = {
   ],
   "site_settings.csv": [
     [
-      "participant",
+      "participant_id",
       "This participant's ID. One row for each setting on each settings page their condition had, such as Notifications, so a setting they never touched is listed with its default. Only present if the study has settings pages",
     ],
     ["condition", "Their condition"],

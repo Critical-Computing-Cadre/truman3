@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { FeedResponse } from "@truman3/core";
+import { defaultSettingsPage, type FeedResponse, settingsPagesFor } from "@truman3/core";
 import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
@@ -412,16 +412,22 @@ flow: [{ step: feed, finishAfterMinutes: 0 }, { step: page, page: pages/thanks.m
 
     const likes = (id: string) =>
       rows.find(
-        (row) => row.participant === id && row.page === "notifications" && row.setting === "likes",
+        (row) =>
+          row.participant_id === id && row.page === "notifications" && row.setting === "likes",
       )!;
     expect(likes(changer.id)).toMatchObject({ value: "false", changed: "true" });
     expect(likes(changer.id).changed_at).not.toBe("");
     expect(likes(other.id)).toMatchObject({ value: "true", changed: "false", changed_at: "" });
     // Every participant has a row for every setting on every page their condition had.
-    const own = rows.filter((row) => row.participant === other.id);
-    expect(own.length).toBeGreaterThan(5);
+    const own = rows.filter((row) => row.participant_id === other.id);
+    // The study uses the short-posts layout with no page files, so each participant has every
+    // default page of that layout, and a row for each setting on them.
+    const expected = settingsPagesFor("short-posts").flatMap((key) =>
+      defaultSettingsPage("short-posts", key).groups.flatMap((group) => group.settings),
+    );
+    expect(own).toHaveLength(expected.length);
     expect(new Set(own.map((row) => row.page))).toContain("privacy-safety");
-    expect(rows.filter((row) => row.participant === changer.id)).toHaveLength(own.length);
+    expect(rows.filter((row) => row.participant_id === changer.id)).toHaveLength(own.length);
     expect(codebook).toContain("site_settings.csv");
     expect(codebook).toContain("site_page.setting_changed");
   });
