@@ -46,6 +46,7 @@ export function SwitchRow({
   on,
   onChange,
   error,
+  disabled = false,
 }: {
   label: string;
   hint: string | null;
@@ -53,6 +54,8 @@ export function SwitchRow({
   onChange: (on: boolean) => void;
   /** What went wrong with the last change, shown under it. */
   error?: string | null;
+  /** True while the last change is saving, so changes can't overtake each other. */
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -65,8 +68,9 @@ export function SwitchRow({
           aria-checked={on}
           aria-labelledby={`${id}-label`}
           {...(hint ? { "aria-describedby": `${id}-hint` } : {})}
+          disabled={disabled}
           onClick={() => onChange(!on)}
-          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-default ${
             on ? "bg-accent-fill" : "bg-stone-300"
           }`}
         >
@@ -91,6 +95,7 @@ export function ChoiceRow({
   value,
   onChange,
   error,
+  disabled = false,
 }: {
   label: string;
   hint: string | null;
@@ -98,6 +103,8 @@ export function ChoiceRow({
   value: string;
   onChange: (value: string) => void;
   error?: string | null;
+  /** True while the last change is saving. */
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -108,8 +115,9 @@ export function ChoiceRow({
           aria-labelledby={`${id}-label`}
           {...(hint ? { "aria-describedby": `${id}-hint` } : {})}
           value={value}
+          disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
-          className="max-w-[45%] shrink-0 cursor-pointer rounded border border-stone-300 bg-white px-2 py-1.5 text-sm"
+          className="max-w-[45%] shrink-0 cursor-pointer disabled:cursor-default rounded border border-stone-300 bg-white px-2 py-1.5 text-sm"
         >
           {options.map((option) => (
             <option key={option} value={option}>

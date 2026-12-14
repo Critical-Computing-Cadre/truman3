@@ -30,10 +30,11 @@ function sitePageRow(key: string, label: string): SettingsRow {
  * site pages. Under them, where the study shows things for show, are the lines a real app would
  * also have.
  *
- * Where their condition has settings pages, such as Notifications, the page is laid out as this
- * kind of site lays out its own (`SETTINGS_LAYOUT`): its title, then under the real lines, its
- * sections with a line for each settings page they have, and then Help and About. The lines for
- * show aren't drawn then, since the real pages take their place.
+ * Where the study has site pages, the page is laid out as this kind of site lays out its own
+ * (`SETTINGS_LAYOUT`): its title, then under the real lines, its sections with a line for each
+ * settings page, such as Notifications, that the condition has, and then Help and About. The lines
+ * for show aren't drawn then, since the real pages take their place, even where the condition
+ * hides every settings page.
  */
 export function SettingsPage() {
   const flow = useQuery(flowQuery);
@@ -46,8 +47,10 @@ export function SettingsPage() {
   const about = site.pages?.find(({ key }) => key === "about");
   const settingsPages = site.pages?.filter(({ kind }) => kind === "settings") ?? [];
   const laidOut = SETTINGS_LAYOUT[layout];
+  // With site pages, the page is laid out as this kind of site's, even where the condition hides
+  // every settings page: its sections are then empty, and Help and About are left.
   const sections: SettingsSection[] | undefined =
-    settingsPages.length > 0
+    site.pages !== null
       ? laidOut.sections.map(({ heading, pages }) => ({
           heading: heading === null ? null : fillSiteName(heading, site.name),
           rows: pages.flatMap((key) => {

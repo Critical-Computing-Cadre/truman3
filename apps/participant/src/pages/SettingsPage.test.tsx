@@ -164,6 +164,19 @@ describe("the settings page, on each kind of site", () => {
     expect(screen.queryByRole("link", { name: "Language" })).toBeNull();
   });
 
+  it("with every settings page hidden, keeps the layout: no lines for show, only Help and About", async () => {
+    await draw("classic", pagesFor("classic", settingsPagesFor("classic")));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Settings & privacy");
+    expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
+    expect(document.querySelectorAll("[data-decor^=settings-]")).toHaveLength(0);
+    const more = within(screen.getByRole("list", { name: "More settings" }));
+    expect(more.getAllByRole("link").map((line) => line.textContent)).toEqual([
+      "Help",
+      "About Commons",
+    ]);
+    expect(more.queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("without site pages, is the page it was: Settings, with the lines for show", async () => {
     await draw("classic", null);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Settings");

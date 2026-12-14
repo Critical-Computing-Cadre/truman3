@@ -26,6 +26,12 @@ export function SettingsSitePage({
   const queryClient = useQueryClient();
   /** The setting whose last change didn't save. */
   const [failed, setFailed] = useState<string | null>(null);
+  /**
+   * The settings whose change is saving. Each waits for its save before it can change again, so
+   * two quick changes can't reach the API out of order and leave a different value saved than the
+   * one shown.
+   */
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
 
   // The page's values live in its query, so coming back to it shows what they chose.
   const show = (setting: string, value: boolean | string) => {
@@ -41,11 +47,18 @@ export function SettingsSitePage({
     const before = settings.values[setting.key] ?? setting.default;
     setFailed(null);
     show(setting.key, value);
+    setSaving((keys) => new Set(keys).add(setting.key));
     try {
       await put(`/site/${page}/settings/${setting.key}`, { value });
     } catch {
       show(setting.key, before);
       setFailed(setting.key);
+    } finally {
+      setSaving((keys) => {
+        const left = new Set(keys);
+        left.delete(setting.key);
+        return left;
+      });
     }
   };
 
@@ -55,7 +68,8 @@ export function SettingsSitePage({
       <div className="flex flex-col gap-3 sm:gap-4" data-testid="settings-page">
         {settings.groups.map((group, index) => (
           <section
-            key={group.title ?? `group-${index}`}
+            // biome-ignore lint/suspicious/noArrayIndexKey: two groups can share a title, and a page's groups don't move while it's open
+            key={`${index}-${group.title ?? ""}`}
             className="bg-white py-1 sm:rounded-lg sm:shadow-sm"
           >
             {group.title && (
@@ -64,6 +78,7 @@ export function SettingsSitePage({
             {group.settings.map((setting) => {
               const value = settings.values[setting.key] ?? setting.default;
               const error = failed === setting.key ? DIDNT_SAVE : null;
+              const disabled = saving.has(setting.key);
               return setting.kind === "switch" ? (
                 <SwitchRow
                   key={setting.key}
@@ -72,6 +87,7 @@ export function SettingsSitePage({
                   on={value === true}
                   onChange={(on) => change(setting, on)}
                   error={error}
+                  disabled={disabled}
                 />
               ) : (
                 <ChoiceRow
@@ -82,6 +98,7 @@ export function SettingsSitePage({
                   value={typeof value === "string" ? value : setting.default}
                   onChange={(chosen) => change(setting, chosen)}
                   error={error}
+                  disabled={disabled}
                 />
               );
             })}
