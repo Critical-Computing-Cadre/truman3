@@ -311,6 +311,12 @@ export const studySettingsSchema = z.strictObject({
    */
   sitePages: z.boolean().optional(),
   /**
+   * Where the study's survey tells participants that the settings they could change were part of
+   * the study, in the team's words, such as "Qualtrics, last page". With it, Truman leaves out its
+   * own debrief paragraph (settings-pages.ts).
+   */
+  debriefInSurvey: z.string().trim().min(1).max(200).optional(),
+  /**
    * Shared worlds: several participants in one world, who see each other. A world fills up to `size`
    * people, and starts when it's full or when `waitMinutes` have passed since its first person
    * joined, with whoever's there. Everyone in a world is in its condition. Without this, everyone

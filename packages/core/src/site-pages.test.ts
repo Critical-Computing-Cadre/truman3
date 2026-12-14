@@ -38,10 +38,15 @@ describe("site page files", () => {
   });
 
   it("reads which page and condition a file is for", () => {
-    expect(parseSitePageFile("site-pages/about.md")).toEqual({ key: "about", condition: null });
+    expect(parseSitePageFile("site-pages/about.md")).toEqual({
+      key: "about",
+      condition: null,
+      ext: "md",
+    });
     expect(parseSitePageFile("site-pages/about.treatment.md")).toEqual({
       key: "about",
       condition: "treatment",
+      ext: "md",
     });
     expect(parseSitePageFile("site-pages/sub/about.md")).toBeNull();
     expect(parseSitePageFile("site-pages/marketplace.csv")).toBeNull();
@@ -227,10 +232,10 @@ describe("resolveSitePage", () => {
       "site-pages/stray.md": "Nothing opens this.",
     };
     expect(sitePagesFor(study, files, "control")).toEqual([
-      { key: "about", title: "About Demo" },
-      { key: "help", title: "Help" },
-      { key: "terms", title: "Terms" },
-      { key: "our-story", title: "Our story" },
+      { key: "about", title: "About Demo", kind: "written" },
+      { key: "help", title: "Help", kind: "written" },
+      { key: "terms", title: "Terms", kind: "written" },
+      { key: "our-story", title: "Our story", kind: "written" },
     ]);
     expect(sitePagesFor(study, files, "treatment")?.map(({ key }) => key)).toEqual([
       "help",
