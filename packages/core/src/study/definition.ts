@@ -772,8 +772,8 @@ export const storyDefinitionSchema = z.object({
 export const previewItemDefinitionSchema = z.object({
   /** The preview page's key, such as marketplace. */
   page: z.string().min(1),
-  /** What records call it, and its ID in the API. */
-  ref: z.string().min(1),
+  /** What records call it, and its ID in the API. As long as an event's `item` can be. */
+  ref: z.string().min(1).max(200),
   title: z.string().min(1).max(80),
   subtitle: z.string().max(40).nullable().default(null),
   badge: z.string().max(40).nullable().default(null),

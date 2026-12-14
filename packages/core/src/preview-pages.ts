@@ -1,4 +1,4 @@
-import { LineCounter, parseDocument, stringify } from "yaml";
+import { stringify } from "yaml";
 import { z } from "zod";
 import { DECOR_ITEMS } from "./features/decor.ts";
 import type { LayoutKey } from "./features/templates.ts";
@@ -6,6 +6,7 @@ import { type DefaultPreviewItem, PREVIEW_DEFAULT_ITEMS } from "./preview-defaul
 import { fillSiteName } from "./site-pages.ts";
 import type { PreviewItemDefinition, StudySettings } from "./study/definition.ts";
 import { featuresFor, layoutFor } from "./study/platform.ts";
+import { readYamlPage } from "./yaml-page.ts";
 
 export type { DefaultPreviewItem } from "./preview-defaults.ts";
 
@@ -134,29 +135,7 @@ export const previewPageSchema = z
  * `hide: true` is a hidden page.
  */
 export function readPreviewPageFile(file: string): { page: PreviewPage } | { error: string } {
-  const lineCounter = new LineCounter();
-  const doc = parseDocument(file, { lineCounter, prettyErrors: false });
-  const yamlError = doc.errors[0];
-  if (yamlError) {
-    const { line } = lineCounter.linePos(yamlError.pos[0]);
-    return { error: `Line ${line}: ${yamlError.message}` };
-  }
-  const result = previewPageSchema.safeParse(doc.toJS() ?? {});
-  if (result.success) return { page: result.data };
-
-  const issue = result.error.issues[0];
-  if (!issue) return { error: "This isn't a preview page." };
-  // The line of the deepest part of the path the file has.
-  const path = issue.path.map((part) => (typeof part === "symbol" ? String(part) : part));
-  let line: number | null = null;
-  for (let depth = path.length; depth >= 0 && line === null; depth -= 1) {
-    const node = doc.getIn(path.slice(0, depth), true);
-    if (node && typeof node === "object" && "range" in node && Array.isArray(node.range)) {
-      line = lineCounter.linePos(node.range[0]).line;
-    }
-  }
-  const where = path.length > 0 ? ` (${path.join(".")})` : "";
-  return { error: `${line === null ? "" : `Line ${line}`}${where}: ${issue.message}`.trim() };
+  return readYamlPage(file, previewPageSchema, "preview page");
 }
 
 /** The file for a preview page, the reverse of `readPreviewPageFile`. */

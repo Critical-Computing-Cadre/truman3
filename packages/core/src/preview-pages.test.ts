@@ -221,6 +221,16 @@ describe("the catalog", () => {
       "LEGO",
       "PlayStation",
       "Xbox",
+      "eBay",
+      "Etsy",
+      "Craigslist",
+      "Discord",
+      "Snapchat",
+      "Pinterest",
+      "LinkedIn",
+      "Threads",
+      "Tumblr",
+      "Kick",
     ];
     const pattern = new RegExp(`(^|[^\\w-])(${names.join("|")})(?![\\w-])`);
     for (const key of PREVIEW_PAGE_KEYS) {
