@@ -2,18 +2,26 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import {
   DECOR_ITEMS,
+  DEFAULT_DEBRIEF,
   DEFAULT_TEMPLATE,
+  defaultSettingsPage,
   defaultWrittenPage,
   fillSiteName,
   type LayoutKey,
+  needsDebrief,
+  readSettingsPageFile,
   readSitePageFile,
+  SETTINGS_LAYOUT,
+  type StudySettings,
+  settingsPageFile,
   sitePageFile,
   TEMPLATES,
   type WrittenPageKey,
+  writeSettingsPageFile,
   writeSitePageFile,
   writtenPagesFor,
 } from "@truman3/core";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type DraftInfo, type DraftSettings, get, type StudySummary } from "../api.ts";
 import { PageEditor } from "../components/PageEditor.tsx";
 import { DraftCrumbs, PageHead } from "../components/PageHead.tsx";
@@ -24,10 +32,14 @@ import {
   useSaver,
   useUnsavedReports,
 } from "../components/SaveBar.tsx";
+import { SettingsPageEditor } from "../components/SettingsPageEditor.tsx";
 import {
   asShown,
   fileIn,
+  hiddenFile,
+  hides,
   type ListedPage,
+  pathOf,
   showAgain,
   statusOf,
   switchWarning,
@@ -41,6 +53,10 @@ interface Listed extends ListedPage {
   title: string;
   /** Where on this kind of site it's opened from. */
   from: string[];
+  /** Said in place of where it's opened from, for a page nothing opens, such as the debrief. */
+  note?: string;
+  /** The debrief, which can't be hidden: only `debriefInSurvey` leaves it out. */
+  unhideable?: true;
 }
 
 interface Context {
@@ -89,6 +105,12 @@ function Tabs({
   );
 }
 
+/** A settings page's file, no longer hidden, to edit. One that can't be read is left as it is. */
+function unhidden(file: string): string {
+  const read = readSettingsPageFile(file);
+  return "page" in read ? writeSettingsPageFile({ ...read.page, hide: false }) : file;
+}
+
 /** A page for everyone (`condition` null) or for one condition: its text, or that it's hidden. */
 function PageInCondition({
   page,
@@ -100,12 +122,13 @@ function PageInCondition({
   context: Context;
 }) {
   const { draftId, settings, siteName, others, onFocus } = context;
-  const path = sitePageFile(page.key, condition ?? undefined);
+  const path = pathOf(page, condition);
   const saved = settings.pages[path];
   const revision = saved?.revision ?? settings.removedPages[path] ?? 0;
   // What shows here without a file of its own.
   const inherited = condition === null ? page.fallback : fileIn(page, settings.pages, null);
-  const shown = readSitePageFile(saved?.text ?? inherited ?? "");
+  const shownFile = saved?.text ?? inherited ?? "";
+  const hidden = shownFile !== "" && hides(page, shownFile);
   const save = useSaver(draftId, `page:${path}`, () => {});
   const everyone = condition === null;
   // Hiding or resetting replaces what's being written, so it waits until that's saved or discarded.
@@ -122,7 +145,7 @@ function PageInCondition({
     </button>
   );
 
-  if (saved && shown.hide) {
+  if (saved && hidden) {
     return (
       <div className="space-y-2">
         <p className="text-sm">
@@ -141,13 +164,13 @@ function PageInCondition({
 
   const isDefault =
     page.fallback !== null &&
-    (saved === undefined || asShown(saved.text) === asShown(page.fallback));
+    (saved === undefined || asShown(saved.text, page) === asShown(page.fallback, page));
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
         <span className="mr-auto">
-          {shown.hide
+          {hidden
             ? "Hidden in every condition, from All conditions. Saving a page here shows it in this condition."
             : everyone
               ? page.fallback === null
@@ -169,11 +192,12 @@ function PageInCondition({
               page.fallback !== null &&
               quick("Use the default", null)}
             {!everyone && saved && quick("Use the same as all conditions", null)}
-            {!shown.hide &&
+            {!hidden &&
+              !page.unhideable &&
               (saved || inherited !== null) &&
               quick(
                 everyone ? "Hide in every condition" : "Hide in this condition",
-                writeSitePageFile({ ...shown, hide: true }),
+                hiddenFile(page, shownFile),
               )}
           </>
         )}
@@ -188,24 +212,41 @@ function PageInCondition({
           {save.error.message}
         </p>
       )}
-      <PageEditor
-        onUnsaved={setUnsaved}
-        key={path}
-        draftId={draftId}
-        pageKey={path}
-        page={saved}
-        emptyRevision={revision}
-        fallback={
-          inherited === null
-            ? ""
-            : writeSitePageFile({ ...readSitePageFile(inherited), hide: false })
-        }
-        titled
-        siteName={siteName}
-        canEdit={settings.canEdit}
-        others={others}
-        onFocus={onFocus}
-      />
+      {page.kind === "settings" ? (
+        <SettingsPageEditor
+          onUnsaved={setUnsaved}
+          key={path}
+          draftId={draftId}
+          pageKey={path}
+          page={saved}
+          emptyRevision={revision}
+          fallback={inherited === null ? "" : unhidden(inherited)}
+          canEdit={settings.canEdit}
+          others={others}
+          onFocus={onFocus}
+        />
+      ) : (
+        <PageEditor
+          onUnsaved={setUnsaved}
+          key={path}
+          draftId={draftId}
+          pageKey={path}
+          page={saved}
+          emptyRevision={revision}
+          fallback={
+            inherited === null
+              ? ""
+              : page.unhideable
+                ? inherited
+                : writeSitePageFile({ ...readSitePageFile(inherited), hide: false })
+          }
+          titled={!page.unhideable}
+          siteName={siteName}
+          canEdit={settings.canEdit}
+          others={others}
+          onFocus={onFocus}
+        />
+      )}
     </div>
   );
 }
@@ -235,7 +276,19 @@ function OwnPage({ page, context }: { page: Listed & { own: string }; context: C
   );
 }
 
-function PageRow({ page, context }: { page: Listed; context: Context }) {
+function PageRow({
+  page,
+  context,
+  badge,
+  children,
+}: {
+  page: Listed;
+  context: Context;
+  /** One more thing to say about it, as a badge. */
+  badge?: string | undefined;
+  /** Shown above its editors when it's open. */
+  children?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("");
   const { conditions, siteName } = context;
@@ -251,13 +304,14 @@ function PageRow({ page, context }: { page: Listed; context: Context }) {
 
   return (
     <li aria-label={title} className="card space-y-3 p-4">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="mr-auto min-w-0 space-y-1">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
           <h2 className="font-semibold">{title}</h2>
           <p className="text-sm text-stone-600">
-            {page.from.length > 0
-              ? `Opened from ${page.from.join(", ")}.`
-              : "Nothing on this kind of site opens it, except what your study adds."}
+            {page.note ??
+              (page.from.length > 0
+                ? `Opened from ${page.from.join(", ")}.`
+                : "Nothing on this kind of site opens it, except what your study adds.")}
           </p>
           <p className="flex flex-wrap gap-1.5">
             {page.own ? (
@@ -269,6 +323,7 @@ function PageRow({ page, context }: { page: Listed; context: Context }) {
                 {changed ? "Changed" : "Default"}
               </span>
             )}
+            {badge && <span className="badge">{badge}</span>}
             {hidden.length > 0 && (
               <span className="badge badge-wait">
                 {hidden.length === conditions.length && conditions.length > 1
@@ -285,7 +340,7 @@ function PageRow({ page, context }: { page: Listed; context: Context }) {
             setOpen(!open);
             setOpened(true);
           }}
-          className="btn btn-sm"
+          className="btn btn-sm shrink-0"
         >
           {open ? "Close" : "Edit"}
           <span className="sr-only"> {title}</span>
@@ -297,6 +352,7 @@ function PageRow({ page, context }: { page: Listed; context: Context }) {
           hidden={!open}
           className="space-y-3 border-t border-stone-200 pt-3"
         >
+          {children}
           {page.own ? (
             <OwnPage page={{ ...page, own: page.own }} context={context} />
           ) : (
@@ -392,6 +448,73 @@ function SitePagesSwitch({
   );
 }
 
+/**
+ * Where the study's survey tells participants that the settings were part of the study, if it does
+ * (`debriefInSurvey`). Saved with the study section, beside `sitePages`.
+ */
+function DebriefInSurvey({ draftId, settings }: { draftId: string; settings: DraftSettings }) {
+  const edit = useEdit(settings.sections.study);
+  const save = useSaver(draftId, "study", edit.reset);
+  const where = edit.value.debriefInSurvey ?? "";
+
+  return (
+    <form className="space-y-2" onSubmit={(event) => event.preventDefault()}>
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        <span>
+          Where your survey tells them instead{" "}
+          <span className="font-normal text-stone-600">(optional)</span>
+        </span>
+        <input
+          value={where}
+          maxLength={200}
+          placeholder="Such as: Qualtrics, last page"
+          disabled={!settings.canEdit || save.isPending}
+          onChange={(event) => {
+            const { debriefInSurvey: _, ...rest } = edit.value;
+            const next = event.target.value;
+            edit.set(next.trim() === "" ? rest : { ...rest, debriefInSurvey: next });
+          }}
+          className="rounded border border-stone-300 px-2 py-1.5 text-sm disabled:bg-stone-100"
+        />
+        <span className="text-xs font-normal text-stone-600">
+          Only if your study's survey tells participants that the settings they could change were
+          part of the study. With this filled in, the paragraph below isn't shown in any condition.
+        </span>
+      </label>
+      {settings.canEdit && (edit.dirty || edit.overtaken) && (
+        <SaveBar
+          dirty={edit.dirty}
+          overtaken={edit.overtaken}
+          saving={save.isPending}
+          error={save.error}
+          onSave={() => save.mutate({ value: edit.value, baseRevision: edit.base })}
+          onDiscard={() => {
+            save.reset();
+            edit.reset();
+          }}
+        />
+      )}
+    </form>
+  );
+}
+
+/** Where the debrief shows, as the study is now, in words. */
+function debriefNote(study: StudySettings): string {
+  const where =
+    "It shows at the end of the last page after the feed, or else in the exit message, which an exit that sends people away doesn't show. {site} stands for the site's name, and {settings} for the settings pages they could change.";
+  if (study.debriefInSurvey !== undefined) {
+    return `Not shown: your survey tells participants instead (${study.debriefInSurvey}). ${where}`;
+  }
+  const afterFeed = study.flow.slice(study.flow.findIndex(({ step }) => step === "feed") + 1);
+  if (afterFeed.some(({ step }) => step === "page")) {
+    return `Shown at the end of the last page after the feed. ${where}`;
+  }
+  if (afterFeed.some((step) => step.step === "exit" && step.redirect === undefined)) {
+    return `Shown in the exit message. ${where}`;
+  }
+  return `Nowhere to show it yet. ${where}`;
+}
+
 /** Where each page is opened from on this kind of site, in words. */
 function openedFrom(layout: LayoutKey, key: string, hidden: string[]) {
   const from = DECOR_ITEMS[layout]
@@ -466,6 +589,46 @@ export function SitePagesPage() {
         ]
       : [],
   );
+  const settingsTitle = fillSiteName(SETTINGS_LAYOUT[layout].title, siteName);
+  const settingsPages: Listed[] = SETTINGS_LAYOUT[layout].sections.flatMap(({ heading, pages }) =>
+    pages.map((key) => {
+      const fallback = writeSettingsPageFile(defaultSettingsPage(layout, key));
+      const base = data.pages[settingsPageFile(key)]?.text;
+      const read = base === undefined ? null : readSettingsPageFile(base);
+      const where = heading
+        ? `${settingsTitle} › ${fillSiteName(heading, siteName)}`
+        : settingsTitle;
+      return {
+        key,
+        kind: "settings" as const,
+        title:
+          (read && "page" in read && read.page.title) ||
+          defaultSettingsPage(layout, key).title ||
+          key,
+        from: [`the settings page (${where})`],
+        fallback,
+      };
+    }),
+  );
+  // Everything the study's settings say, as needsDebrief and the debrief's note read them.
+  const studySettings = {
+    ...data.sections.study.value,
+    ...data.sections.conditions.value,
+    ...data.sections.feed.value,
+    ...data.sections.flow.value,
+  } as StudySettings;
+  const pageTexts = Object.fromEntries(
+    Object.entries(data.pages).map(([key, { text }]) => [key, text]),
+  );
+  const debriefMissing = needsDebrief(studySettings, pageTexts);
+  const debrief: Listed = {
+    key: "debrief",
+    title: "Debrief",
+    from: [],
+    note: debriefNote(studySettings),
+    fallback: DEFAULT_DEBRIEF,
+    unhideable: true,
+  };
   const context: Context = {
     draftId,
     settings: data,
@@ -494,10 +657,44 @@ export function SitePagesPage() {
             .
           </p>
         )}
+        {debriefMissing && (
+          <p role="alert" className="rounded bg-amber-50 p-2 text-sm text-amber-900">
+            Participants can change settings on this site, and nothing tells them afterwards that
+            those settings were part of the study: the debrief goes on a page after the feed, or in
+            the exit message, and the exit sends people away. Add a page step after the feed in{" "}
+            <Link
+              to="/drafts/$draftId/settings"
+              params={{ draftId }}
+              hash="settings-flow"
+              className="underline"
+            >
+              Study flow
+            </Link>
+            , or say where your survey tells them, under Debrief below. A version can't be saved
+            until then.
+          </p>
+        )}
         <ul aria-label="This kind of site's pages" className="space-y-3">
           {written.map((page) => (
             <PageRow key={page.key} page={page} context={context} />
           ))}
+        </ul>
+        <h2 className="pt-2 font-semibold">Settings</h2>
+        <p className="text-sm text-stone-600">
+          The pages {settingsTitle} opens, with switches and choices. A participant's choices are
+          remembered and recorded, and change nothing else on the site.
+        </p>
+        <ul aria-label="Settings pages" className="space-y-3">
+          {settingsPages.map((page) => (
+            <PageRow key={page.key} page={page} context={context} />
+          ))}
+          <PageRow
+            page={debrief}
+            context={context}
+            badge={study.debriefInSurvey === undefined ? undefined : "In your survey"}
+          >
+            <DebriefInSurvey draftId={draftId} settings={data} />
+          </PageRow>
         </ul>
         {added.length > 0 && (
           <>

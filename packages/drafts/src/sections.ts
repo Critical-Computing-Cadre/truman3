@@ -14,12 +14,17 @@ const { shape } = studySettingsSchema;
  * the same history and undo, and two people changing different sections never collide.
  */
 export const SETTINGS_SECTIONS = {
-  /** With whether the site's written pages show (`sitePages`), which the Site pages page turns on. */
+  /**
+   * With whether the site's written pages show (`sitePages`), which the Site pages page turns on,
+   * and where the study's survey says its settings were part of the study (`debriefInSurvey`),
+   * which is set beside the debrief there.
+   */
   study: z.strictObject({
     title: shape.title,
     site: shape.site,
     platform: shape.platform,
     sitePages: shape.sitePages,
+    debriefInSurvey: shape.debriefInSurvey,
   }),
   /** With shared worlds, since a world's condition is part of how people are assigned. */
   conditions: z.strictObject({ conditions: shape.conditions, worlds: shape.worlds }),

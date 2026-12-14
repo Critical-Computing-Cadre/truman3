@@ -335,6 +335,27 @@ describe("draft settings", () => {
     expect(((await frozen.json()) as { status: string }).status).toBe("frozen");
   });
 
+  it("saves a draft with nowhere for the debrief once debriefInSurvey says where the survey does it", async () => {
+    const team = await lab();
+    const study = (await team.read()).sections.study?.value as object;
+    const flow = (await team.read()).sections.flow?.value as unknown as { entry: object };
+    const redirect = { step: "exit", redirect: "https://example.edu/survey?id={externalId}" };
+    expect((await team.save("study", { ...study, sitePages: true }, 0)).status).toBe(200);
+    expect(
+      (await team.save("flow", { ...flow, flow: [{ step: "feed" }, redirect] }, 0)).status,
+    ).toBe(200);
+    expect((await team.call("POST", `/admin/drafts/${team.draftId}/freeze`)).status).toBe(400);
+
+    // It's saved with the study section, beside sitePages.
+    const inSurvey = { ...study, sitePages: true, debriefInSurvey: "Qualtrics, last page" };
+    expect((await team.save("study", inSurvey, 1)).status).toBe(200);
+    expect((await team.read()).sections.study?.value).toMatchObject({
+      debriefInSurvey: "Qualtrics, last page",
+    });
+    const frozen = await team.call("POST", `/admin/drafts/${team.draftId}/freeze`);
+    expect(((await frozen.json()) as { status: string }).status).toBe("frozen");
+  });
+
   it("a settings change alone is enough to save a new version", async () => {
     const team = await lab();
     const feed = (await team.read()).sections.feed?.value as unknown as { feed: object };
