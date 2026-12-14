@@ -1,5 +1,7 @@
 # 105. A settings page
 
+Revised by [ADR 130](0130-settings-pages.md): with `sitePages` on, each kind of site lays out its own settings page, and settings pages with switches and choices take the place of the six lines for show.
+
 ## Context
 
 Every app a study stands for has a settings page: who's signed in, then a list of lines with an icon and an arrow. A participant looking for one found nothing. The only page of their own was "Edit your profile", reached from a button on their profile, with the browser's bare "Choose File" control for their picture. This is the second part of making a site behave like an app on a phone (ADR 104), from Dominic's note: "Plus profile page, settings, etc."

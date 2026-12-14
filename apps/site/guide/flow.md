@@ -54,6 +54,8 @@ Truman has no special debriefing step. Instead, you have two places to put one:
 - **Inside Truman:** add **A page of text**, move it after **The feed**, and write the debriefing in its **Page text** box. Everyone who gets past the feed sees it before the exit.
 - **In your survey:** put it at the end of the survey that the exit sends people to.
 
+**When participants can change settings.** With site pages on, the settings pages have switches and choices that change nothing (see [Settings pages](/guide/kinds-of-site#settings-pages)). Truman then adds a short paragraph saying those settings were part of the study. It goes at the end of the last page of text after **The feed**, or, with none, in the **Exit** step's message. An exit that sends people to a link shows no message, so a study like that needs a page after the feed, or **Where your survey tells them instead**, under **Debrief** on the **Site pages** page, filled in with where your survey says it. Without one of those, the draft can't be saved as a version. In `study.yaml` that's `debriefInSurvey`.
+
 See [Ethics](/guide/ethics) for what a debriefing needs to cover.
 
 ## How people arrive

@@ -301,7 +301,7 @@ Here is what each kind draws.
 | Small print | Terms                  | Opens the terms page when the study has one   |
 | Small print | Privacy                | Opens the privacy page when the study has one |
 
-Every kind also has six lines for show on the participant's settings page: Privacy and security, Notifications, Appearance, Languages, Accessibility, and Help.
+Every kind also has six lines for show on the participant's settings page: Privacy and security, Notifications, Appearance, Languages, Accessibility, and Help. With [site pages](#site-pages) on, the settings pages of that kind of site take their place, and only Help is left for show.
 
 On every kind, the search box goes to a hashtag's page when hashtags are on, and the corner opens **Messages** when direct messages are on.
 
@@ -317,7 +317,27 @@ Each page starts with wording that suits your kind of site, with your site's nam
 
 A saved version keeps the pages it was saved with. Participants see them once a version with them is saved and launched, and people already in a study stay on the version they joined. Opening a page is recorded as `site_page.opened`, and leaving it as `site_page.left`, with how long it was on screen and how far down they scrolled. Terms and privacy pages your study set with `site.terms` and `site.privacy` show whether this is on or not.
 
-If you write studies as files, the pages are files in a `site-pages/` folder. How to write them is in [the templates README](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/templates/README.md#written-site-pages).
+#### Settings pages
+
+With site pages on, the participant's settings page is laid out as your kind of site lays out its own, with a line for each of its settings pages. Under the lines that open real pages, such as Edit profile and the rules, come these:
+
+| Kind           | The settings page is called | Its settings pages                                                                    |
+| -------------- | --------------------------- | ------------------------------------------------------------------------------------- |
+| Classic        | Settings & privacy          | Audience, Your activity, Notifications, Display, Language                             |
+| Short posts    | Settings                    | Your account, Privacy and safety, Notifications, Accessibility, display and languages |
+| Photo          | Settings and activity       | Account privacy, Close friends, Hidden words, Notifications                           |
+| Forum          | Settings                    | Your account, Feed preferences, Notifications, Privacy and safety                     |
+| Live stream    | Settings                    | Your account, Notifications, Privacy and safety, Chat                                 |
+| Short video    | Settings and privacy        | Your account, Account privacy, Notifications, Content preferences, Display            |
+| Video platform | Settings                    | Your account, Notifications, Playback, Privacy and safety                             |
+
+Each has switches and choices, made up and generic, and none says anything about data. **A participant's choice is remembered and shown when they come back, and changes nothing else on the site.** Each change is recorded as `site_page.setting_changed`, and the export's `site_settings.csv` lists every participant's final settings. See [Your data](/guide/data).
+
+In the builder, they're under **Settings** on the **Site pages** page. You can change a page's groups, switches and choices for every condition or one, hide it, or go back to the default. A setting's key can't be changed once it's saved, because choices are remembered by key. With menus and small print for show off in a condition, it has no settings pages.
+
+**The debrief.** A participant who turned a setting off should learn that it did nothing. So Truman adds a paragraph: "Some settings on {site}, such as {settings}, were part of the study and didn't change what you saw." `{settings}` is the names of the settings pages they had. It's shown at the end of the last page of text after the feed, or else in the exit message. An exit that sends people to your survey doesn't show a message, so then you need a page after the feed, or to say where your survey tells them, in **Where your survey tells them instead** under **Debrief**. Until then, the draft can't be saved as a version. You can reword the paragraph, for every condition or one, but not hide it. See [Consent, surveys, and debriefing](/guide/flow#debriefing).
+
+If you write studies as files, the pages are files in a `site-pages/` folder. How to write them is in [the templates README](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/templates/README.md#written-site-pages), with settings pages and the debrief under [Settings pages](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/templates/README.md#settings-pages).
 
 ## A few features worth knowing about
 

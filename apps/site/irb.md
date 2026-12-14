@@ -18,6 +18,8 @@ They open a link, usually from a recruitment service such as Prolific, and enter
 
 Most Truman studies involve deception. The other users are a cast written by the researcher, and the site has its own name. Participant screens don't say it's a research platform unless the study does. A study can also show made-up terms of service, write pages such as About and Help for its site, or tell a participant their post broke a rule. Those pages are written by the researcher, so ask to see them.
 
+A site's settings pages, such as Notifications or Privacy and safety, can have switches and choices. They're part of the fiction. A participant's choice is remembered and recorded, and changes nothing else on the site, so turning off a setting about privacy turns nothing off. Because a participant could believe otherwise, Truman adds a short paragraph at the end: "Some settings on [the site], such as [the pages they could change], were part of the study and didn't change what you saw." The researcher can reword it. They can remove it only by saying where their survey tells participants instead, and Truman won't save a study that has settings to change and nowhere to show that paragraph.
+
 Truman doesn't decide whether that is justified. The protocol does. Debriefing is a page the researcher writes, shown at the end or in the survey that follows.
 
 ## Consent
@@ -33,6 +35,7 @@ If someone declines, their data is deleted and that ID can't enter the study aga
 - What they wrote or uploaded: posts, comments, private messages, and photos
 - On a live stream site: when they were on each stream, each chat line and heart they sent, and each line they tried to send while a moderator had timed them out. A refused line's words aren't kept
 - Their condition and how it was assigned
+- Which of the site's pages they opened, such as About, and each setting they changed on its settings pages
 - Device type (phone, tablet, or desktop) and browser name
 - In the phone app: when it was opened and closed, whether they allowed notifications, each notification sent to them and each one they opened the app from, and a notification token if they allow notifications
 
