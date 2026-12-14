@@ -154,7 +154,7 @@ export const AGENT_TOOLS: AgentTool[] = [
     name: "save_settings",
     title: "Save settings",
     description:
-      "Save one section of a draft's settings: study (title, site, platform, sitePages), conditions, feed, or flow. Give the whole section, as read_draft shows it.",
+      "Save one section of a draft's settings: study (title, site, platform, sitePages, debriefInSurvey), conditions, feed, or flow. Give the whole section, as read_draft shows it.",
     input: {
       draftId: z.string(),
       section: z.enum(["study", "conditions", "feed", "flow"]),

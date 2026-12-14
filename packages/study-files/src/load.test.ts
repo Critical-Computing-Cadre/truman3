@@ -653,7 +653,8 @@ describe("site pages", () => {
   );
   const study = {
     ...base,
-    "study.yaml": `${withArms}sitePages: true\n`,
+    // An exit that doesn't redirect, where the settings debrief goes.
+    "study.yaml": `${withArms.replace("flow: [{ step: feed }]", "flow: [{ step: feed }, { step: exit }]")}sitePages: true\n`,
     "posts.csv": "id,body,actor,time,condition\n1,hello,ann,0:00,control|treatment\n",
   };
 
@@ -694,8 +695,8 @@ describe("site pages", () => {
 
   it("doesn't warn about a page that something the study added opens", () => {
     const added = study["study.yaml"].replace(
-      "flow: [{ step: feed }]",
-      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: rewards }] } }\nflow: [{ step: feed }]",
+      "flow: [{ step: feed }, { step: exit }]",
+      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: rewards }] } }\nflow: [{ step: feed }, { step: exit }]",
     );
     const { definition, issues } = loadStudyFolder(
       folder({ ...study, "study.yaml": added, "site-pages/rewards.md": "Points!" }),
@@ -705,10 +706,30 @@ describe("site pages", () => {
     expect(definition?.pages["site-pages/rewards.md"]).toBe("Points!");
   });
 
+  it("warns when something the study added opens a written page with a settings page's name", () => {
+    const added = study["study.yaml"].replace(
+      "flow: [{ step: feed }, { step: exit }]",
+      "platform: { style: mixed, decor: { add: [{ label: Alerts, page: notifications }] } }\nflow: [{ step: feed }, { step: exit }]",
+    );
+    const issues = loadStudyFolder(
+      folder({ ...study, "study.yaml": added, "site-pages/notifications.md": "Alerts!" }),
+    ).issues;
+
+    expect(issues).toEqual([
+      {
+        severity: "warning",
+        file: "site-pages/notifications.md",
+        message: expect.stringContaining(
+          "is also a settings page of this kind of site. Participants see this written page instead",
+        ),
+      },
+    ]);
+  });
+
   it("warns when something the study added names a page with no file, since it won't be drawn", () => {
     const added = study["study.yaml"].replace(
-      "flow: [{ step: feed }]",
-      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: rewards }, { label: Story, page: about }] } }\nflow: [{ step: feed }]",
+      "flow: [{ step: feed }, { step: exit }]",
+      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: rewards }, { label: Story, page: about }] } }\nflow: [{ step: feed }, { step: exit }]",
     );
     const issues = loadStudyFolder(folder({ ...study, "study.yaml": added })).issues;
 
@@ -724,8 +745,8 @@ describe("site pages", () => {
 
   it("warns when two things the study added have the same name, since only one can open a page", () => {
     const added = study["study.yaml"].replace(
-      "flow: [{ step: feed }]",
-      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: about }, { label: rewards, page: help }] } }\nflow: [{ step: feed }]",
+      "flow: [{ step: feed }, { step: exit }]",
+      "platform: { style: mixed, decor: { add: [{ label: Rewards, page: about }, { label: rewards, page: help }] } }\nflow: [{ step: feed }, { step: exit }]",
     );
     expect(loadStudyFolder(folder({ ...study, "study.yaml": added })).issues).toEqual([
       {
@@ -749,8 +770,8 @@ describe("site pages", () => {
     const noDecor = {
       ...study,
       "study.yaml": study["study.yaml"].replace(
-        "flow: [{ step: feed }]",
-        "platform: { style: mixed, features: { decor: false } }\nflow: [{ step: feed }]",
+        "flow: [{ step: feed }, { step: exit }]",
+        "platform: { style: mixed, features: { decor: false } }\nflow: [{ step: feed }, { step: exit }]",
       ),
       "site-pages/about.md": "Hello",
     };
@@ -804,5 +825,166 @@ describe("site pages", () => {
     expect(issues).toEqual([
       expect.objectContaining({ severity: "error", file: "site-pages/help.md" }),
     ]);
+  });
+
+  const notifications =
+    "title: Notifications\ngroups:\n  - settings:\n      - key: likes\n        label: Likes\n        switch: true\n";
+
+  it("reads settings pages in site-pages/, for everyone and for a condition", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/notifications.yaml": notifications,
+        "site-pages/notifications.treatment.yaml": "hide: true\n",
+      }),
+    );
+
+    expect(issues).toEqual([]);
+    expect(definition?.pages).toEqual({
+      "site-pages/notifications.yaml": notifications,
+      "site-pages/notifications.treatment.yaml": "hide: true\n",
+    });
+  });
+
+  it("says a settings page that doesn't read is an error, naming the file and line", () => {
+    const issues = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/notifications.yaml":
+          "title: Notifications\ngroups:\n  - settings:\n      - key: likes\n        label: Likes\n",
+        "site-pages/display.yaml": "title: [Display\n",
+      }),
+    ).issues;
+
+    expect(issues).toEqual([
+      {
+        severity: "error",
+        file: "site-pages/display.yaml",
+        message: expect.stringMatching(/^Line \d+/),
+      },
+      {
+        severity: "error",
+        file: "site-pages/notifications.yaml",
+        message: expect.stringMatching(/^Line 4/),
+      },
+    ]);
+  });
+
+  it("warns about a settings page with no settings that isn't hidden", () => {
+    const issues = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/notifications.yaml": "title: Notifications\n",
+        "site-pages/display.yaml": "groups: []\n",
+        // Hiding a page needs no settings.
+        "site-pages/language.yaml": "hide: true\n",
+      }),
+    ).issues;
+
+    expect(issues).toEqual(
+      ["site-pages/display.yaml", "site-pages/notifications.yaml"].map((file) => ({
+        severity: "warning",
+        file,
+        message: expect.stringContaining("This settings page has no settings"),
+      })),
+    );
+  });
+
+  it("a misspelled settings page file is a warning", () => {
+    const issues = loadStudyFolder(
+      folder({ ...study, "site-pages/notifcations.yaml": notifications }),
+    ).issues;
+
+    expect(issues).toEqual([
+      {
+        severity: "warning",
+        file: "site-pages/notifcations.yaml",
+        message: expect.stringContaining("isn't a settings page this kind of site has"),
+      },
+    ]);
+  });
+
+  it("knows the debrief's files, for everyone and for a condition", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/debrief.md": "Those settings were part of the study.",
+        "site-pages/debrief.treatment.md": "Those settings on {site} were part of the study.",
+      }),
+    );
+
+    expect(issues).toEqual([]);
+    expect(definition?.pages["site-pages/debrief.md"]).toBe(
+      "Those settings were part of the study.",
+    );
+  });
+
+  it("says the debrief can't be hidden, only left to the survey", () => {
+    expect(messagesFor({ ...study, "site-pages/debrief.md": "---\nhide: true\n---\n" })).toEqual([
+      expect.stringContaining("site-pages/debrief.md The debrief can't be hidden"),
+    ]);
+  });
+
+  describe("the settings debrief", () => {
+    const flowOf = (flow: string, more = "") => ({
+      ...study,
+      "study.yaml": study["study.yaml"].replace(
+        "flow: [{ step: feed }, { step: exit }]",
+        `flow: ${flow}${more}`,
+      ),
+      "pages/consent.md": "Agree?",
+      "pages/rules.md": "Be kind.",
+    });
+    const consentFeedRedirect =
+      "[{ step: consent, page: pages/consent.md }, { step: feed }, { step: exit, redirect: 'https://example.edu/survey?id={externalId}' }]";
+
+    it("a study with settings and no debrief can't be saved", () => {
+      const { definition, issues } = loadStudyFolder(folder(flowOf(consentFeedRedirect)));
+
+      expect(issues).toEqual([
+        {
+          severity: "error",
+          file: "study.yaml",
+          message: expect.stringContaining("Add a page step after the feed"),
+        },
+      ]);
+      expect(issues[0]?.message).toContain("debriefInSurvey");
+      expect(hasErrors(issues)).toBe(true);
+      expect(definition).toBeDefined();
+
+      const inSurvey = flowOf(consentFeedRedirect, '\ndebriefInSurvey: "Qualtrics, last page"');
+      expect(loadStudyFolder(folder(inSurvey)).issues).toEqual([]);
+
+      const exitWithMessage = flowOf(
+        "[{ step: consent, page: pages/consent.md }, { step: feed }, { step: exit }]",
+      );
+      expect(loadStudyFolder(folder(exitWithMessage)).issues).toEqual([]);
+
+      const pageAfterFeed = flowOf(
+        "[{ step: feed }, { step: page, page: pages/rules.md }, { step: exit, redirect: 'https://example.edu/survey?id={externalId}' }]",
+      );
+      expect(loadStudyFolder(folder(pageAfterFeed)).issues).toEqual([]);
+    });
+
+    it("a page before the feed doesn't count as a debrief", () => {
+      const before = flowOf(
+        "[{ step: consent, page: pages/consent.md }, { step: page, page: pages/rules.md }, { step: feed }, { step: exit, redirect: 'https://example.edu/survey?id={externalId}' }]",
+      );
+      expect(messagesFor(before)).toEqual([
+        expect.stringContaining("study.yaml Participants can change settings"),
+      ]);
+    });
+
+    it("isn't needed when no condition has a setting to change", () => {
+      const hidden = {
+        ...flowOf(consentFeedRedirect),
+        "site-pages/notifications.yaml": "hide: true\n",
+        "site-pages/display.yaml": "hide: true\n",
+        "site-pages/language.yaml": "hide: true\n",
+        "site-pages/audience.yaml": "hide: true\n",
+        "site-pages/activity.yaml": "hide: true\n",
+      };
+      expect(messagesFor(hidden)).toEqual([]);
+    });
   });
 });

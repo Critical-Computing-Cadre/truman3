@@ -242,6 +242,57 @@ describe("what makes each kind of site look like itself", () => {
     expect(screen.getByRole("link", { name: "Edit profile" })).toBeTruthy();
   });
 
+  it("a settings page with settings pages has their sections in place of what's for show, then Help and About", () => {
+    const link = (key: string, label: string) => ({
+      key,
+      label,
+      render: (className: string, children: ReactNode) => (
+        <a href={`/site/${key}`} className={className}>
+          {children}
+        </a>
+      ),
+    });
+    const sitePage: NonNullable<Chrome["sitePage"]> = {
+      keys: new Set(["help", "about", "notifications"]),
+      render: (key, from, className, children) => (
+        <a href={`/site/${key}?from=${from}`} className={className}>
+          {children}
+        </a>
+      ),
+    };
+    render(
+      <PlatformProvider platform={inLayout("classic")}>
+        <ChromeProvider value={{ ...chrome, sitePage }}>
+          <SettingsList
+            rows={[link("profile", "Edit profile")]}
+            sections={[
+              { heading: "Audience and visibility", rows: [] },
+              { heading: "Notifications", rows: [link("notifications", "Notifications")] },
+              { heading: null, rows: [link("display", "Display")] },
+            ]}
+            end={[link("about", "About Commons")]}
+          />
+        </ChromeProvider>
+      </PlatformProvider>,
+    );
+    // A section with nothing left in it isn't drawn.
+    expect(screen.queryByRole("heading", { name: "Audience and visibility" })).toBeNull();
+    const notifications = screen.getByRole("list", { name: "Notifications" });
+    expect(within(notifications).getByRole("link", { name: "Notifications" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Notifications", level: 2 })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Display" })).toBeTruthy();
+    // None of the six for-show lines; Help opens its page, and About comes after it.
+    expect(document.querySelectorAll("[data-decor^=settings-]")).toHaveLength(0);
+    const more = within(screen.getByRole("list", { name: "More settings" }));
+    expect(more.getAllByRole("link").map((line) => line.textContent)).toEqual([
+      "Help",
+      "About Commons",
+    ]);
+    expect(more.getByRole("link", { name: "Help" }).getAttribute("href")).toBe(
+      "/site/help?from=settings-help",
+    );
+  });
+
   // On a phone, some kinds of site start a post from a button in their own bars (ADR 104).
   it.each([
     ["classic", false],

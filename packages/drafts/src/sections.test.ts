@@ -42,6 +42,34 @@ describe("pageValueSchema", () => {
     expect(about.safeParse(null).success).toBe(true);
   });
 
+  it("refuses a settings page that doesn't read, with the reader's error, and takes null", () => {
+    const notifications = pageValueSchema("site-pages/notifications.yaml");
+    const missingSwitch = notifications.safeParse(
+      "groups:\n  - settings:\n      - key: likes\n        label: Likes\n",
+    );
+    expect(missingSwitch.success).toBe(false);
+    expect(missingSwitch.error?.issues[0]?.message).toMatch(/^Line 3/);
+
+    const bad = notifications.safeParse("title: [Notifications\n");
+    expect(bad.error?.issues[0]?.message).toMatch(/^Line \d+/);
+
+    expect(notifications.safeParse("hide: true\n").success).toBe(true);
+    expect(
+      notifications.safeParse(
+        "groups:\n  - settings:\n      - key: likes\n        label: Likes\n        switch: true\n",
+      ).success,
+    ).toBe(true);
+    expect(notifications.safeParse(null).success).toBe(true);
+  });
+
+  it("reads the debrief as a written page", () => {
+    const debrief = pageValueSchema("site-pages/debrief.md");
+    expect(debrief.safeParse("Those settings were part of the study.").success).toBe(true);
+    expect(debrief.safeParse("---\ntitle: Debrief\n---\n").success).toBe(false);
+    // Only debriefInSurvey leaves it out.
+    expect(debrief.safeParse("---\nhide: true\n---\n").success).toBe(false);
+  });
+
   it("leaves other pages' front matter alone", () => {
     expect(pageValueSchema("pages/rules.md").safeParse("---\ntitle: Rules\n---\n").success).toBe(
       true,

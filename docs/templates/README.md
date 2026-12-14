@@ -36,3 +36,47 @@ title: About {site}
 In the builder, the Site pages section lists each page as Default or Changed, lets you edit it for all conditions or one, hide it, or go back to the default. `pnpm study validate` warns about a misspelled name, a page that won't show, an added control with no file, and two added controls with the same name.
 
 These pages are part of the study's fiction, like the terms above. If one says something about data that differs from what really happens, say so in the debriefing.
+
+## Settings pages
+
+With `sitePages: true`, the settings page is laid out as that kind of site lays out its own, with a line for each settings page, such as Notifications or Display (ADR 130). Each has switches and choices. A participant's choices are remembered and recorded, and change nothing else on the site. Which pages a kind of site has, and their keys, are in ADR 130.
+
+A settings page is a YAML file in `site-pages/`: `notifications.yaml`, or `notifications.treatment.yaml` for one condition. Without a file, a page has the default for the kind of site, copied into the version when you save it.
+
+```yaml
+title: Notifications
+hide: true # optional; hides the page in this file's condition
+groups:
+  - title: Push notifications # optional
+    settings:
+      - key: likes
+        label: Likes
+        hint: When someone likes your post # optional
+        switch: true # a switch; the value is how it starts
+      - key: who-can-message
+        label: Who can message you
+        choice: [Everyone, People you follow, No one]
+        default: People you follow # optional; the first choice otherwise
+```
+
+- **Each setting has exactly one of `switch` and `choice`.** A key is used once on a page.
+- **Limits:** keys are lowercase letters, numbers, dashes and underscores, at most 10 groups and 20 settings in a group, labels up to 80 characters and hints up to 160, and 2 to 8 choices of up to 60 characters.
+- **A file with only `hide: true`** hides the page and needs nothing else.
+- **`{site}`** is filled in with the site's name in titles, labels and hints, not in choices, since a choice is remembered by its words. A value that starts with `{site}` must be quoted, as in `label: "{site} tips"`, because YAML reads `{` as the start of a map.
+- **Don't change a setting's key** once participants may have used it. Choices are remembered by key, so the builder doesn't let you change a saved one.
+
+### The debrief
+
+A participant who turned a setting off should learn that it changed nothing. So when a condition has a setting to change, Truman adds this paragraph:
+
+> Some settings on {site}, such as {settings}, were part of the study and didn't change anything on the site, for you or anyone else.
+
+`{settings}` is the titles of that condition's settings pages, such as "Notifications and Display". It goes at the end of the last `page` step after the feed. If there's none, it goes in the `exit` step's message, unless the exit redirects, which shows nothing. Saving a version copies the wording into `site-pages/debrief.md`. Reword it there, or in `site-pages/debrief.<condition>.md` for one condition.
+
+The debrief can't be hidden. If your study's survey tells participants instead, say where, with `debriefInSurvey` at the top level of `study.yaml`:
+
+```yaml
+debriefInSurvey: Qualtrics, last page
+```
+
+Then Truman leaves its paragraph out. A study with settings to change, no page step after the feed, an exit that redirects, and no `debriefInSurvey` can't be saved as a version: `pnpm study validate` reports it as an error.

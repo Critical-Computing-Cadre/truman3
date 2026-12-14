@@ -666,6 +666,13 @@
       "when": 1796330146133,
       "tag": "0094_content_scripted",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1797220225655,
+      "tag": "0095_dark_zeigeist",
+      "breakpoints": true
     }
   ]
 }

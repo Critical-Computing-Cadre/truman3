@@ -1,6 +1,18 @@
-import { defaultWrittenPage, writeSitePageFile } from "@truman3/core";
+import {
+  defaultSettingsPage,
+  defaultWrittenPage,
+  writeSettingsPageFile,
+  writeSitePageFile,
+} from "@truman3/core";
 import { describe, expect, it } from "vitest";
-import { type ListedPage, showAgain, statusOf, switchWarning } from "./site-pages-status.ts";
+import {
+  hiddenFile,
+  type ListedPage,
+  settingsToEdit,
+  showAgain,
+  statusOf,
+  switchWarning,
+} from "./site-pages-status.ts";
 
 const fallback = writeSitePageFile({ ...defaultWrittenPage("forum", "about"), hide: false });
 const about: ListedPage = { key: "about", fallback };
@@ -53,6 +65,75 @@ describe("whether a page is the default, changed, or hidden", () => {
     const own: ListedPage = { key: "terms", fallback: null, own: "pages/terms.md" };
     const files = pages({ "site-pages/terms.control.md": "---\nhide: true\n---\n" });
     expect(statusOf(own, files, conditions)).toEqual({ changed: false, hidden: [] });
+  });
+});
+
+describe("whether a settings page is the default, changed, or hidden", () => {
+  const defaults = defaultSettingsPage("classic", "notifications");
+  const settingsFallback = writeSettingsPageFile(defaults);
+  const notifications: ListedPage = {
+    key: "notifications",
+    kind: "settings",
+    fallback: settingsFallback,
+  };
+  // The same page with its keys in another order, and its choices' defaults left out.
+  const reordered = [
+    "groups:",
+    ...defaults.groups.flatMap((group) => [
+      `  - settings:`,
+      ...group.settings.flatMap((setting) => [
+        `      - label: ${JSON.stringify(setting.label)}`,
+        ...(setting.hint === null ? [] : [`        hint: ${JSON.stringify(setting.hint)}`]),
+        `        ${setting.kind === "switch" ? `switch: ${setting.default}` : `choice: ${JSON.stringify(setting.options)}`}`,
+        `        key: ${setting.key}`,
+      ]),
+      ...(group.title === null ? [] : [`    title: ${JSON.stringify(group.title)}`]),
+    ]),
+    `title: ${defaults.title}`,
+  ].join("\n");
+
+  it("is the default when its file says what the default says, in another order", () => {
+    const files = pages({ "site-pages/notifications.yaml": reordered });
+    expect(statusOf(notifications, files, conditions)).toEqual({ changed: false, hidden: [] });
+  });
+
+  it("is changed when a setting is renamed", () => {
+    const files = pages({
+      "site-pages/notifications.treatment.yaml": settingsFallback.replace(
+        "label: Comments",
+        "label: Replies to your posts",
+      ),
+    });
+    expect(statusOf(notifications, files, conditions).changed).toBe(true);
+  });
+
+  it("is hidden in a condition whose file hides it, and shown again with nothing of its own", () => {
+    const hiding = hiddenFile(notifications, settingsFallback);
+    const files = pages({ "site-pages/notifications.control.yaml": hiding });
+    expect(statusOf(notifications, files, conditions)).toEqual({
+      changed: false,
+      hidden: ["control"],
+    });
+    expect(showAgain(notifications, files, "control")).toBeNull();
+  });
+
+  it("gives a hide-only file the default's settings when shown again with a title of its own", () => {
+    const files = pages({ "site-pages/notifications.yaml": "title: Alerts\nhide: true\n" });
+    const shown = showAgain(notifications, files, null);
+    expect(shown).toBe(writeSettingsPageFile({ ...defaults, title: "Alerts" }));
+  });
+
+  it("a condition editing a page hidden everywhere starts from the default's settings", () => {
+    // Hidden for everyone by a file with no settings; the treatment's editor starts from these.
+    const start = settingsToEdit(notifications, "hide: true\n");
+    expect(start).toBe(writeSettingsPageFile({ ...defaults, hide: false }));
+    // A hidden file with settings of its own starts from those, shown.
+    const own = writeSettingsPageFile({ ...defaults, title: "Alerts", hide: true });
+    expect(settingsToEdit(notifications, own)).toBe(
+      writeSettingsPageFile({ ...defaults, title: "Alerts", hide: false }),
+    );
+    // One that can't be read is left as it is.
+    expect(settingsToEdit(notifications, "title: [Alerts\n")).toBe("title: [Alerts\n");
   });
 });
 

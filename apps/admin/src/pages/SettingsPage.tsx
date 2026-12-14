@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import {
   contrast,
-  DECOR_ITEMS,
   DECOR_TARGETS,
   DEFAULT_TEMPLATE,
   FEATURE_KEYS,
@@ -31,6 +30,7 @@ import {
   useUnsavedReports,
 } from "../components/SaveBar.tsx";
 import { featureGroups } from "../feature-groups.ts";
+import { decorToChoose } from "../for-show.ts";
 import { foldBelowFrom, REACTION_CHOICES, sharesWorlds } from "../reactions-settings.ts";
 import { RecentChanges, useDraftPresence } from "./DraftPage.tsx";
 
@@ -590,6 +590,7 @@ function StudyForm({
         TEMPLATES[value.platform.template ?? DEFAULT_TEMPLATE].features.decor) && (
         <ForShow
           layout={TEMPLATES[value.platform.template ?? DEFAULT_TEMPLATE].layout}
+          sitePages={value.sitePages === true}
           value={value.platform.decor}
           onChange={(decor) => {
             const { decor: _, ...platform } = value.platform;
@@ -609,10 +610,13 @@ type DecorChoice = NonNullable<StudySettings["platform"]["decor"]>;
  */
 function ForShow({
   layout,
+  sitePages,
   value,
   onChange,
 }: {
   layout: LayoutKey;
+  /** With site pages on, the settings page's lines for show give way to its settings pages. */
+  sitePages: boolean;
   value: DecorChoice | undefined;
   onChange: (value: DecorChoice | undefined) => void;
 }) {
@@ -626,7 +630,8 @@ function ForShow({
         ? undefined
         : { ...(hide.length > 0 ? { hide } : {}), ...(add && add.length > 0 ? { add } : {}) },
     );
-  const places = [...new Set(DECOR_ITEMS[layout].map(({ where }) => where))];
+  const items = decorToChoose(layout, sitePages);
+  const places = [...new Set(items.map(({ where }) => where))];
   const name = label.trim();
   const canAdd =
     name.length > 0 &&
@@ -640,12 +645,14 @@ function ForShow({
         Help or About, opens it. Pressing any other tells the participant it isn't available right
         now, and is recorded as <code>decor.pressed</code>. Untick any you don't want. One marked
         "real" opens a page of your study when it has that page.
+        {sitePages &&
+          " With site pages on, the settings page lists the site's settings pages, such as Notifications, in place of its lines for show. Hide those on the Site pages page."}
       </Hint>
       {places.map((place) => (
         <div key={place}>
           <p className="text-xs font-semibold tracking-wide text-stone-600 uppercase">{place}</p>
           <div className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-            {DECOR_ITEMS[layout]
+            {items
               .filter(({ where }) => where === place)
               .map(({ key, label: itemLabel, opens }) => (
                 <label key={key} className="flex items-baseline gap-2 text-sm">

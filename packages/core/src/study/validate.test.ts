@@ -1507,3 +1507,40 @@ describe("the civic door", () => {
     ).toBe(false);
   });
 });
+
+describe("the settings debrief", () => {
+  const redirect = { step: "exit", redirect: "https://example.edu/survey?id={externalId}" };
+  const debriefError = (definition: StudyDefinition) =>
+    validateStudy(definition).filter(
+      ({ file, message }) => file === "study.yaml" && message.includes("debriefInSurvey"),
+    );
+
+  it("is an error on study.yaml when settings can change and nothing says they changed nothing", () => {
+    const issues = debriefError(
+      study({ settings: settings({ sitePages: true, flow: [{ step: "feed" }, redirect] }) }),
+    );
+    expect(issues).toEqual([
+      {
+        severity: "error",
+        file: "study.yaml",
+        message: expect.stringContaining("Add a page step after the feed"),
+      },
+    ]);
+  });
+
+  it("isn't, with somewhere for the debrief, or with debriefInSurvey, or without site pages", () => {
+    const pages = { "pages/thanks.md": "Thanks." };
+    const cases = [
+      settings({ sitePages: true, flow: [{ step: "feed" }, { step: "exit" }] }),
+      settings({
+        sitePages: true,
+        flow: [{ step: "feed" }, { step: "page", page: "pages/thanks.md" }, redirect],
+      }),
+      settings({ sitePages: true, flow: [{ step: "feed" }, redirect], debriefInSurvey: "Its end" }),
+      settings({ flow: [{ step: "feed" }, redirect] }),
+    ];
+    for (const each of cases) {
+      expect(debriefError(study({ settings: each, pages }))).toEqual([]);
+    }
+  });
+});

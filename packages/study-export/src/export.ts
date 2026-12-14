@@ -9,7 +9,10 @@ import {
   layoutFor,
   PARTICIPANT_TAG,
   type QuestionAnswer,
+  resolveSettingsPage,
   type StudySettings,
+  settingsPagesFor,
+  settingValueValid,
   studySettingsSchema,
   TEMPLATES,
 } from "@truman3/core";
@@ -84,10 +87,6 @@ function writeCsv(
   return name;
 }
 
-/**
- * Writes a study's data as tidy CSV files, plus a codebook. Everything comes from the event log,
- * what was shown, and the frozen versions. It never reads the tables that hold current state.
- */
 /** What the platform was in each condition, so a report can say what people could do. */
 function platformLines(settings: StudySettings) {
   const template = TEMPLATES[settings.platform?.template ?? DEFAULT_TEMPLATE];
@@ -110,6 +109,13 @@ function platformLines(settings: StudySettings) {
   ];
 }
 
+/**
+ * Writes a study's data as tidy CSV files, plus a codebook. Everything comes from the event log,
+ * what was shown, and the frozen versions. It reads almost no current-state tables. The exceptions
+ * are assignments and vote_choices, and site_setting_choices, which holds each participant's final
+ * settings. A settings choice is written in the same transaction as its `site_page.setting_changed`
+ * event, so that table and the event log agree.
+ */
 export async function exportStudy(
   db: Database,
   slug: string,
@@ -1108,6 +1114,60 @@ export async function exportStudy(
     ),
   );
 
+  // Each participant's final settings: every setting on the settings pages their condition had,
+  // with the default for any they never changed. Only when the study has settings pages at all.
+  const settingsRows: Record<string, unknown>[] = [];
+  let hasSettingsPages = false;
+  const choices = participantIds.length
+    ? await db
+        .select()
+        .from(schema.siteSettingChoices)
+        .where(inArray(schema.siteSettingChoices.participantId, participantIds))
+    : [];
+  const choiceOf = new Map(
+    choices.map((choice) => [`${choice.participantId}|${choice.page}|${choice.setting}`, choice]),
+  );
+  for (const participant of participants) {
+    const assignment = assignments.findLast((a) => a.participantId === participant.id);
+    const condition = assignment ? conditionById.get(assignment.conditionId) : undefined;
+    const version = assignment && versions.find(({ id }) => id === assignment.studyVersionId);
+    if (!condition || !version) {
+      continue;
+    }
+    const settings = studySettingsSchema.parse(version.settings);
+    const pages = version.pages as Record<string, string>;
+    for (const key of settingsPagesFor(layoutFor(settings))) {
+      const page = resolveSettingsPage(settings, pages, condition.key, key);
+      if (!page) {
+        continue;
+      }
+      hasSettingsPages = true;
+      for (const setting of page.groups.flatMap((group) => group.settings)) {
+        const chosen = choiceOf.get(`${participant.id}|${key}|${setting.key}`);
+        const valid = chosen !== undefined && settingValueValid(setting, chosen.value);
+        settingsRows.push({
+          participant_id: participant.id,
+          condition: condition.key,
+          page: key,
+          setting: setting.key,
+          value: String(valid ? chosen.value : setting.default),
+          changed: String(valid),
+          changed_at: valid ? iso(chosen.changedAt) : "",
+        });
+      }
+    }
+  }
+  if (hasSettingsPages) {
+    files.push(
+      writeCsv(
+        folder,
+        "site_settings.csv",
+        ["participant_id", "condition", "page", "setting", "value", "changed", "changed_at"],
+        settingsRows,
+      ),
+    );
+  }
+
   files.push(
     writeCsv(
       folder,
@@ -1487,6 +1547,26 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "Their world. In a shared world, everyone with the same world_id was together, and saw each other",
     ],
     ["reached_flow_step", "Which flow step they completed up to, counting from 0"],
+  ],
+  "site_settings.csv": [
+    [
+      "participant_id",
+      "This participant's ID. One row for each setting on each settings page their condition had, such as Notifications, so a setting they never touched is listed with its default. Only present if the study has settings pages",
+    ],
+    ["condition", "Their condition"],
+    ["page, setting", "The settings page's key and the setting's key on it"],
+    [
+      "value",
+      "What the setting was at the end: true or false for a switch, or the words of a choice. The default if they never changed it",
+    ],
+    [
+      "changed",
+      "true if they ever changed it, even if they changed it back to the default; false if they never did",
+    ],
+    [
+      "changed_at",
+      "When they last changed it. Empty if they didn't. Every change is in events.csv as site_page.setting_changed",
+    ],
   ],
   "summary.csv": [
     ["content_liked, content_flagged", "What was still liked or flagged at the end, after undoing"],
@@ -1995,9 +2075,11 @@ const EVENT_NOTES: Record<string, string> = {
   "decor.pressed":
     "They pressed something that's only for show, such as Marketplace, or Help when the study has no written Help page. `key` names it, `label` is what it said, and `page` is where they were. All they saw was a note that it isn't available right now.",
   "site_page.opened":
-    "They opened a written site page, such as About or Help. `page` is its key, `kind` is always `written`, and `from` is what opened it: the key of the control they pressed, `settings` for the settings page, or `link` for a link on another page.",
+    "They opened a site page, a written one such as About or Help, or a settings one such as Notifications. `page` is its key, `kind` is `written` or `settings`, and `from` is what opened it: the key of the control they pressed, `settings` for the settings page, or `link` for a link on another page.",
   "site_page.left":
-    "They left a written site page. `page` is its key, `kind` is always `written`, `ms` is how long it was on screen with the tab in front (time with the tab hidden doesn't count), and `scrolled` is how far down it they got, from 0 (the top) to 1 (the end). It's missing when a phone closed the tab in the background before it could be sent.",
+    "They left a site page. `page` is its key, `kind` is `written` or `settings`, `ms` is how long it was on screen with the tab in front (time with the tab hidden doesn't count), and `scrolled` is how far down it they got, from 0 (the top) to 1 (the end). It's missing when a phone closed the tab in the background before it could be sent.",
+  "site_page.setting_changed":
+    "They changed a setting on a settings page, such as a switch for notifications about likes. `page` is the page's key, `setting` the setting's, and `from` and `to` are what it was and what they chose: `true` or `false` for a switch, or the words of a choice. It's recorded only when the value changed, and the setting changes nothing else on the site.",
   "search.submitted":
     "They searched. `query` is what they typed, `tab` is the tab they were on, and the counts are how many of each the search found, in all, whatever the tab showed. Each tab they switch to and each recent search they click is a new submission, so it's recorded again. Reloading or going back to a search isn't.",
   "search.result_opened":

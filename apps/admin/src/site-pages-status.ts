@@ -1,8 +1,18 @@
-import { readSitePageFile, sitePageFile, writeSitePageFile } from "@truman3/core";
+import {
+  readSettingsPageFile,
+  readSitePageFile,
+  type SettingsPage,
+  settingsPageFile,
+  sitePageFile,
+  writeSettingsPageFile,
+  writeSitePageFile,
+} from "@truman3/core";
 
 /** A page in the Site pages list, as far as working out its status needs. */
 export interface ListedPage {
   key: string;
+  /** A settings page, a YAML file of switches and choices, rather than a written one. */
+  kind?: "settings";
   /** The file it has until a study writes its own, or null for a page only the study has. */
   fallback: string | null;
   /** A terms or privacy page the study names in `site.terms` or `site.privacy`. */
@@ -11,15 +21,49 @@ export interface ListedPage {
 
 type Pages = Record<string, { revision: number; text: string }>;
 
-/** What a file shows, ignoring whether it's hidden, in one spelling, so two can be compared. */
-export function asShown(file: string): string {
+/** Where a page's file is: the one for everyone, or a condition's. */
+export function pathOf(page: ListedPage, condition?: string | null): string {
+  return page.kind === "settings"
+    ? settingsPageFile(page.key, condition ?? undefined)
+    : sitePageFile(page.key, condition ?? undefined);
+}
+
+/** A settings page file read, or null when it can't be. */
+function readSettings(file: string): SettingsPage | null {
+  const result = readSettingsPageFile(file);
+  return "page" in result ? result.page : null;
+}
+
+/** Whether a page's file hides it. */
+export function hides(page: ListedPage, file: string): boolean {
+  return page.kind === "settings" ? readSettings(file)?.hide === true : readSitePageFile(file).hide;
+}
+
+/**
+ * What a file shows, ignoring whether it's hidden, in one spelling, so two can be compared. A
+ * settings page is compared as read, so the order of its keys and its formatting don't count.
+ */
+export function asShown(file: string, page?: ListedPage): string {
+  if (page?.kind === "settings") {
+    const read = readSettings(file);
+    return read === null ? file.trim() : writeSettingsPageFile({ ...read, hide: false }).trim();
+  }
   return writeSitePageFile({ ...readSitePageFile(file), hide: false }).trim();
+}
+
+/** The same file, hiding its page: what "Hide in this condition" saves. */
+export function hiddenFile(page: ListedPage, file: string): string {
+  if (page.kind === "settings") {
+    const read = readSettings(file) ?? { title: null, hide: false, groups: [] };
+    return writeSettingsPageFile({ ...read, hide: true });
+  }
+  return writeSitePageFile({ ...readSitePageFile(file), hide: true });
 }
 
 /** The file a condition reads: its own, else the one for everyone, else the fallback. */
 export function fileIn(page: ListedPage, pages: Pages, condition: string | null): string | null {
-  const own = condition === null ? undefined : pages[sitePageFile(page.key, condition)]?.text;
-  return own ?? pages[sitePageFile(page.key)]?.text ?? page.fallback;
+  const own = condition === null ? undefined : pages[pathOf(page, condition)]?.text;
+  return own ?? pages[pathOf(page)]?.text ?? page.fallback;
 }
 
 /**
@@ -36,17 +80,17 @@ export function statusOf(
   if (page.own) return { changed: false, hidden: [] };
   const fallback = page.fallback;
   const differs = (file: string | undefined) =>
-    file !== undefined && (fallback === null || asShown(file) !== asShown(fallback));
-  const base = pages[sitePageFile(page.key)]?.text;
+    file !== undefined && (fallback === null || asShown(file, page) !== asShown(fallback, page));
+  const base = pages[pathOf(page)]?.text;
   const changed =
     differs(base) ||
     conditions.some((condition) => {
-      const file = pages[sitePageFile(page.key, condition)]?.text;
-      return file !== undefined && !readSitePageFile(file).hide && differs(file);
+      const file = pages[pathOf(page, condition)]?.text;
+      return file !== undefined && !hides(page, file) && differs(file);
     });
   const hidden = conditions.filter((condition) => {
     const file = fileIn(page, pages, condition);
-    return file !== null && readSitePageFile(file).hide;
+    return file !== null && hides(page, file);
   });
   return { changed, hidden };
 }
@@ -57,11 +101,20 @@ export function statusOf(
  * same file, no longer hidden. When what it would follow is itself hidden (the page is hidden for
  * everyone), following it would leave the page hidden, so the condition keeps a file of its own.
  * A file that only hid the page has no text, and a page can't be saved without any, so it takes
- * the text of what it would follow, or else the default's.
+ * the text of what it would follow, or else the default's. A settings page that only hid the page
+ * takes the settings the same way.
  */
 export function showAgain(page: ListedPage, pages: Pages, condition: string | null): string | null {
-  const own = pages[sitePageFile(page.key, condition ?? undefined)]?.text;
+  const own = pages[pathOf(page, condition)]?.text;
   const without = condition === null ? page.fallback : fileIn(page, pages, null);
+  const file =
+    page.kind === "settings" ? shownSettings(own, without, page) : shownWritten(own, without, page);
+  const followable = without !== null && !hides(page, without);
+  if (followable && asShown(file, page) === asShown(without, page)) return null;
+  return file;
+}
+
+function shownWritten(own: string | undefined, without: string | null, page: ListedPage): string {
   const read = readSitePageFile(own ?? without ?? "");
   let shown = { ...read, hide: false };
   if (shown.text.trim() === "") {
@@ -70,10 +123,33 @@ export function showAgain(page: ListedPage, pages: Pages, condition: string | nu
       .find(({ text }) => text.trim() !== "");
     if (source) shown = { title: read.title ?? source.title, hide: false, text: source.text };
   }
-  const file = writeSitePageFile(shown);
-  const followable = without !== null && !readSitePageFile(without).hide;
-  if (followable && asShown(file) === asShown(without)) return null;
-  return file;
+  return writeSitePageFile(shown);
+}
+
+/**
+ * What a condition's settings page editor starts from when the condition has no file of its own:
+ * the file for everyone, no longer hidden. One that only hides the page, with no settings, takes
+ * the default's, so "hide everywhere, show in this condition" starts from a page to change, not an
+ * empty one. A file that can't be read is left as it is.
+ */
+export function settingsToEdit(page: ListedPage, inherited: string): string {
+  return readSettings(inherited) === null ? inherited : shownSettings(undefined, inherited, page);
+}
+
+/** The same for a settings page, where a page with no settings takes the groups it would show. */
+function shownSettings(own: string | undefined, without: string | null, page: ListedPage): string {
+  const read = readSettings(own ?? without ?? "") ?? { title: null, hide: false, groups: [] };
+  let shown = { ...read, hide: false };
+  if (shown.groups.length === 0) {
+    const source = [without, page.fallback]
+      .flatMap((file) => {
+        const read = file === null ? null : readSettings(file);
+        return read === null ? [] : [read];
+      })
+      .find(({ groups }) => groups.length > 0);
+    if (source) shown = { title: read.title ?? source.title, hide: false, groups: source.groups };
+  }
+  return writeSettingsPageFile(shown);
 }
 
 /**

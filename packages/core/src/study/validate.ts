@@ -1,6 +1,7 @@
 import { ruleTerms } from "../auto-rules.ts";
 import { DEFAULT_TEMPLATE, TEMPLATES } from "../features/templates.ts";
 import { MAX_ATTACHMENTS } from "../feed.ts";
+import { needsDebrief } from "../settings-pages.ts";
 import { BEATS_FILE, type DecisionDefinition, TIMEOUT_PARTICIPANT } from "./beats.ts";
 import { hasPlaceholderConsent } from "./consent.ts";
 import {
@@ -1556,6 +1557,16 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   }
   if (study.watched.length > 0 && !scheduledOn(settings)) {
     warning("watched.csv does nothing unless worlds has scheduled: true.");
+  }
+
+  // The settings debrief: here, so folder imports and builder saves refuse the same studies.
+  if (needsDebrief(settings, study.pages)) {
+    issues.push({
+      severity: "error",
+      file: "study.yaml",
+      message:
+        "Participants can change settings on the site, and nothing tells them afterwards that those settings were part of the study. The debrief goes at the end of a page step after the feed, or in the exit message, which an exit that redirects doesn't show. Add a page step after the feed, or set debriefInSurvey to where the study's survey says it.",
+    });
   }
 
   const hasOverrides = settings.conditions.arms.some((arm) => arm.feed);

@@ -4,6 +4,8 @@ import {
   civicOn,
   communityPageName,
   currentFlowStep,
+  debriefFor,
+  debriefPlace,
   eventPayloadSchemas,
   fillLinkTemplate,
   LAYOUT_KEYS,
@@ -467,12 +469,19 @@ export function createFlowRoutes({
       {
         step: step?.step ?? ("done" as const),
         position,
-        pageText:
-          step && "page" in step
-            ? (pages[step.page] ?? "")
-            : step?.step === "exit"
-              ? (step.message ?? null)
-              : null,
+        pageText: (() => {
+          const text =
+            step && "page" in step
+              ? (pages[step.page] ?? "")
+              : step?.step === "exit"
+                ? (step.message ?? null)
+                : null;
+          const debrief =
+            position === debriefPlace(context.settings)?.position
+              ? debriefFor(context.settings, pages, context.conditionKey)
+              : null;
+          return debrief ? (text ? `${text}\n\n${debrief}` : debrief) : text;
+        })(),
         canFinish: step ? canLeaveFeed(step, elapsedMs) : false,
         ...(waiting ? { waiting } : {}),
         ...(worldStop(context, clock()) === "paused" ? { paused: true } : {}),

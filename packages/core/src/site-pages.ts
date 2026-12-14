@@ -1,5 +1,6 @@
 import { DECOR_ITEMS } from "./features/decor.ts";
 import type { LayoutKey } from "./features/templates.ts";
+import { resolveSettingsPage, settingsPagesFor } from "./settings-pages.ts";
 import type { StudySettings } from "./study/definition.ts";
 import { featuresFor, layoutFor } from "./study/platform.ts";
 
@@ -151,19 +152,24 @@ export function sitePageFile(key: string, condition?: string): string {
 }
 
 /**
- * The page and condition a file in `site-pages/` is for, the reverse of `sitePageFile`: the page is
- * the name before the first dot, and the condition what's between it and `.md`. Null for anything
- * else, including a file in a folder inside `site-pages/`, which no page can be.
+ * The page and condition a file in `site-pages/` is for, the reverse of `sitePageFile` and
+ * `settingsPageFile`: the page is the name before the first dot, and the condition what's between
+ * it and `.md` (a written page) or `.yaml` (a settings page). Null for anything else, including a
+ * file in a folder inside `site-pages/`, which no page can be.
  */
-export function parseSitePageFile(file: string): { key: string; condition: string | null } | null {
-  if (!file.startsWith("site-pages/") || !file.endsWith(".md")) return null;
-  const name = file.slice("site-pages/".length, -".md".length);
+export function parseSitePageFile(
+  file: string,
+): { key: string; condition: string | null; ext: "md" | "yaml" } | null {
+  if (!file.startsWith("site-pages/")) return null;
+  const ext = file.endsWith(".md") ? "md" : file.endsWith(".yaml") ? "yaml" : null;
+  if (ext === null) return null;
+  const name = file.slice("site-pages/".length, -`.${ext}`.length);
   if (name.includes("/")) return null;
   const dot = name.indexOf(".");
   const key = dot === -1 ? name : name.slice(0, dot);
   const condition = dot === -1 ? null : name.slice(dot + 1);
   if (key === "" || condition === "") return null;
-  return { key, condition };
+  return { key, condition, ext };
 }
 
 /**
@@ -279,20 +285,27 @@ function addedPages(settings: StudySettings): { label: string; page: string }[] 
 }
 
 /**
- * Every page a participant in a condition can open, by key and title: those this kind of site has,
- * those the study's own menu items open, and its own terms and privacy pages. Null when the study
- * doesn't have site pages on (`sitePages`), where only `site.terms` and `site.privacy` show.
+ * Every page a participant in a condition can open, by key, title and kind: the written pages this
+ * kind of site has, those the study's own menu items open, and its own terms and privacy pages, then
+ * its settings pages. Null when the study doesn't have site pages on (`sitePages`), where only
+ * `site.terms` and `site.privacy` show.
  */
 export function sitePagesFor(
   settings: StudySettings,
   pages: Record<string, string>,
   conditionKey: string,
-): { key: string; title: string }[] | null {
+): { key: string; title: string; kind: "written" | "settings" }[] | null {
   if (!settings.sitePages) return null;
-  const keys = new Set<string>(writtenPagesFor(layoutFor(settings)));
+  const layout = layoutFor(settings);
+  const keys = new Set<string>(writtenPagesFor(layout));
   for (const { page } of addedPages(settings)) keys.add(page);
-  return [...keys].flatMap((key) => {
+  const written = [...keys].flatMap((key) => {
     const page = resolveSitePage(settings, pages, conditionKey, key);
-    return page ? [{ key: page.key, title: page.title }] : [];
+    return page ? [{ key: page.key, title: page.title, kind: "written" as const }] : [];
   });
+  const settingsPages = settingsPagesFor(layout).flatMap((key) => {
+    const page = resolveSettingsPage(settings, pages, conditionKey, key);
+    return page ? [{ key: page.key, title: page.title, kind: "settings" as const }] : [];
+  });
+  return [...written, ...settingsPages];
 }

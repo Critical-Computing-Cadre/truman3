@@ -4,6 +4,9 @@ import path from "node:path";
 import {
   type Attachment,
   createRandom,
+  DEBRIEF_FILE,
+  DEFAULT_DEBRIEF,
+  defaultSettingsPage,
   defaultWrittenPage,
   featuresFor,
   freezePlatform,
@@ -12,14 +15,18 @@ import {
   PARTICIPANT_TAG,
   parseSitePageFile,
   pickFrom,
+  readSettingsPageFile,
   readSitePageFile,
   readVideoInfo,
   type StudyDefinition,
   type StudyIssue,
+  settingsPageFile,
+  settingsPagesFor,
   sitePageFile,
   videoLimitProblem,
   WRITTEN_PAGE_KEYS,
   type WrittenPageKey,
+  writeSettingsPageFile,
   writeSitePageFile,
   writtenPagesFor,
 } from "@truman3/core";
@@ -345,8 +352,10 @@ function attachmentsOf(
 
 /**
  * Copies the catalog's default site pages into a study that has them on (`sitePages`), so a saved
- * version holds every page it shows and never reads wording from code. A page the study wrote
- * itself is kept, with a title written in where it has none. Where the study sets `site.terms` or
+ * version holds every page it shows and never reads wording from code: the written pages, the
+ * settings pages, and the debrief paragraph that says the settings were part of the study. A
+ * page the study wrote itself, written or settings, is kept, with the default title written in where
+ * it has none; its own debrief is kept as it is. Where the study sets `site.terms` or
  * `site.privacy`, that file is the page, and no default is copied for it. A study without
  * `sitePages`, or with the `decor` feature off in every condition, comes back as it was.
  */
@@ -370,7 +379,19 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
   const pages = { ...study.pages };
   for (const [file, text] of Object.entries(study.pages)) {
     const parsed = parseSitePageFile(file);
-    if (!parsed) {
+    // The debrief has no title.
+    if (!parsed || parsed.key === "debrief") {
+      continue;
+    }
+    if (parsed.ext === "yaml") {
+      // A settings page of this kind of site, which the study wrote without a title, gets this
+      // kind of site's title for it, so the version doesn't read it from code later.
+      const read = readSettingsPageFile(text);
+      const key = settingsPagesFor(layout).find((each) => each === parsed.key);
+      if (key && "page" in read && read.page.title === null) {
+        const { title } = defaultSettingsPage(layout, key);
+        pages[file] = writeSettingsPageFile({ ...read.page, title });
+      }
       continue;
     }
     const page = readSitePageFile(text);
@@ -388,6 +409,11 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
       pages[file] = writeSitePageFile({ ...defaultWrittenPage(layout, key), hide: false });
     }
   }
+  for (const key of settingsPagesFor(layout)) {
+    const file = settingsPageFile(key);
+    pages[file] ??= writeSettingsPageFile(defaultSettingsPage(layout, key));
+  }
+  pages[DEBRIEF_FILE] ??= DEFAULT_DEBRIEF;
   return { ...study, pages };
 }
 
