@@ -69,7 +69,7 @@ groups:
 
 A participant who turned a setting off should learn that it changed nothing. So when a condition has a setting to change, Truman adds this paragraph:
 
-> Some settings on {site}, such as {settings}, were part of the study and didn't change what you saw.
+> Some settings on {site}, such as {settings}, were part of the study and didn't change anything on the site, for you or anyone else.
 
 `{settings}` is the titles of that condition's settings pages, such as "Notifications and Display". It goes at the end of the last `page` step after the feed. If there's none, it goes in the `exit` step's message, unless the exit redirects, which shows nothing. Saving a version copies the wording into `site-pages/debrief.md`. Reword it there, or in `site-pages/debrief.<condition>.md` for one condition.
 

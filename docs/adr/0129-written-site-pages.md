@@ -4,7 +4,7 @@
 
 The About, Help, Careers and similar controls on a study's site only showed a notice saying the page wasn't available, and recorded the press (`decor.pressed`). A study about trust in a platform, or one that wants a page a participant could read, had nothing to use. Terms and privacy could be written (ADR 67), but only as one file each for everyone.
 
-A researcher needs to write these pages, give a condition its own wording, and hide a page. A saved version has to stay the same for good (ADR 7), so a page's words can't depend on code that changes later.
+A researcher needs to write these pages, give a condition its own wording, and hide a page. A saved version has to stay the same for good (ADR 13), so a page's words can't depend on code that changes later.
 
 ## Decision
 
