@@ -105,18 +105,19 @@ m1,Blue bike,Lightly used,$40,bike.jpg,,"Rides well. New tires in May.",maya_r,
 m2,Desk lamp,,$12,,💡,Works fine.,,treatment
 ```
 
-- **`id`** is used once on a page. **`title`** is up to 80 characters, **`subtitle`** and **`badge`** up to 40, **`detail`** up to 600. At most 60 items a page.
+- **`id`** is used once on a page. **`title`** is up to 80 characters, **`subtitle`** and **`badge`** up to 40, **`emoji`** up to 32, **`detail`** up to 600. At most 60 of your own items a page.
 - **`badge`** is the price on a card, the length on a thumbnail, and the date on a list line.
 - **`picture`** is a file in `media/site-pages/`. Without one, **`emoji`** is shown, large, on a tile in the site's color.
 - **`actor`** is the username of the seller or creator, from the cast. Leave it empty for none.
 - **`condition`** is empty for every condition, or a `|`-separated list, as in `posts.csv`.
 - A missing picture or an unknown actor is an error naming the file and row. A condition that isn't in the study makes a warning, since no one would see the item.
 
-**Default items.** Each page has twelve generic, plainly made up default items, with an emoji and no picture. Saving a version copies them into every condition in which the page shows none of your own items, "by" members of the cast, in turn. If every condition has items of its own, none are copied. To have a condition see nothing, hide the page there.
+**Default items.** Each page has twelve generic, plainly made up default items, with an emoji and no picture. Saving a version copies all twelve into every condition in which the page shows none of your own items, "by" members of the cast who are in every condition and aren't moderators, in turn. If every condition has items of its own, none are copied. To have a condition see nothing, hide the page there.
 
 - Unchanged default copies (refs `default-1` to `default-12`) are worked out again at each save. An item you edit counts as your own. A change to only a default's seller or conditions isn't an edit and is undone at the next save, so change its ref or its words to keep it.
 - If a later release changes a default's wording, copies saved earlier become your own, as they were saved.
+- The export's `preview_items.csv` lists every version's items, so the `item` in `site_page.item_opened` and `site_page.action_pressed` can be looked up.
 
 A version saved before preview pages existed has no preview files, so its controls keep their old notice. A bundle (`pnpm study bundle`) carries a version's items in `study.json`, and not as CSVs.
 
-In the builder, the Site pages section lists each page as Default or Changed, and edits its words and items for all conditions or one. Items are added one at a time or uploaded as the CSV. The builder lists only your own items, not the unchanged defaults, and **Use the default items** removes yours. With a Claude key, **Draft items from the cover story** has an agent write twelve items, to read and edit before saving.
+In the builder, the Site pages section lists each page as Default or Changed, and edits its words and items for all conditions or one. Items are added one at a time or uploaded as the CSV. The builder lists only your own items, not the unchanged defaults, and **Use the default items** removes yours, after asking. The items sheet you download is only a header, so uploading it untouched keeps the defaults. With a Claude key, **Draft items from the cover story** has an agent write twelve items, to read and edit before saving.
