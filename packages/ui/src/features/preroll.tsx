@@ -63,7 +63,9 @@ export function PrerollPlayer() {
   const adWhy = useAdWhy();
   // The sheet explaining this ad is open: it waits, and so does its skip countdown.
   const sheetOpen = Boolean(preroll) && adWhy?.openKey === preroll?.ad.id;
-  const pausedForSheet = useRef(false);
+  // Whether it should be held for the sheet: set while the sheet is open, even before the ad has
+  // started, so an ad that starts while the sheet is open stops straight away.
+  const heldForSheet = useRef(false);
 
   useEffect(() => {
     const element = ref.current;
@@ -90,7 +92,16 @@ export function PrerollPlayer() {
       });
     };
     const listeners: [string, () => void][] = [
-      ["playing", () => meter.playing()],
+      [
+        "playing",
+        () => {
+          if (heldForSheet.current) {
+            element.pause();
+            return;
+          }
+          meter.playing();
+        },
+      ],
       ["pause", () => meter.paused(false)],
       ["timeupdate", () => setAt(element.currentTime)],
       ["loadedmetadata", () => setLength(element.duration)],
@@ -111,7 +122,8 @@ export function PrerollPlayer() {
     // With sound if the click that opened the page allows it, and without if not.
     element.play().catch((error: unknown) => {
       // Pausing for the sheet while it was still starting is not a reason to try again muted.
-      if (error instanceof DOMException && error.name === "AbortError") {
+      // Closing the sheet starts it.
+      if (heldForSheet.current && error instanceof DOMException && error.name === "AbortError") {
         return;
       }
       element.muted = true;
@@ -147,11 +159,13 @@ export function PrerollPlayer() {
     if (!element) {
       return;
     }
-    if (sheetOpen && !element.paused && !state.current.done) {
-      pausedForSheet.current = true;
-      element.pause();
-    } else if (!sheetOpen && pausedForSheet.current) {
-      pausedForSheet.current = false;
+    if (sheetOpen && !state.current.done) {
+      heldForSheet.current = true;
+      if (!element.paused) {
+        element.pause();
+      }
+    } else if (!sheetOpen && heldForSheet.current) {
+      heldForSheet.current = false;
       if (!state.current.done) {
         element.play().catch(() => {});
       }
