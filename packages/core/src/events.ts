@@ -2,6 +2,12 @@ import { z } from "zod";
 import { COMMENT_SORTS, FEED_SORTS } from "./orders.ts";
 import { MAX_SEARCH_LENGTH } from "./search.ts";
 
+/**
+ * As long as the words on a preview page's button can be in `site_page.action_pressed`. The app
+ * cuts longer ones, such as a label with a long site name filled in, so a press is still recorded.
+ */
+export const MAX_PRESSED_LABEL = 80;
+
 const empty = z.strictObject({});
 
 /**
@@ -70,7 +76,7 @@ export const eventPayloadSchemas = {
     page: z.string().max(80),
     item: z.string().max(200),
     action: z.number().int().min(0).max(1),
-    label: z.string().max(80),
+    label: z.string().max(MAX_PRESSED_LABEL),
   }),
   /**
    * They searched (the `search` feature). `tab` is the tab they were on, and the counts are how

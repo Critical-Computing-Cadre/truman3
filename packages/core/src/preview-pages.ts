@@ -1,5 +1,6 @@
 import { stringify } from "yaml";
 import { z } from "zod";
+import { MAX_PRESSED_LABEL } from "./events.ts";
 import { DECOR_ITEMS } from "./features/decor.ts";
 import type { LayoutKey } from "./features/templates.ts";
 import { type DefaultPreviewItem, PREVIEW_DEFAULT_ITEMS } from "./preview-defaults.ts";
@@ -301,7 +302,8 @@ export function isUnchangedDefaultItem(item: {
   detail?: string | null | undefined;
 }): boolean {
   if (!isPreviewPageKey(item.page)) return false;
-  const match = /^default-([1-9][0-9]*)$/.exec(item.ref);
+  // default-N, or default-N-2 and on when the study's own item has default-N (defaultItemsFor).
+  const match = /^default-([1-9][0-9]*)(-[2-9]|-[1-9][0-9]+)?$/.exec(item.ref);
   if (!match) return false;
   const original = PREVIEW_DEFAULT_ITEMS[item.page][Number(match[1]) - 1];
   if (!original) return false;
@@ -313,6 +315,69 @@ export function isUnchangedDefaultItem(item: {
     (item.emoji ?? null) === original.emoji &&
     (item.picture ?? null) === null
   );
+}
+
+/**
+ * The conditions that get a preview page's default items: each one that sees none of the study's
+ * own items on the page (R15). Unchanged copies of the defaults, as a draft opened from a version
+ * holds, aren't the study's own. Saving a version and the builder both go by this.
+ */
+export function conditionsWithDefaults(
+  items: readonly (Parameters<typeof isUnchangedDefaultItem>[0] & { conditions: string[] })[],
+  page: string,
+  conditions: readonly string[],
+): string[] {
+  const own = items.filter((item) => item.page === page && !isUnchangedDefaultItem(item));
+  return conditions.filter(
+    (condition) =>
+      !own.some((item) => item.conditions.length === 0 || item.conditions.includes(condition)),
+  );
+}
+
+/**
+ * The default items saving a version adds to a preview page: all of them, for the conditions that
+ * see none of the study's own (conditionsWithDefaults), or none when every condition sees some.
+ * Each is by a seller in turn, restarting on each page, or no one when there are none. Its ref is
+ * `default-N`, or, where the study's own item already has that ref (a default a researcher
+ * edited), `default-N-2` and on, since a page's refs are its items' ids. The same items give the
+ * same refs, so saving the same study again gives the same version.
+ */
+export function defaultItemsFor(
+  key: PreviewPageKey,
+  items: readonly PreviewItemDefinition[],
+  conditions: readonly string[],
+  sellers: readonly string[],
+): PreviewItemDefinition[] {
+  const without = conditionsWithDefaults(items, key, conditions);
+  if (without.length === 0) return [];
+  const taken = new Set(
+    items
+      .filter((item) => item.page === key && !isUnchangedDefaultItem(item))
+      .map(({ ref }) => ref),
+  );
+  return defaultPreviewItems(key).map((item, index) => {
+    let ref = `default-${index + 1}`;
+    for (let copy = 2; taken.has(ref); copy += 1) {
+      ref = `default-${index + 1}-${copy}`;
+    }
+    return {
+      page: key,
+      ref,
+      title: item.title,
+      subtitle: item.subtitle ?? null,
+      badge: item.badge ?? null,
+      picture: null,
+      emoji: item.emoji,
+      detail: item.detail ?? null,
+      actor: sellers.length > 0 ? (sellers[index % sellers.length] as string) : null,
+      conditions: without.length === conditions.length ? [] : without,
+    };
+  });
+}
+
+/** A button's words as `site_page.action_pressed` records them: cut to the most it takes. */
+export function pressedLabel(label: string): string {
+  return label.slice(0, MAX_PRESSED_LABEL);
 }
 
 /**

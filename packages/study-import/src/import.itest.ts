@@ -733,12 +733,16 @@ describe("written site pages", () => {
       const study = freezeSitePages(twoConditions(edited));
       const marketplace = marketplaceOf(study);
       expect(marketplace[0]).toMatchObject({ ref: "default-3", title: "A better bike" });
-      // Only b sees none of the study's own now, so the defaults are for b, except the one whose
-      // ref the edited item has kept, since a page's refs are its items' ids.
+      // Only b sees none of the study's own now, so b gets all twelve defaults. The edited item
+      // has kept default-3, and a page's refs are its items' ids, so b's third is default-3-2.
       expect(marketplace.slice(1).map(({ ref }) => ref)).toEqual(
-        [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `default-${n}`),
+        [1, 2, "3-2", 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `default-${n}`),
       );
       expect(marketplace.slice(1).every((item) => item.conditions.join() === "b")).toBe(true);
+      // Saving it again, as a draft opened from that version would, gives the same items.
+      expect(marketplaceOf(freezeSitePages(twoConditions(study.previewItems)))).toEqual(
+        marketplace,
+      );
     });
 
     it("a study with no cast gives default items no one", () => {

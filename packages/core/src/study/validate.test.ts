@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAYOUT_THEMES, TEMPLATES } from "../features/templates.ts";
+import { defaultPreviewItems } from "../preview-pages.ts";
 import { beatSchema } from "./beats.ts";
 import {
   civicOn,
@@ -1542,5 +1543,39 @@ describe("the settings debrief", () => {
     for (const each of cases) {
       expect(debriefError(study({ settings: each, pages }))).toEqual([]);
     }
+  });
+});
+
+describe("a preview page's items", () => {
+  const withSitePages = settings({ sitePages: true, flow: [{ step: "feed" }, { step: "exit" }] });
+  const own = (n: number) =>
+    Array.from({ length: n }, (_, index) => ({
+      page: "marketplace",
+      ref: `m${index + 1}`,
+      title: `Item ${index + 1}`,
+      emoji: "🚲",
+    }));
+  const copies = defaultPreviewItems("marketplace").map((item, index) => ({
+    ...item,
+    page: "marketplace",
+    ref: `default-${index + 1}`,
+  }));
+  const limit = (previewItems: object[]) =>
+    validateStudy(study({ settings: withSitePages, previewItems })).filter(({ message }) =>
+      message.includes("A preview page can have up to"),
+    );
+
+  it("can be up to 60 of the study's own, not counting unchanged copies of the defaults", () => {
+    expect(limit([...own(60), ...copies])).toEqual([]);
+  });
+
+  it("past 60 is an error, about the page's items file", () => {
+    expect(limit(own(61))).toEqual([
+      {
+        severity: "error",
+        file: "site-pages/marketplace.csv",
+        message: "The Marketplace page has 61 items. A preview page can have up to 60.",
+      },
+    ]);
   });
 });

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { eventPayloadSchemas } from "./events.ts";
 import { DECOR_ITEMS } from "./features/decor.ts";
 import { LAYOUT_KEYS } from "./features/templates.ts";
 import {
+  conditionsWithDefaults,
   DEFAULT_PREVIEW_BANNER,
+  defaultItemsFor,
   defaultPreviewItems,
   defaultPreviewPage,
   fillFeatureName,
@@ -12,6 +15,7 @@ import {
   PREVIEW_LOOK,
   PREVIEW_PAGE_KEYS,
   type PreviewPage,
+  pressedLabel,
   previewDraftRequest,
   previewItemsFile,
   previewPageFile,
@@ -267,6 +271,11 @@ describe("previewItemDefinitionSchema", () => {
     const study = studyDefinitionSchema.parse({ settings: settings(), actors: [], posts: [] });
     expect(study.previewItems).toEqual([]);
   });
+
+  it("takes an emoji as long as the builder does", () => {
+    expect(() => item({ ref: "m1", emoji: "🚲".repeat(16) })).not.toThrow();
+    expect(() => item({ ref: "m1", emoji: "x".repeat(33) })).toThrow();
+  });
 });
 
 describe("resolvePreviewPage", () => {
@@ -450,6 +459,89 @@ describe("isUnchangedDefaultItem", () => {
     expect(isUnchangedDefaultItem({ ...item, ref: "m1" })).toBe(false);
     expect(isUnchangedDefaultItem({ ...item, ref: "default-13" })).toBe(false);
     expect(isUnchangedDefaultItem({ ...item, page: "about" })).toBe(false);
+    expect(isUnchangedDefaultItem({ ...item, ref: "default-1-x" })).toBe(false);
+  });
+
+  it("is one given another ref because the study's own item has its usual one", () => {
+    expect(isUnchangedDefaultItem({ ...item, ref: "default-1-2" })).toBe(true);
+    expect(isUnchangedDefaultItem({ ...item, ref: "default-1-3" })).toBe(true);
+    expect(isUnchangedDefaultItem({ ...item, ref: "default-2-2" })).toBe(false);
+  });
+});
+
+describe("who gets a page's default items", () => {
+  const conditions = ["control", "treatment"];
+  const defaults = defaultPreviewItems("marketplace");
+  const copy = (index: number, extra: Partial<PreviewItemDefinition> = {}) =>
+    item({
+      ref: `default-${index + 1}`,
+      title: defaults[index]?.title ?? "",
+      subtitle: defaults[index]?.subtitle ?? null,
+      badge: defaults[index]?.badge ?? null,
+      emoji: defaults[index]?.emoji ?? null,
+      detail: defaults[index]?.detail ?? null,
+      ...extra,
+    });
+
+  it("is each condition that sees none of the study's own items on the page", () => {
+    expect(conditionsWithDefaults([], "marketplace", conditions)).toEqual(conditions);
+    const own = [
+      item({ ref: "m1", conditions: ["treatment"] }),
+      item({ ref: "v1", page: "video" }),
+    ];
+    expect(conditionsWithDefaults(own, "marketplace", conditions)).toEqual(["control"]);
+    expect(conditionsWithDefaults([item({ ref: "m1" })], "marketplace", conditions)).toEqual([]);
+    // Unchanged copies of the defaults aren't the study's own.
+    expect(conditionsWithDefaults([copy(0)], "marketplace", conditions)).toEqual(conditions);
+    expect(
+      conditionsWithDefaults([copy(0, { title: "Edited" })], "marketplace", conditions),
+    ).toEqual([]);
+  });
+
+  it("gives them all twelve, by the sellers in turn, for just those conditions", () => {
+    const own = [item({ ref: "m1", conditions: ["treatment"] })];
+    const added = defaultItemsFor("marketplace", own, conditions, ["ann", "bob"]);
+    expect(added).toHaveLength(12);
+    expect(added.map(({ ref }) => ref)).toEqual(defaults.map((_, index) => `default-${index + 1}`));
+    expect(added.map(({ actor }) => actor)).toEqual(
+      defaults.map((_, index) => (index % 2 === 0 ? "ann" : "bob")),
+    );
+    expect(added.every((each) => each.conditions.join() === "control")).toBe(true);
+    expect(added.every((each) => isUnchangedDefaultItem(each))).toBe(true);
+    // Every condition: no conditions listed. No one in the cast: no one.
+    const everywhere = defaultItemsFor("marketplace", [], conditions, []);
+    expect(everywhere.every((each) => each.conditions.length === 0 && each.actor === null)).toBe(
+      true,
+    );
+    expect(defaultItemsFor("marketplace", [item({ ref: "m1" })], conditions, [])).toEqual([]);
+  });
+
+  it("still gives all twelve when an edited default keeps its ref, under another ref", () => {
+    const edited = copy(2, { title: "A better bike", conditions: ["control"] });
+    const added = defaultItemsFor("marketplace", [edited], conditions, ["ann"]);
+    expect(added).toHaveLength(12);
+    expect(added[2]).toMatchObject({ ref: "default-3-2", title: defaults[2]?.title });
+    expect(added.every((each) => each.conditions.join() === "treatment")).toBe(true);
+    expect(new Set([edited, ...added].map(({ ref }) => ref)).size).toBe(13);
+    // The same items give the same refs again, so saving twice gives one version.
+    expect(defaultItemsFor("marketplace", [edited, ...added], conditions, ["ann"])).toEqual(added);
+  });
+});
+
+describe("pressedLabel", () => {
+  it("keeps a button's words as long as an event's label can be", () => {
+    expect(pressedLabel("Message seller")).toBe("Message seller");
+    // A label with a long site name filled in is still a press the API records.
+    const label = pressedLabel(`Ask ${"A very long site name ".repeat(10)}`);
+    expect(label).toHaveLength(80);
+    expect(
+      eventPayloadSchemas["site_page.action_pressed"].safeParse({
+        page: "marketplace",
+        item: "m1",
+        action: 0,
+        label,
+      }).success,
+    ).toBe(true);
   });
 });
 

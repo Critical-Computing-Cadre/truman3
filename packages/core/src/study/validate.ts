@@ -4,7 +4,9 @@ import { MAX_ATTACHMENTS } from "../feed.ts";
 import {
   defaultPreviewPage,
   isPreviewPageKey,
+  isUnchangedDefaultItem,
   MAX_PREVIEW_ITEMS,
+  previewItemsFile,
   previewPagesFor,
 } from "../preview-pages.ts";
 import { needsDebrief } from "../settings-pages.ts";
@@ -1839,13 +1841,19 @@ function checkPreviewItems(
       );
     }
   }
+  // Unchanged copies of the defaults, as a draft opened from a version holds, aren't counted:
+  // saving works them out again (R15), and they're never more than the defaults.
   for (const page of refs.keys()) {
-    const count = study.previewItems.filter((item) => item.page === page).length;
+    const count = study.previewItems.filter(
+      (item) => item.page === page && !isUnchangedDefaultItem(item),
+    ).length;
     if (count > MAX_PREVIEW_ITEMS) {
       const title = isPreviewPageKey(page) ? defaultPreviewPage(page).title : page;
-      error(
-        `The ${title} page has ${count} items. A preview page can have up to ${MAX_PREVIEW_ITEMS}.`,
-      );
+      issues.push({
+        severity: "error",
+        file: previewItemsFile(page),
+        message: `The ${title} page has ${count} items. A preview page can have up to ${MAX_PREVIEW_ITEMS}.`,
+      });
     }
   }
   return issues;

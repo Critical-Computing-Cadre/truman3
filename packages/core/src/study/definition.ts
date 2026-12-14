@@ -779,7 +779,7 @@ export const previewItemDefinitionSchema = z.object({
   badge: z.string().max(40).nullable().default(null),
   /** In media/site-pages. Without one, `emoji` is shown on a tile. */
   picture: z.string().nullable().default(null),
-  emoji: z.string().nullable().default(null),
+  emoji: z.string().max(32).nullable().default(null),
   detail: z.string().max(600).nullable().default(null),
   /** The seller or creator, by username. */
   actor: z.string().nullable().default(null),

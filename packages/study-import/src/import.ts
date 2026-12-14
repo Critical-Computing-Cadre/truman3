@@ -6,7 +6,7 @@ import {
   createRandom,
   DEBRIEF_FILE,
   DEFAULT_DEBRIEF,
-  defaultPreviewItems,
+  defaultItemsFor,
   defaultPreviewPage,
   defaultSettingsPage,
   defaultWrittenPage,
@@ -466,34 +466,7 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
       pages[file] = writePreviewPageFile({ ...page, banner });
     }
     // The defaults go to each condition that sees none of the study's own items on this page.
-    const ownHere = own.filter((item) => item.page === key);
-    const without = conditions.filter(
-      (condition) =>
-        !ownHere.some(
-          (item) => item.conditions.length === 0 || item.conditions.includes(condition),
-        ),
-    );
-    if (without.length === 0) {
-      continue;
-    }
-    // A default the study edited keeps its ref, which is its id on the page, so it isn't added twice.
-    const taken = new Set(ownHere.map(({ ref }) => ref));
-    defaultPreviewItems(key).forEach((item, index) => {
-      const ref = `default-${index + 1}`;
-      if (taken.has(ref)) return;
-      previewItems.push({
-        page: key,
-        ref,
-        title: item.title,
-        subtitle: item.subtitle ?? null,
-        badge: item.badge ?? null,
-        picture: null,
-        emoji: item.emoji,
-        detail: item.detail ?? null,
-        actor: sellers.length > 0 ? (sellers[index % sellers.length] as string) : null,
-        conditions: without.length === conditions.length ? [] : without,
-      });
-    });
+    previewItems.push(...defaultItemsFor(key, own, conditions, sellers));
   }
   return { ...study, pages, previewItems };
 }

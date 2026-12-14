@@ -1,4 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
+import { pressedLabel } from "@truman3/core";
 import { PreviewItemView, PreviewPageBody } from "@truman3/ui";
 import { useEffect, useRef } from "react";
 import type { PreviewSitePageData } from "../api.ts";
@@ -57,7 +58,8 @@ export function PreviewSitePage({
             onAction={(action, label) =>
               track({
                 type: "site_page.action_pressed",
-                payload: { page, item: opened.id, action, label },
+                // A label with a long site name filled in is cut, so the press is still recorded.
+                payload: { page, item: opened.id, action, label: pressedLabel(label) },
               })
             }
           />

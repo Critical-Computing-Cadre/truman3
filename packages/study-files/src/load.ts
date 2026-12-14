@@ -983,6 +983,7 @@ export function readStudyTables(
       tooLong("subtitle", 40);
       tooLong("badge", 40);
       tooLong("detail", 600);
+      tooLong("emoji", 32);
       tooLong("id", 200);
       if (!cells.id) {
         rowError(file, row, "This item has no id.");

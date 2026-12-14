@@ -1120,6 +1120,13 @@ describe("preview pages", () => {
       "site-pages/marketplace.csv": `${HEADER}m1,${"x".repeat(81)},,,,🚲,,,\n`,
     });
     expect(messages.join("\n")).toContain("site-pages/marketplace.csv:2");
+    // An emoji is as long as the builder takes, too.
+    expect(
+      messagesFor({
+        ...study,
+        "site-pages/marketplace.csv": `${HEADER}m1,Bike,,,,${"x".repeat(33)},,,\n`,
+      }),
+    ).toContain("site-pages/marketplace.csv:2 emoji can be up to 32 characters.");
   });
 
   it("reads a preview page's .yaml with its own schema", () => {

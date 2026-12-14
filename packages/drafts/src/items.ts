@@ -211,7 +211,7 @@ export const itemDataSchemas = {
     badge: z.string().max(40).optional(),
     /** A stored image. Without one, `emoji` is shown on a tile. */
     picture: z.string().optional(),
-    emoji: z.string().min(1).optional(),
+    emoji: z.string().min(1).max(32).optional(),
     detail: z.string().max(600).optional(),
     actorId: z.uuid().optional(),
     conditions: z.array(z.string()).default([]),
