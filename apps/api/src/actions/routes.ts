@@ -19,8 +19,10 @@ import {
   modLogEntrySchema,
   POST_TAGS,
   type PostTag,
+  type PreviewItemDefinition,
   platformStyleFor,
   pollOptionsProblem,
+  resolvePreviewPage,
   resolveSettingsPage,
   resolveSitePage,
   safeLink,
@@ -322,16 +324,33 @@ const settingSchema = z
     ]),
   );
 
+/** One sample item on a preview page. `id` is its ref, which events about it name. */
+const previewItemSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  subtitle: z.string().nullable(),
+  /** The price on a card, the length on a thumbnail, the date on a list line. */
+  badge: z.string().nullable(),
+  pictureUrl: z.string().nullable(),
+  /** Shown on a tile without a picture. */
+  emoji: z.string().nullable(),
+  detail: z.string().nullable(),
+  /** The seller or creator, someone in the cast, or null for no one. */
+  by: z
+    .object({ username: z.string(), name: z.string(), pictureUrl: z.string().nullable() })
+    .nullable(),
+});
+
 const sitePageRoute = createRoute({
   method: "get",
   path: "/site/{page}",
   summary:
-    "A page of the site as it is in their condition: a written one, such as About, Help, or its terms of service, or a settings one, such as Notifications",
+    "A page of the site as it is in their condition: a written one, such as About, Help, or its terms of service, a settings one, such as Notifications, or a preview one, such as Marketplace",
   request: { params: z.object({ page: keySchema }) },
   responses: {
     200: {
       description:
-        "A written page, with its title and its text in Markdown, or a settings page, with its groups of settings and each one's value: what they chose, or else its default",
+        "A written page, with its title and its text in Markdown, a settings page, with its groups of settings and each one's value: what they chose, or else its default, or a preview page, with its banner, its items' buttons and what they say, and the items that show in their condition",
       content: {
         "application/json": {
           schema: z.union([
@@ -349,6 +368,18 @@ const sitePageRoute = createRoute({
                 z.object({ title: z.string().nullable(), settings: z.array(settingSchema) }),
               ),
               values: z.record(z.string(), z.union([z.boolean(), z.string()])),
+            }),
+            z.object({
+              kind: z.literal("preview"),
+              key: z.string(),
+              title: z.string(),
+              look: z.enum(["cards", "thumbnails", "list"]),
+              banner: z.string().nullable(),
+              /** One or two button labels on an item's view. */
+              actions: z.array(z.string()),
+              /** What pressing a button says. */
+              notice: z.string(),
+              items: z.array(previewItemSchema),
             }),
           ]),
         },
@@ -2932,13 +2963,57 @@ export function createActionRoutes({
     return c.json({ ok: true as const }, 200);
   });
 
+  /** A preview page's items as the app shows them, with picture URLs and each one's seller. */
+  const previewItemsFor = async (context: ParticipantContext, items: PreviewItemDefinition[]) => {
+    const usernames = [...new Set(items.flatMap(({ actor }) => (actor === null ? [] : [actor])))];
+    const cast =
+      usernames.length === 0
+        ? []
+        : await db
+            .select({ username: schema.actors.username, profile: schema.actors.profile })
+            .from(schema.actors)
+            .where(
+              and(
+                eq(schema.actors.studyVersionId, context.studyVersionId),
+                isNull(schema.actors.worldId),
+                inArray(schema.actors.username, usernames),
+              ),
+            );
+    const by = new Map(
+      cast.map(({ username, profile }) => {
+        const fields = profile as ProfileFields;
+        return [
+          username,
+          {
+            username,
+            name: fields.name ?? username,
+            pictureUrl: pictureUrlOf(fields, context.conditionKey, mediaPublicUrl),
+          },
+        ];
+      }),
+    );
+    return items.map((item) => ({
+      id: item.ref,
+      title: item.title,
+      subtitle: item.subtitle,
+      badge: item.badge,
+      pictureUrl: item.picture ? mediaUrl(item.picture, mediaPublicUrl) : null,
+      emoji: item.emoji,
+      detail: item.detail,
+      by: (item.actor && by.get(item.actor)) || null,
+    }));
+  };
+
   app.openapi(sitePageRoute, async (c) => {
     const context = await participantFromRequest(c, db, clock());
     if (!context) {
       return c.json(pleaseSignIn, 401);
     }
     const [version] = await db
-      .select({ pages: schema.studyVersions.pages })
+      .select({
+        pages: schema.studyVersions.pages,
+        previewItems: schema.studyVersions.previewItems,
+      })
       .from(schema.studyVersions)
       .where(eq(schema.studyVersions.id, context.studyVersionId));
     const pages = (version?.pages ?? {}) as Record<string, string>;
@@ -2947,6 +3022,22 @@ export function createActionRoutes({
     const written = resolveSitePage(context.settings, pages, context.conditionKey, key);
     if (written) {
       return c.json({ kind: "written" as const, ...written }, 200);
+    }
+    const preview = resolvePreviewPage(
+      {
+        settings: context.settings,
+        pages,
+        previewItems: (version?.previewItems ?? []) as PreviewItemDefinition[],
+      },
+      context.conditionKey,
+      key,
+    );
+    if (preview) {
+      const { items, ...page } = preview;
+      return c.json(
+        { kind: "preview" as const, ...page, items: await previewItemsFor(context, items) },
+        200,
+      );
     }
     const page = resolveSettingsPage(context.settings, pages, context.conditionKey, key);
     if (!page) {

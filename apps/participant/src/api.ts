@@ -121,11 +121,17 @@ export interface FlowState {
     hasTerms: boolean;
     hasPrivacy: boolean;
     /**
-     * Every page they can open: written ones, such as About and Help, and settings pages, such as
-     * Notifications. Null when the study doesn't have site pages on, where hasTerms and hasPrivacy
-     * say all.
+     * Every page they can open: written ones, such as About and Help, settings pages, such as
+     * Notifications, and preview pages, such as Marketplace. Null when the study doesn't have site
+     * pages on, where hasTerms and hasPrivacy say all.
      */
-    pages: { key: string; title: string; kind: "written" | "settings" }[] | null;
+    pages: { key: string; title: string; kind: "written" | "settings" | "preview" }[] | null;
+    /**
+     * The preview pages this version has that are hidden in their condition, whose controls aren't
+     * drawn. A preview page in neither list is one the version has no file for, as in a version
+     * saved before preview pages, whose control still says it isn't available.
+     */
+    hiddenPages: string[];
     /** What the page for votes and residents is called, where the civic door is on (ADR 122). */
     community: string | null;
   };

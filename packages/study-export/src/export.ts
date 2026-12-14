@@ -2075,11 +2075,15 @@ const EVENT_NOTES: Record<string, string> = {
   "decor.pressed":
     "They pressed something that's only for show, such as Marketplace, or Help when the study has no written Help page. `key` names it, `label` is what it said, and `page` is where they were. All they saw was a note that it isn't available right now.",
   "site_page.opened":
-    "They opened a site page, a written one such as About or Help, or a settings one such as Notifications. `page` is its key, `kind` is `written` or `settings`, and `from` is what opened it: the key of the control they pressed, `settings` for the settings page, or `link` for a link on another page.",
+    "They opened a site page, a written one such as About or Help, a settings one such as Notifications, or a preview one such as Marketplace. `page` is its key, `kind` is `written`, `settings` or `preview`, and `from` is what opened it: the key of the control they pressed, `settings` for the settings page, or `link` for a link on another page.",
   "site_page.left":
-    "They left a site page. `page` is its key, `kind` is `written` or `settings`, `ms` is how long it was on screen with the tab in front (time with the tab hidden doesn't count), and `scrolled` is how far down it they got, from 0 (the top) to 1 (the end). It's missing when a phone closed the tab in the background before it could be sent.",
+    "They left a site page. `page` is its key, `kind` is `written`, `settings` or `preview`, `ms` is how long it was on screen with the tab in front (time with the tab hidden doesn't count), and `scrolled` is how far down it they got, from 0 (the top) to 1 (the end). It's missing when a phone closed the tab in the background before it could be sent.",
   "site_page.setting_changed":
     "They changed a setting on a settings page, such as a switch for notifications about likes. `page` is the page's key, `setting` the setting's, and `from` and `to` are what it was and what they chose: `true` or `false` for a switch, or the words of a choice. It's recorded only when the value changed, and the setting changes nothing else on the site.",
+  "site_page.item_opened":
+    "They opened an item on a preview page, such as something for sale on Marketplace, to see it on its own. `page` is the page's key, `item` is the item's ID (its `id` in the page's items file), and `position` is its place in the page's list as they saw it, from 0. Nothing on a preview page works, and pressing an item only shows it larger.",
+  "site_page.action_pressed":
+    "They pressed a button on a preview page's item, such as Message seller. `page` and `item` say which, `action` is which button, 0 for the first and 1 for the second, and `label` is the words it showed. All they saw was the page's note that it isn't open yet.",
   "search.submitted":
     "They searched. `query` is what they typed, `tab` is the tab they were on, and the counts are how many of each the search found, in all, whatever the tab showed. Each tab they switch to and each recent search they click is a new submission, so it's recorded again. Reloading or going back to a search isn't.",
   "search.result_opened":

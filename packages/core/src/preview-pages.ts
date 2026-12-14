@@ -253,3 +253,23 @@ export function resolvePreviewPage(
     ),
   };
 }
+
+/**
+ * The preview pages a version has a file for that a participant in a condition doesn't see: hidden
+ * there, or the decor feature off. The app takes a control that opens one of these away, as it does
+ * for a hidden written page. A page in neither this list nor `sitePagesFor`'s is one the version
+ * has no file for at all, as in a version saved before preview pages, so its control stays for show
+ * and still says it isn't available. Empty when the study doesn't have site pages on.
+ */
+export function hiddenPreviewPagesFor(
+  settings: StudySettings,
+  pages: Record<string, string>,
+  conditionKey: string,
+): PreviewPageKey[] {
+  if (!settings.sitePages) return [];
+  return previewPagesFor(layoutFor(settings)).filter(
+    (key) =>
+      (pages[previewPageFile(key, conditionKey)] ?? pages[previewPageFile(key)]) !== undefined &&
+      resolvePreviewPage({ settings, pages, previewItems: [] }, conditionKey, key) === null,
+  );
+}

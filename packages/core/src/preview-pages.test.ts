@@ -6,6 +6,7 @@ import {
   defaultPreviewItems,
   defaultPreviewPage,
   fillFeatureName,
+  hiddenPreviewPagesFor,
   isPreviewPageKey,
   PREVIEW_LOOK,
   PREVIEW_PAGE_KEYS,
@@ -362,5 +363,39 @@ describe("sitePagesFor", () => {
       { key: "about", title: "About Demo", kind: "written" },
       { key: "marketplace", title: "Marketplace", kind: "preview" },
     ]);
+  });
+});
+
+describe("hiddenPreviewPagesFor", () => {
+  const shown = writePreviewPageFile(defaultPreviewPage("marketplace"));
+
+  it("names a page the version has that's hidden in the condition, apart from one it hasn't at all", () => {
+    const files = {
+      "site-pages/marketplace.yaml": shown,
+      "site-pages/marketplace.treatment.yaml": "hide: true\n",
+      // No file for events: a version saved before preview pages, whose controls stay as they were.
+    };
+    expect(hiddenPreviewPagesFor(settings(), files, "treatment")).toEqual(["marketplace"]);
+    expect(hiddenPreviewPagesFor(settings(), files, "control")).toEqual([]);
+    expect(sitePagesFor(settings(), files, "control")?.map(({ key }) => key)).toEqual([
+      "marketplace",
+    ]);
+  });
+
+  it("names every page the version has where the decor feature is off", () => {
+    const noDecor = settings({
+      conditions: {
+        assignment: { method: "uniform" },
+        arms: [{ key: "control" }, { key: "treatment", platform: { features: { decor: false } } }],
+      },
+    });
+    const files = { "site-pages/marketplace.yaml": shown };
+    expect(hiddenPreviewPagesFor(noDecor, files, "treatment")).toEqual(["marketplace"]);
+    expect(hiddenPreviewPagesFor(noDecor, files, "control")).toEqual([]);
+  });
+
+  it("is empty without site pages", () => {
+    const files = { "site-pages/marketplace.yaml": "hide: true\n" };
+    expect(hiddenPreviewPagesFor(settings({ sitePages: false }), files, "control")).toEqual([]);
   });
 });
