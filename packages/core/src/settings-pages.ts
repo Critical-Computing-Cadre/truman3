@@ -768,7 +768,8 @@ function listInWords(items: string[]): string {
  * The paragraph that tells a participant the settings they could change were part of the study.
  * Null when the study's survey says so instead (`debriefInSurvey`), or the condition has no
  * settings page with a setting in it. `{site}` is the site's name, and `{settings}` the condition's
- * settings pages.
+ * settings pages. A version never reads default wording from code, so a version without a debrief
+ * file has none here either: saving copies DEFAULT_DEBRIEF into DEBRIEF_FILE, and checks for it.
  */
 export function debriefFor(
   settings: StudySettings,
@@ -778,9 +779,8 @@ export function debriefFor(
   if (settings.debriefInSurvey !== undefined) return null;
   const titles = changeableTitles(settings, pages, conditionKey);
   if (titles.length === 0) return null;
-  // A saved version always has DEBRIEF_FILE; the default is for one that somehow doesn't.
-  const file =
-    pages[sitePageFile("debrief", conditionKey)] ?? pages[DEBRIEF_FILE] ?? DEFAULT_DEBRIEF;
+  const file = pages[sitePageFile("debrief", conditionKey)] ?? pages[DEBRIEF_FILE];
+  if (file === undefined) return null;
   const text = readSitePageFile(file).text.trim();
   return fillSiteName(text, settings.site.name).split("{settings}").join(listInWords(titles));
 }

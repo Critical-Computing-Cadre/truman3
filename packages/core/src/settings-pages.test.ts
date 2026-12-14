@@ -334,6 +334,15 @@ describe("the debrief", () => {
     expect(debriefFor(settings(), own, "treatment")).toBe("On Demo: Notifications and Display.");
     expect(debriefFor(settings(), own, "control")).toContain("Some settings on Demo");
   });
+
+  it("never falls back to wording in code when the version has no debrief file", () => {
+    const { [DEBRIEF_FILE]: _, ...withoutDebrief } = pages;
+    expect(debriefFor(settings(), withoutDebrief, "control")).toBeNull();
+    // A condition's own file is enough on its own.
+    const own = { ...withoutDebrief, "site-pages/debrief.treatment.md": "On {site}." };
+    expect(debriefFor(settings(), own, "treatment")).toBe("On Demo.");
+    expect(debriefFor(settings(), own, "control")).toBeNull();
+  });
 });
 
 describe("needsDebrief", () => {
