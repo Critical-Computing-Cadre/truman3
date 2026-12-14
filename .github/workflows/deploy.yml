@@ -44,7 +44,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: arn:aws:iam::966038456825:role/truman3-staging-deploy
           aws-region: us-east-1
@@ -79,7 +79,7 @@ jobs:
           bash scripts/check-newest-deploy.sh "${{ github.sha }}" origin/main
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: arn:aws:iam::935902555319:role/truman3-production-deploy
           aws-region: us-east-1
