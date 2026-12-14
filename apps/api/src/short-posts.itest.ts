@@ -44,6 +44,7 @@ async function study({
   template = "shortPosts",
   notes = "",
   actors = ACTORS,
+  sitePages = false,
 }: {
   platform?: string;
   feed?: string;
@@ -53,6 +54,7 @@ async function study({
   template?: string;
   notes?: string;
   actors?: string;
+  sitePages?: boolean;
 } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "truman-short-"));
   dirs.push(dir);
@@ -63,6 +65,7 @@ schemaVersion: 1
 slug: ${slug}
 title: Short
 site: { name: Demo }
+${sitePages ? "sitePages: true" : ""}
 length: { days: 5 }
 entry: { idParam: PID, idLabel: ID, source: test }
 conditions:
@@ -700,6 +703,8 @@ ad2,Buy that,ann,Promoted,-4:00
     const { slug } = await study({
       posts:
         "id,body,actor,ad,adWhy,time\nad1,Buy this,ann,yes,Zephyr paid {site} to show this.,-5:00\nad2,Buy that,ann,Promoted,,-4:00\n",
+      // Sheets open only where the study has site pages, and so the ad-why page, on.
+      sitePages: true,
     });
     // The event is in the export, so the codebook explains it.
     const cookie = await join(slug);

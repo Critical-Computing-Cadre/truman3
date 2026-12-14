@@ -6,8 +6,8 @@ import type { FeedPost, FeedResponse } from "@truman3/core";
 import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
-import { importStudyFolder } from "@truman3/study-import";
-import { eq } from "drizzle-orm";
+import { importStudyFolder, launchVersion } from "@truman3/study-import";
+import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 
@@ -89,7 +89,7 @@ const call = (cookie: string, method: string, url: string, body?: object) =>
 type Flow = {
   features: Record<string, boolean>;
   prerolls: { ads: { id: string; why: string | null }[] } | null;
-  site: { pages: { key: string }[] | null; hiddenPages: string[] | null };
+  site: { pages: { key: string }[] | null; hiddenPages: string[] | null; adLabels: boolean };
 };
 const flowOf = async (cookie: string) =>
   (await (await call(cookie, "GET", "/me/flow")).json()) as Flow;
@@ -116,6 +116,56 @@ async function oneInEach(slug: string) {
     people[key] = cookie;
   }
   return people as { a: string; b: string; c: string };
+}
+
+type Version = typeof schema.studyVersions.$inferSelect;
+
+/**
+ * Launches a copy of the study's version with `change` made to it, as a version saved before this
+ * step would be. A saved version can't change, so this is a new one, with the same conditions,
+ * assignment counter and cast, saved directly.
+ */
+async function launchCopy(slug: string, change: (version: Version) => Partial<Version>) {
+  const db = database.db;
+  const [found] = await db.select().from(schema.studies).where(eq(schema.studies.slug, slug));
+  const [version] = await db
+    .select()
+    .from(schema.studyVersions)
+    .where(eq(schema.studyVersions.id, found?.liveVersionId as string));
+  if (!found || !version) throw new Error("No live version.");
+  const { id: _id, frozenAt: _frozenAt, ...rest } = version;
+  const [copy] = await db
+    .insert(schema.studyVersions)
+    .values({
+      ...rest,
+      ...change(version),
+      version: version.version + 1,
+      contentHash: `${rest.contentHash}-old`,
+    })
+    .returning();
+  const copyId = copy?.id as string;
+  const conditions = await db
+    .select()
+    .from(schema.conditions)
+    .where(eq(schema.conditions.studyVersionId, version.id));
+  await db
+    .insert(schema.conditions)
+    .values(
+      conditions.map(({ id: _, ...condition }) => ({ ...condition, studyVersionId: copyId })),
+    );
+  await db.insert(schema.assignmentCounters).values({ studyVersionId: copyId });
+  const cast = await db
+    .select()
+    .from(schema.actors)
+    .where(and(eq(schema.actors.studyVersionId, version.id), isNull(schema.actors.worldId)));
+  await db
+    .insert(schema.actors)
+    .values(cast.map(({ id: _, ...actor }) => ({ ...actor, studyVersionId: copyId })));
+  await db
+    .update(schema.studyVersions)
+    .set({ frozenAt: new Date() })
+    .where(eq(schema.studyVersions.id, copyId));
+  await launchVersion(db, found.id, copyId, "test");
 }
 
 const meta = () => ({ clientEventId: randomUUID(), occurredAt: new Date().toISOString() });
@@ -218,7 +268,7 @@ describe("why am I seeing this ad", () => {
     expect(
       await report(a, { payload: { ad: "organic", kind: "post" }, targetContentId: organic.id }),
     ).toEqual({ recorded: 0 });
-    // A post with no target is refused as a bad request, as the other targeted events are.
+    // A post with no target is skipped, as the other targeted events' are.
     const bad = await call(a, "POST", "/events", {
       events: [{ ...meta(), type: "ad.why_opened", payload: { ad: "own", kind: "post" } }],
     });
@@ -235,8 +285,51 @@ describe("why am I seeing this ad", () => {
     expect(await report(c, { payload: { ad: "nothing", kind: "preroll" } })).toEqual({
       recorded: 0,
     });
+    // c has `coffee`, but hides `ad-why`, so there's no control to open and nothing is recorded.
     expect(await report(c, { payload: { ad: "coffee", kind: "preroll" } })).toEqual({
+      recorded: 0,
+    });
+    expect(await report(a, { payload: { ad: "coffee", kind: "preroll" } })).toEqual({
       recorded: 1,
     });
+  });
+
+  it("skips an ad post's sheet opening where the condition hides the page", async () => {
+    const { c } = await oneInEach(await study());
+    const ad = byBody(await feedOf(c), "Own why") as FeedPost;
+    expect(ad.ad).toBe("Sponsored");
+    expect(
+      await report(c, { payload: { ad: "own", kind: "post" }, targetContentId: ad.id }),
+    ).toEqual({ recorded: 0 });
+  });
+
+  it("draws Video's new ad labels only for a version saved with the ad-why page", async () => {
+    const slug = await study();
+    const { a, c } = await oneInEach(slug);
+    // Even c, which hides the page, has the file for everyone, so the version is a new one.
+    expect((await flowOf(a)).site.adLabels).toBe(true);
+    expect((await flowOf(c)).site.adLabels).toBe(true);
+
+    // A version saved before this step has no ad-why file at all.
+    await launchCopy(slug, (version) => ({
+      pages: Object.fromEntries(
+        Object.entries(version.pages as Record<string, string>).filter(
+          ([file]) => !file.startsWith("site-pages/ad-why."),
+        ),
+      ),
+    }));
+    const old = await flowOf((await oneInEach(slug)).a);
+    expect(old.site.adLabels).toBe(false);
+    expect(old.site.pages).not.toBeNull();
+  });
+
+  it("draws no new ad labels where the study has site pages off", async () => {
+    const slug = await study();
+    await launchCopy(slug, (version) => ({
+      settings: { ...(version.settings as object), sitePages: false },
+    }));
+    const flow = await flowOf((await oneInEach(slug)).a);
+    expect(flow.site.pages).toBeNull();
+    expect(flow.site.adLabels).toBe(false);
   });
 });

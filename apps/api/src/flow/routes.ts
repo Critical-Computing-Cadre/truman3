@@ -16,6 +16,8 @@ import {
   maxPostLengthFor,
   platformFor,
   prerollsFor,
+  resolveSitePage,
+  sitePageFile,
   sitePagesFor,
   VIDEO_SOUNDS,
   worldsOnArrival,
@@ -147,6 +149,12 @@ const flowStateSchema = z.object({
      * before preview pages, whose control still says it isn't available. Empty without site pages.
      */
     hiddenPages: z.array(z.string()),
+    /**
+     * Whether Video and Short video draw a post's ad label (ADR 132). They didn't before ads could
+     * explain themselves, so only a version saved since then, which has the `ad-why` page's file
+     * for everyone even where a condition hides it, draws one. False without site pages.
+     */
+    adLabels: z.boolean(),
     /** What the page for votes and residents is called, where the civic door is on (ADR 122). */
     community: z.string().nullable(),
   }),
@@ -554,6 +562,8 @@ export function createFlowRoutes({
           hasPrivacy: Boolean(site.privacy && pages[site.privacy]),
           pages: sitePagesFor(context.settings, pages, context.conditionKey),
           hiddenPages: hiddenPreviewPagesFor(context.settings, pages, context.conditionKey),
+          adLabels:
+            Boolean(context.settings.sitePages) && pages[sitePageFile("ad-why")] !== undefined,
           community: civicOn(context.settings) ? communityPageName(context.settings) : null,
         },
       },
@@ -620,6 +630,19 @@ export function createFlowRoutes({
       conditionId: context.conditionId,
       actorId: context.actorId,
       source: "participant" as const,
+    };
+
+    // The version's pages, read the first time an event needs them.
+    let versionPages: Record<string, string> | null = null;
+    const pagesOfVersion = async () => {
+      if (versionPages === null) {
+        const [version] = await db
+          .select({ pages: schema.studyVersions.pages })
+          .from(schema.studyVersions)
+          .where(eq(schema.studyVersions.id, context.studyVersionId));
+        versionPages = (version?.pages ?? {}) as Record<string, string>;
+      }
+      return versionPages;
     };
 
     let recorded = 0;
@@ -701,7 +724,18 @@ export function createFlowRoutes({
         });
         recorded += stored ? 1 : 0;
       } else if (event.type === "ad.why_opened") {
-        // Only an ad they could see. A post's ref comes from the post, not from the browser.
+        // Only where the control is: the condition has the `ad-why` page (hiding it removes the
+        // control even from an ad with its own text), and only for an ad they could see. A post's
+        // ref comes from the post, not from the browser.
+        const page = resolveSitePage(
+          context.settings,
+          await pagesOfVersion(),
+          context.conditionKey,
+          "ad-why",
+        );
+        if (!page) {
+          continue;
+        }
         let payload = event.payload;
         if (event.payload.kind === "post") {
           const visible = event.targetContentId

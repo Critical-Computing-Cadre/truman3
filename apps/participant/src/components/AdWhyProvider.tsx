@@ -22,6 +22,7 @@ export function AdWhyProvider({ flow, children }: { flow: FlowState; children: R
   const value = useMemo(
     () => ({
       pageText,
+      adLabels: flow.site.adLabels,
       openKey: shown?.key ?? null,
       open: (target: AdWhyTarget) => {
         setShown(target);
@@ -32,7 +33,7 @@ export function AdWhyProvider({ flow, children }: { flow: FlowState; children: R
         });
       },
     }),
-    [pageText, shown],
+    [pageText, flow.site.adLabels, shown],
   );
 
   if (!pages) {

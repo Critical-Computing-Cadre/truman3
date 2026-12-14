@@ -134,6 +134,11 @@ export interface FlowState {
      * saved before preview pages, whose control still says it isn't available.
      */
     hiddenPages: string[];
+    /**
+     * Whether Video and Short video draw a post's ad label: only in a version saved since ads could
+     * explain themselves (ADR 132). False without site pages.
+     */
+    adLabels: boolean;
     /** What the page for votes and residents is called, where the civic door is on (ADR 122). */
     community: string | null;
   };

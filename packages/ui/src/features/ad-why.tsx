@@ -1,5 +1,5 @@
 import type { FeedPost } from "@truman3/core";
-import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useRef } from "react";
 
 /** The ad whose sheet is wanted: a post's ad or a pre-roll, with what the sheet says. */
 export interface AdWhyTarget {
@@ -23,6 +23,11 @@ export interface AdWhy {
    * explains an ad, even one with text of its own.
    */
   pageText: string | null;
+  /**
+   * Whether Video and Short video draw a post's ad label: only in a version saved since ads could
+   * explain themselves, so a running study's look doesn't change under its participants.
+   */
+  adLabels: boolean;
   /** Opens the sheet for an ad. */
   open: (target: AdWhyTarget) => void;
   /** Which ad's sheet is open now, if any. A pre-roll waits while its own is. */
@@ -62,6 +67,7 @@ export function AdLabel({
   className?: string;
 }) {
   const chip = className || "rounded bg-amber-100 px-1.5 py-0.5 text-amber-900";
+  const describedBy = useId();
   if (why === null) {
     return (
       <span data-testid="ad-label" className={chip}>
@@ -70,19 +76,26 @@ export function AdLabel({
     );
   }
   return (
-    <button
-      type="button"
-      data-testid="ad-label"
-      data-advertiser={advertiser}
-      aria-haspopup="dialog"
-      // The little i after it is drawn by CSS, and would otherwise be read as part of the name.
-      aria-label={label}
-      title="Why am I seeing this ad?"
-      onClick={onOpen}
-      className={`${chip} cursor-pointer after:ml-1 after:content-['ⓘ']`}
-    >
-      {label}
-    </button>
+    <>
+      <button
+        type="button"
+        data-testid="ad-label"
+        data-advertiser={advertiser}
+        aria-haspopup="dialog"
+        // The little i after it is drawn by CSS, and would otherwise be read as part of the name.
+        aria-label={label}
+        // What pressing it does, read after its name. `title` alone isn't read everywhere.
+        aria-describedby={describedBy}
+        title="Why am I seeing this ad?"
+        onClick={onOpen}
+        className={`${chip} cursor-pointer after:ml-1 after:content-['ⓘ']`}
+      >
+        {label}
+      </button>
+      <span id={describedBy} hidden>
+        Why am I seeing this ad?
+      </span>
+    </>
   );
 }
 
@@ -113,9 +126,12 @@ export function PostAdLabel({ post, className }: { post: FeedPost; className?: s
   );
 }
 
-/** A post's ad label on a layout that only shows one where the study has site pages on. */
+/**
+ * A post's ad label on a layout that didn't draw one before ads could explain themselves (Video and
+ * Short video): only where the study has site pages on and its version was saved since then.
+ */
 export function SitePagesAdLabel({ post }: { post: FeedPost }) {
-  return useAdWhy() && post.ad ? (
+  return useAdWhy()?.adLabels && post.ad ? (
     <span className="inline-flex text-xs font-medium">
       <PostAdLabel post={post} />
     </span>

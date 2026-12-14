@@ -1,7 +1,15 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { FeedPost } from "@truman3/core";
 import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { AdLabel, AdWhySheet } from "./ad-why.tsx";
+import {
+  AdLabel,
+  type AdWhy,
+  AdWhyContext,
+  AdWhySheet,
+  SitePagesAdLabel,
+  whyFor,
+} from "./ad-why.tsx";
 
 afterEach(cleanup);
 
@@ -31,6 +39,86 @@ describe("the ad label", () => {
     render(<AdLabel label="Sponsored" why="Because." advertiser="Acme" onOpen={() => opened++} />);
     fireEvent.click(screen.getByRole("button", { name: "Sponsored" }));
     expect(opened).toBe(1);
+  });
+
+  it("says what pressing it does, and still reads as its label", () => {
+    render(<AdLabel label="Sponsored" why="Because." advertiser="Acme" onOpen={() => {}} />);
+    const label = screen.getByRole("button", {
+      name: "Sponsored",
+      description: "Why am I seeing this ad?",
+    });
+    expect(label.textContent).toBe("Sponsored");
+    // Said by a description of its own, not only by `title`, which touch screens never show and
+    // some screen readers don't read.
+    const described = document.getElementById(label.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toBe("Why am I seeing this ad?");
+  });
+});
+
+const adWhy = (pageText: string | null, adLabels = true): AdWhy => ({
+  pageText,
+  adLabels,
+  open: () => {},
+  openKey: null,
+});
+
+describe("what explains an ad", () => {
+  it("is nothing without the page, even for an ad with its own text", () => {
+    expect(whyFor(adWhy(null), "Acme paid for this.")).toBeNull();
+    expect(whyFor(null, "Acme paid for this.")).toBeNull();
+  });
+
+  it("is the ad's own text where the page is there", () => {
+    expect(whyFor(adWhy("Businesses pay."), "Acme paid for this.")).toBe("Acme paid for this.");
+  });
+
+  it("is the page's text for an ad with none of its own", () => {
+    expect(whyFor(adWhy("Businesses pay."), undefined)).toBe("Businesses pay.");
+    expect(whyFor(adWhy("Businesses pay."), null)).toBe("Businesses pay.");
+  });
+
+  it("is nothing with neither", () => {
+    expect(whyFor(adWhy(null), undefined)).toBeNull();
+  });
+});
+
+const AD: FeedPost = {
+  id: "p1",
+  author: { username: "acme", name: "Acme", pictureUrl: null, isViewer: false },
+  body: "Buy",
+  attachments: [],
+  at: new Date().toISOString(),
+  likes: 0,
+  liked: false,
+  ups: 0,
+  downs: 0,
+  vote: null,
+  flagged: false,
+  commentCount: 0,
+  comments: [],
+  ad: "Sponsored",
+};
+
+describe("the ad label on Video and Short video", () => {
+  it("isn't drawn in a version saved before ads could explain themselves", () => {
+    render(
+      <AdWhyContext.Provider value={adWhy("Businesses pay.", false)}>
+        <SitePagesAdLabel post={AD} />
+      </AdWhyContext.Provider>,
+    );
+    expect(screen.queryByTestId("ad-label")).toBeNull();
+  });
+
+  it("is drawn in one saved since, and isn't drawn without site pages", () => {
+    render(
+      <AdWhyContext.Provider value={adWhy("Businesses pay.")}>
+        <SitePagesAdLabel post={AD} />
+      </AdWhyContext.Provider>,
+    );
+    expect(screen.getByRole("button", { name: "Sponsored" })).toBeTruthy();
+    cleanup();
+    render(<SitePagesAdLabel post={AD} />);
+    expect(screen.queryByTestId("ad-label")).toBeNull();
   });
 });
 

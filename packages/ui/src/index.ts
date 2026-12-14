@@ -21,6 +21,8 @@ export {
   AdWhyContext,
   AdWhySheet,
   type AdWhyTarget,
+  PostAdLabel,
+  SitePagesAdLabel,
 } from "./features/ad-why.tsx";
 export {
   type CommunityVote,
