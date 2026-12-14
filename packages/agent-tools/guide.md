@@ -20,6 +20,9 @@ A study is a **draft** while it's being written, and a **version** once it's sav
 - **Items:** the cast (kind `actor`), posts, comments, spaces, and moderation (removals, labels, bans, answers to flags and reports, automatic rules).
   - Each has a time, in hours:minutes from when a participant starts, and can be limited to conditions.
   - What an agent adds is marked as generated, so a methods section can say so.
+- **Preview pages:** with `sitePages` on, Marketplace, Video, Events and eight more controls open a page of sample items (ADR 131). Add an item with `add_item`, kind `previewItem`, with `page` (such as `marketplace`) and a `title`. It can have a `subtitle`, a `badge` (the price, length or date), a `picture`, an `emoji` (shown when there's no picture), `detail`, an `actorId` for the seller or creator, and `conditions`. Empty fields are left out.
+  - A page that shows none of the study's own items in a condition gets twelve default items there, copied at each save, with refs `default-1` to `default-12`. Don't edit a default's seller or conditions alone: an item whose ref starts `default-` and still equals its default is thrown away and worked out again at the next save. To keep such a change, give the item its own ref or change its words.
+  - To make a condition see nothing on a page, hide the page there. Don't use default refs for your own items.
 - **Pages:** files kept as written.
   - `beats.yaml` is what the cast does in response to each participant. See `docs/guides/writing-beats.md`.
   - `scenarios.yaml` holds tests: a made-up participant does things at set times, and the study says what should have happened. With shared worlds, a scenario can name several participants, with `participants` and `as`. See `docs/guides/testing-studies.md`.
