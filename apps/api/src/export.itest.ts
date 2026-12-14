@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { FeedResponse } from "@truman3/core";
@@ -333,5 +333,105 @@ describe("exportStudy", () => {
     ]) {
       expect(codebook).toContain(file);
     }
+  });
+});
+
+describe("exportStudy site settings", () => {
+  /** A study with settings pages, saved with a page after the feed, which is where the debrief goes. */
+  async function settingsStudy(slug: string, sitePages: boolean) {
+    const dir = tempDir();
+    const files: Record<string, string> = {
+      "study.yaml": `
+schemaVersion: 1
+slug: ${slug}
+title: Settings export
+site: { name: Demo }
+${sitePages ? "sitePages: true" : ""}
+length: { days: 2 }
+entry: { idParam: PID, idLabel: ID, source: test }
+conditions:
+  assignment: { method: blocked, blockSize: 2 }
+  arms: [{ key: a }, { key: b }]
+platform: { style: mixed, layout: short-posts }
+media: { baseUrl: "https://cdn.example.com/m" }
+flow: [{ step: feed, finishAfterMinutes: 0 }, { step: page, page: pages/thanks.md }, { step: exit }]
+`,
+      "pages/thanks.md": "Thanks for taking part.",
+      "actors.csv": "username,name\nann,Ann\n",
+      "posts.csv": "id,body,actor,time\np1,hello,ann,-1:00\n",
+    };
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      writeFileSync(path.join(dir, name), text);
+    }
+    const result = await importStudyFolder(database.db, storage, dir, { launch: true });
+    if (result.status === "failed") {
+      throw new Error(result.issues.map((issue) => issue.message).join("\n"));
+    }
+  }
+
+  async function join(slug: string, externalId: string) {
+    const response = await app.request(`/studies/${slug}/enter`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ externalId }),
+    });
+    const cookie = (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const [row] = await database.db
+      .select({ id: schema.participants.id })
+      .from(schema.participants)
+      .where(eq(schema.participants.externalId, externalId));
+    return { cookie, id: row!.id };
+  }
+
+  async function exportedFrom(slug: string) {
+    const folder = path.join(tempDir(), "out");
+    await exportStudy(database.db, slug, folder);
+    return {
+      folder,
+      read: (name: string): Row[] =>
+        parse(readFileSync(path.join(folder, name), "utf8"), { columns: true }),
+      codebook: readFileSync(path.join(folder, "codebook.md"), "utf8"),
+    };
+  }
+
+  it("final settings include defaults nobody changed", async () => {
+    const slug = "export-settings";
+    await settingsStudy(slug, true);
+    const changer = await join(slug, "SETTINGS-ONE");
+    const other = await join(slug, "SETTINGS-TWO");
+    const response = await app.request("/site/notifications/settings/likes", {
+      method: "PUT",
+      headers: { "content-type": "application/json", cookie: changer.cookie },
+      body: JSON.stringify({ value: false }),
+    });
+    expect(response.status).toBe(204);
+
+    const { read, codebook } = await exportedFrom(slug);
+    const rows = read("site_settings.csv");
+
+    const likes = (id: string) =>
+      rows.find(
+        (row) => row.participant === id && row.page === "notifications" && row.setting === "likes",
+      )!;
+    expect(likes(changer.id)).toMatchObject({ value: "false", changed: "true" });
+    expect(likes(changer.id).changed_at).not.toBe("");
+    expect(likes(other.id)).toMatchObject({ value: "true", changed: "false", changed_at: "" });
+    // Every participant has a row for every setting on every page their condition had.
+    const own = rows.filter((row) => row.participant === other.id);
+    expect(own.length).toBeGreaterThan(5);
+    expect(new Set(own.map((row) => row.page))).toContain("privacy-safety");
+    expect(rows.filter((row) => row.participant === changer.id)).toHaveLength(own.length);
+    expect(codebook).toContain("site_settings.csv");
+    expect(codebook).toContain("site_page.setting_changed");
+  });
+
+  it("writes no settings file when the study has no settings pages", async () => {
+    const slug = "export-no-settings";
+    await settingsStudy(slug, false);
+    await join(slug, "SETTINGS-THREE");
+
+    const { folder } = await exportedFrom(slug);
+    expect(existsSync(path.join(folder, "site_settings.csv"))).toBe(false);
   });
 });

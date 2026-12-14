@@ -9,7 +9,10 @@ import {
   layoutFor,
   PARTICIPANT_TAG,
   type QuestionAnswer,
+  resolveSettingsPage,
   type StudySettings,
+  settingsPagesFor,
+  settingValueValid,
   studySettingsSchema,
   TEMPLATES,
 } from "@truman3/core";
@@ -1108,6 +1111,62 @@ export async function exportStudy(
     ),
   );
 
+  // Each participant's final settings: every setting on the settings pages their condition had,
+  // with the default for any they never changed. Only when the study has settings pages at all.
+  const settingsRows: Record<string, unknown>[] = [];
+  let hasSettingsPages = false;
+  const choices = participantIds.length
+    ? await db
+        .select()
+        .from(schema.siteSettingChoices)
+        .where(inArray(schema.siteSettingChoices.participantId, participantIds))
+    : [];
+  for (const participant of participants) {
+    const assignment = assignments.findLast((a) => a.participantId === participant.id);
+    const condition = assignment ? conditionById.get(assignment.conditionId) : undefined;
+    const version = assignment && versions.find(({ id }) => id === assignment.studyVersionId);
+    if (!condition || !version) {
+      continue;
+    }
+    const settings = studySettingsSchema.parse(version.settings);
+    const pages = version.pages as Record<string, string>;
+    for (const key of settingsPagesFor(layoutFor(settings))) {
+      const page = resolveSettingsPage(settings, pages, condition.key, key);
+      if (!page) {
+        continue;
+      }
+      hasSettingsPages = true;
+      for (const setting of page.groups.flatMap((group) => group.settings)) {
+        const chosen = choices.find(
+          (choice) =>
+            choice.participantId === participant.id &&
+            choice.page === key &&
+            choice.setting === setting.key,
+        );
+        const valid = chosen !== undefined && settingValueValid(setting, chosen.value);
+        settingsRows.push({
+          participant: participant.id,
+          condition: condition.key,
+          page: key,
+          setting: setting.key,
+          value: String(valid ? chosen.value : setting.default),
+          changed: String(valid),
+          changed_at: valid ? iso(chosen.changedAt) : "",
+        });
+      }
+    }
+  }
+  if (hasSettingsPages) {
+    files.push(
+      writeCsv(
+        folder,
+        "site_settings.csv",
+        ["participant", "condition", "page", "setting", "value", "changed", "changed_at"],
+        settingsRows,
+      ),
+    );
+  }
+
   files.push(
     writeCsv(
       folder,
@@ -1487,6 +1546,23 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "Their world. In a shared world, everyone with the same world_id was together, and saw each other",
     ],
     ["reached_flow_step", "Which flow step they completed up to, counting from 0"],
+  ],
+  "site_settings.csv": [
+    [
+      "participant",
+      "This participant's ID. One row for each setting on each settings page their condition had, such as Notifications, so a setting they never touched is listed with its default. Only present if the study has settings pages",
+    ],
+    ["condition", "Their condition"],
+    ["page, setting", "The settings page's key and the setting's key on it"],
+    [
+      "value",
+      "What the setting was at the end: true or false for a switch, or the words of a choice. The default if they never changed it",
+    ],
+    ["changed", "true if they changed it, false if this is the default"],
+    [
+      "changed_at",
+      "When they last changed it. Empty if they didn't. Every change is in events.csv as site_page.setting_changed",
+    ],
   ],
   "summary.csv": [
     ["content_liked, content_flagged", "What was still liked or flagged at the end, after undoing"],
