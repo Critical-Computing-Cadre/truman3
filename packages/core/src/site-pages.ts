@@ -1,5 +1,6 @@
+import { conditionHasAds } from "./ads.ts";
 import { DECOR_ITEMS } from "./features/decor.ts";
-import type { LayoutKey } from "./features/templates.ts";
+import { LAYOUT_KEYS, type LayoutKey } from "./features/templates.ts";
 import { type PreviewPageKey, previewPagesFor, resolvePreviewPage } from "./preview-pages.ts";
 import { resolveSettingsPage, settingsPagesFor } from "./settings-pages.ts";
 import type { StudySettings } from "./study/definition.ts";
@@ -20,6 +21,7 @@ export const WRITTEN_PAGE_KEYS = [
   "accessibility",
   "advertising",
   "ad-choices",
+  "ad-why",
   "cookies",
   "safety",
   "creators",
@@ -41,9 +43,13 @@ export interface SitePageFile {
 /** The pages every kind of site has, whether or not one of its controls opens them. */
 const EVERY_LAYOUT: readonly WrittenPageKey[] = ["about", "help", "terms", "privacy"];
 
+/** The kinds of site that can show an ad: every one but Live, which has no posts and no pre-rolls. */
+export const AD_LAYOUTS: readonly LayoutKey[] = LAYOUT_KEYS.filter((layout) => layout !== "live");
+
 /** Every page a control in this kind of site opens, plus the ones every site has. */
 export function writtenPagesFor(layout: LayoutKey): WrittenPageKey[] {
   const named = new Set<string>(EVERY_LAYOUT);
+  if (AD_LAYOUTS.includes(layout)) named.add("ad-why");
   for (const item of DECOR_ITEMS[layout]) {
     if (item.page) named.add(item.page);
   }
@@ -114,6 +120,10 @@ const GENERIC: Record<Exclude<WrittenPageKey, "about" | "help">, Page> = {
   "ad-choices": {
     title: "Ad choices",
     text: "Ads should always be easy to tell apart from everything else.\n\nIf you have a question about an ad, write to us.",
+  },
+  "ad-why": {
+    title: "Why am I seeing this ad?",
+    text: "Businesses pay {site} to show ads, and that helps keep {site} free. You can choose topics you'd like to see fewer ads about in Ad preferences.",
   },
   cookies: {
     title: "Cookies",
@@ -268,6 +278,7 @@ export function resolveSitePage(
   const written = (WRITTEN_PAGE_KEYS as readonly string[]).includes(key);
   const added = addedPages(settings).find(({ page }) => page === key);
   if (!written && !added) return null;
+  if (key === "ad-why" && !conditionHasAds(settings, conditionKey)) return null;
 
   const file = pages[sitePageFile(key, conditionKey)] ?? pages[sitePageFile(key)];
   if (file === undefined) return null;

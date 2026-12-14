@@ -1579,3 +1579,26 @@ describe("a preview page's items", () => {
     ]);
   });
 });
+
+describe("an ad's why text", () => {
+  const post = { ref: "p1", body: "hi", actor: "ann", timeMs: 0 };
+  it("is 500 characters at most", () => {
+    const parse = (adWhy: string) =>
+      studyDefinitionSchema.safeParse({
+        settings: settings(),
+        actors: [{ username: "ann", name: "Ann" }],
+        posts: [{ ...post, ad: "Sponsored", adWhy }],
+      }).success;
+    expect(parse("a".repeat(500))).toBe(true);
+    expect(parse("a".repeat(501))).toBe(false);
+  });
+
+  it("is an error on a post that isn't an ad, naming the post", () => {
+    const found = validateStudy(study({ posts: [{ ...post, adWhy: "Because." }] }));
+    expect(found).toContainEqual(
+      expect.objectContaining({ severity: "error", message: expect.stringContaining('"p1"') }),
+    );
+    const fine = validateStudy(study({ posts: [{ ...post, ad: "Sponsored", adWhy: "Because." }] }));
+    expect(fine.some((issue) => issue.message.includes("why"))).toBe(false);
+  });
+});

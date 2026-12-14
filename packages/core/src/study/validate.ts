@@ -55,6 +55,15 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   const { settings } = study;
   const armKeys = new Set(settings.conditions.arms.map((arm) => arm.key));
 
+  // A post's own "why am I seeing this ad" text is for an ad (ADR 132).
+  for (const post of study.posts) {
+    if (post.adWhy !== undefined && !post.ad) {
+      error(
+        `Post "${post.ref}" has adWhy, but isn't an ad. Give it an ad label, or take adWhy out.`,
+      );
+    }
+  }
+
   // Pre-roll ads (ADR 97).
   const prerolls = settings.platform.prerolls;
   if (prerolls) {

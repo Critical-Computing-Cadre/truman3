@@ -1,5 +1,6 @@
 import { stringify } from "yaml";
 import { z } from "zod";
+import { conditionHasAds } from "./ads.ts";
 import type { LayoutKey } from "./features/templates.ts";
 import { fillSiteName, readSitePageFile, sitePageFile } from "./site-pages.ts";
 import { keySchema, type StudySettings } from "./study/definition.ts";
@@ -26,6 +27,7 @@ export const SETTINGS_PAGE_KEYS = [
   "feed-preferences",
   "chat-settings",
   "playback",
+  "ad-preferences",
 ] as const;
 
 export type SettingsPageKey = (typeof SETTINGS_PAGE_KEYS)[number];
@@ -62,21 +64,26 @@ export const SETTINGS_LAYOUT: Record<LayoutKey, SettingsLayout> = {
     title: "Settings & privacy",
     sections: [
       { heading: "Audience and visibility", pages: ["audience"] },
-      { heading: "Your activity", pages: ["activity"] },
+      { heading: "Your activity", pages: ["activity", "ad-preferences"] },
       { heading: "Notifications", pages: ["notifications"] },
       { heading: "Preferences", pages: ["display", "language"] },
     ],
   },
   "short-posts": {
     title: "Settings",
-    sections: [{ heading: null, pages: ["account", "privacy-safety", "notifications", "display"] }],
+    sections: [
+      {
+        heading: null,
+        pages: ["account", "privacy-safety", "notifications", "display", "ad-preferences"],
+      },
+    ],
   },
   photo: {
     title: "Settings and activity",
     sections: [
       { heading: "Who can see your content", pages: ["account-privacy", "close-friends"] },
       { heading: "How others can interact with you", pages: ["hidden-words"] },
-      { heading: "How you use {site}", pages: ["notifications"] },
+      { heading: "How you use {site}", pages: ["notifications", "ad-preferences"] },
     ],
   },
   forum: {
@@ -84,7 +91,7 @@ export const SETTINGS_LAYOUT: Record<LayoutKey, SettingsLayout> = {
     sections: [
       { heading: "Account", pages: ["account"] },
       { heading: "Preferences", pages: ["feed-preferences", "notifications"] },
-      { heading: "Privacy", pages: ["privacy-safety"] },
+      { heading: "Privacy", pages: ["privacy-safety", "ad-preferences"] },
     ],
   },
   live: {
@@ -97,13 +104,19 @@ export const SETTINGS_LAYOUT: Record<LayoutKey, SettingsLayout> = {
     title: "Settings and privacy",
     sections: [
       { heading: "Account", pages: ["account", "account-privacy"] },
-      { heading: "Content and display", pages: ["notifications", "feed-preferences", "display"] },
+      {
+        heading: "Content and display",
+        pages: ["notifications", "feed-preferences", "display", "ad-preferences"],
+      },
     ],
   },
   video: {
     title: "Settings",
     sections: [
-      { heading: null, pages: ["account", "notifications", "playback", "privacy-safety"] },
+      {
+        heading: null,
+        pages: ["account", "notifications", "playback", "privacy-safety", "ad-preferences"],
+      },
     ],
   },
 };
@@ -490,6 +503,21 @@ const GENERIC: Record<Exclude<SettingsPageKey, "notifications">, SettingsPage> =
       ],
     ],
   ]),
+  "ad-preferences": page("Ad preferences", [
+    [
+      "Topics",
+      [
+        on("food-and-drink", "Food and drink"),
+        on("travel", "Travel"),
+        on("fitness", "Fitness"),
+        on("games", "Games"),
+        on("fashion", "Fashion"),
+        on("home-and-garden", "Home and garden"),
+        on("music", "Music"),
+        on("technology", "Technology"),
+      ],
+    ],
+  ]),
   "privacy-safety": page("Privacy and safety", [
     [
       "Messages",
@@ -699,6 +727,7 @@ export function resolveSettingsPage(
   const layout = layoutFor(settings);
   const known = settingsPagesFor(layout).find((page) => page === key);
   if (!known) return null;
+  if (known === "ad-preferences" && !conditionHasAds(settings, conditionKey)) return null;
 
   const file = pages[settingsPageFile(key, conditionKey)] ?? pages[settingsPageFile(key)];
   if (file === undefined) return null;
