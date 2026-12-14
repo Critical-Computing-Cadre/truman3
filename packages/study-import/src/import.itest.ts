@@ -6,6 +6,7 @@ import {
   DEFAULT_DEBRIEF,
   defaultSettingsPage,
   defaultWrittenPage,
+  readSettingsPageFile,
   settingsPageFile,
   settingsPagesFor,
   sitePageFile,
@@ -386,6 +387,13 @@ describe("importStudyFolder", () => {
   });
 });
 
+/** A settings page file that's known to be readable. */
+function readSettingsPage(file: string) {
+  const read = readSettingsPageFile(file);
+  if ("error" in read) throw new Error(read.error);
+  return read.page;
+}
+
 describe("written site pages", () => {
   const pagesOf = async (studyVersionId: string) => {
     const [version] = await database.db
@@ -447,14 +455,38 @@ describe("written site pages", () => {
     );
     const pages = await pagesOf(result.studyVersionId);
 
-    for (const key of settingsPagesFor("classic")) {
-      const file = settingsPageFile(key);
-      expect(pages[file]).toBe(
-        key === "notifications" ? own : writeSettingsPageFile(defaultSettingsPage("classic", key)),
+    for (const key of settingsPagesFor("classic").filter((key) => key !== "notifications")) {
+      expect(pages[settingsPageFile(key)]).toBe(
+        writeSettingsPageFile(defaultSettingsPage("classic", key)),
       );
     }
+    // The study's own page keeps its settings, and gets the default title written in, so the
+    // version never reads one from code.
+    const saved = readSettingsPageFile(pages["site-pages/notifications.yaml"] ?? "");
+    const { title } = defaultSettingsPage("classic", "notifications");
+    expect(saved).toEqual({ page: { ...readSettingsPage(own), title } });
     // The debrief's words are copied in too, so the version never reads them from code.
     expect(pages[DEBRIEF_FILE]).toBe(DEFAULT_DEBRIEF);
+  });
+
+  it("keeps a settings page's own title, and one for a condition gets the default", async () => {
+    const titled =
+      "title: Alerts\ngroups:\n  - settings:\n      - key: a\n        label: A\n        switch: true\n";
+    const forB = "groups:\n  - settings:\n      - key: a\n        label: A\n        switch: true\n";
+    const result = await imported(
+      folder({
+        ...withSitePages(uniqueSlug()),
+        "site-pages/notifications.yaml": titled,
+        "site-pages/notifications.b.yaml": forB,
+      }),
+    );
+    const pages = await pagesOf(result.studyVersionId);
+
+    expect(pages["site-pages/notifications.yaml"]).toBe(titled);
+    const { title } = defaultSettingsPage("classic", "notifications");
+    expect(readSettingsPageFile(pages["site-pages/notifications.b.yaml"] ?? "")).toEqual({
+      page: { ...readSettingsPage(forB), title },
+    });
   });
 
   it("keeps a study's own debrief", async () => {

@@ -240,9 +240,11 @@ describe("the debrief in the flow", () => {
     const controlText = await moveOn(control);
     expect(controlText).toMatch(/^Thanks for taking part\.\n\nSome settings on Demo, such as /);
     expect(controlText).toContain("Notifications");
-    expect(controlText?.endsWith("were part of the study and didn't change what you saw.")).toBe(
-      true,
-    );
+    expect(
+      controlText?.endsWith(
+        "were part of the study and didn't change anything on the site, for you or anyone else.",
+      ),
+    ).toBe(true);
     const treatmentText = await moveOn(treatment);
     expect(treatmentText).toMatch(/^Thanks for taking part\.\n\nSome settings on Demo, such as /);
     expect(treatmentText).not.toContain("Notifications");

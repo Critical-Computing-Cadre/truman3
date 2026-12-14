@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { FEATURES } from "./features/catalog.ts";
 import { LAYOUT_KEYS } from "./features/templates.ts";
 import {
   DEBRIEF_FILE,
   DEFAULT_DEBRIEF,
   debriefFor,
+  debriefPlace,
   defaultSettingsPage,
   needsDebrief,
   readSettingsPageFile,
@@ -169,6 +171,12 @@ describe("settings page files", () => {
 });
 
 describe("the settings catalog", () => {
+  it("is part of the decor feature, whose version went to 4 when it gained settings pages", () => {
+    expect(FEATURES.decor.version).toBe(4);
+    expect(FEATURES.decor.description).toContain("settings pages");
+    expect(FEATURES.decor.events).toContain("site_page.setting_changed");
+  });
+
   it.each(LAYOUT_KEYS)("%s: every page is in the catalog and has a default", (layout) => {
     const keys = settingsPagesFor(layout);
     expect(keys.length).toBeGreaterThan(0);
@@ -292,14 +300,14 @@ describe("the debrief", () => {
 
   it("names the condition's settings pages, in the layout's order", () => {
     expect(debriefFor(settings(), pages, "control")).toBe(
-      "Some settings on Demo, such as Notifications and Display, were part of the study and didn't change what you saw.",
+      "Some settings on Demo, such as Notifications and Display, were part of the study and didn't change anything on the site, for you or anyone else.",
     );
   });
 
   it("the debrief names only the pages this condition has", () => {
     const hidden = { ...pages, "site-pages/display.treatment.yaml": "hide: true\n" };
     expect(debriefFor(settings(), hidden, "treatment")).toBe(
-      "Some settings on Demo, such as Notifications, were part of the study and didn't change what you saw.",
+      "Some settings on Demo, such as Notifications, were part of the study and didn't change anything on the site, for you or anyone else.",
     );
   });
 
@@ -342,6 +350,27 @@ describe("the debrief", () => {
     const own = { ...withoutDebrief, "site-pages/debrief.treatment.md": "On {site}." };
     expect(debriefFor(settings(), own, "treatment")).toBe("On Demo.");
     expect(debriefFor(settings(), own, "control")).toBeNull();
+  });
+});
+
+describe("debriefPlace", () => {
+  const redirect = { step: "exit", redirect: "https://example.org/survey" };
+  const page = (name: string) => ({ step: "page", page: `pages/${name}.md` });
+
+  it("is the last page after the feed, even with an exit message after it", () => {
+    const flow = [page("intro"), { step: "feed" }, page("a"), page("b"), { step: "exit" }];
+    expect(debriefPlace(settings({ flow }))).toEqual({ position: 3, where: "page" });
+  });
+
+  it("is otherwise the first exit after the feed that shows a message", () => {
+    const flow = [page("intro"), { step: "feed" }, redirect, { step: "exit" }];
+    expect(debriefPlace(settings({ flow }))).toEqual({ position: 3, where: "exit" });
+  });
+
+  it("is null with nothing after the feed that can show it", () => {
+    expect(debriefPlace(settings({ flow: [page("intro"), { step: "feed" }, redirect] }))).toBe(
+      null,
+    );
   });
 });
 

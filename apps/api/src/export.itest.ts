@@ -400,12 +400,17 @@ flow: [{ step: feed, finishAfterMinutes: 0 }, { step: page, page: pages/thanks.m
     await settingsStudy(slug, true);
     const changer = await join(slug, "SETTINGS-ONE");
     const other = await join(slug, "SETTINGS-TWO");
-    const response = await app.request("/site/notifications/settings/likes", {
-      method: "PUT",
-      headers: { "content-type": "application/json", cookie: changer.cookie },
-      body: JSON.stringify({ value: false }),
-    });
-    expect(response.status).toBe(204);
+    const back = await join(slug, "SETTINGS-FOUR");
+    const change = (cookie: string, value: boolean) =>
+      app.request("/site/notifications/settings/likes", {
+        method: "PUT",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ value }),
+      });
+    expect((await change(changer.cookie, false)).status).toBe(204);
+    // This one turns it off and back on: back to the default, but they changed it.
+    expect((await change(back.cookie, false)).status).toBe(204);
+    expect((await change(back.cookie, true)).status).toBe(204);
 
     const { read, codebook } = await exportedFrom(slug);
     const rows = read("site_settings.csv");
@@ -418,6 +423,8 @@ flow: [{ step: feed, finishAfterMinutes: 0 }, { step: page, page: pages/thanks.m
     expect(likes(changer.id)).toMatchObject({ value: "false", changed: "true" });
     expect(likes(changer.id).changed_at).not.toBe("");
     expect(likes(other.id)).toMatchObject({ value: "true", changed: "false", changed_at: "" });
+    expect(likes(back.id)).toMatchObject({ value: "true", changed: "true" });
+    expect(codebook).toContain("true if they ever changed it, even if they changed it back");
     // Every participant has a row for every setting on every page their condition had.
     const own = rows.filter((row) => row.participant_id === other.id);
     // The study uses the short-posts layout with no page files, so each participant has every

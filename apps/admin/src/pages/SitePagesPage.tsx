@@ -4,6 +4,7 @@ import {
   DECOR_ITEMS,
   DEFAULT_DEBRIEF,
   DEFAULT_TEMPLATE,
+  debriefPlace,
   defaultSettingsPage,
   defaultWrittenPage,
   fillSiteName,
@@ -505,11 +506,11 @@ function debriefNote(study: StudySettings): string {
   if (study.debriefInSurvey !== undefined) {
     return `Not shown: your survey tells participants instead (${study.debriefInSurvey}). ${where}`;
   }
-  const afterFeed = study.flow.slice(study.flow.findIndex(({ step }) => step === "feed") + 1);
-  if (afterFeed.some(({ step }) => step === "page")) {
+  const place = debriefPlace(study);
+  if (place?.where === "page") {
     return `Shown at the end of the last page after the feed. ${where}`;
   }
-  if (afterFeed.some((step) => step.step === "exit" && step.redirect === undefined)) {
+  if (place?.where === "exit") {
     return `Shown in the exit message. ${where}`;
   }
   return `Nowhere to show it yet. ${where}`;

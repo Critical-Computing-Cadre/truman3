@@ -140,7 +140,7 @@ test("a settings page remembers a switch, records it, and the study's end says i
   await page.goto("/");
   await expect(
     page.getByText(
-      "Some settings on EatSnap.Love, such as Audience, Your activity, Notifications, Display and Language, were part of the study and didn't change what you saw.",
+      "Some settings on EatSnap.Love, such as Audience, Your activity, Notifications, Display and Language, were part of the study and didn't change anything on the site, for you or anyone else.",
     ),
   ).toBeVisible();
   await expect(page.locator("article")).toHaveCount(0);

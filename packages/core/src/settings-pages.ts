@@ -743,7 +743,7 @@ export const DEBRIEF_FILE = "site-pages/debrief.md";
 
 /** What the debrief says until a study rewords it. Saving a version copies it into DEBRIEF_FILE. */
 export const DEFAULT_DEBRIEF =
-  "Some settings on {site}, such as {settings}, were part of the study and didn't change what you saw.";
+  "Some settings on {site}, such as {settings}, were part of the study and didn't change anything on the site, for you or anyone else.";
 
 /** The titles of the settings pages a condition has with something to change, in layout order. */
 function changeableTitles(
@@ -786,21 +786,32 @@ export function debriefFor(
 }
 
 /**
+ * Which step of the flow tells a participant that the settings they could change were part of the
+ * study: the last `page` step after the feed, where it goes at the end of the page, or else the
+ * first `exit` step after the feed that shows a message, one that doesn't redirect. Null when
+ * there's none. `position` is the step's index in the flow.
+ */
+export function debriefPlace(
+  settings: StudySettings,
+): { position: number; where: "page" | "exit" } | null {
+  const feed = settings.flow.findIndex(({ step }) => step === "feed");
+  const after = settings.flow.map((step, position) => ({ step, position })).slice(feed + 1);
+  const page = after.filter(({ step }) => step.step === "page").at(-1);
+  if (page) return { position: page.position, where: "page" };
+  const exit = after.find(({ step }) => step.step === "exit" && step.redirect === undefined);
+  return exit ? { position: exit.position, where: "exit" } : null;
+}
+
+/**
  * Whether a study has settings a participant can change and nowhere to tell them they changed
- * nothing. The debrief goes at the end of a `page` step after the feed, or else in an `exit` step's
- * message, which an exit that redirects doesn't show. `debriefInSurvey` says the survey tells them.
+ * nothing (`debriefPlace`). `debriefInSurvey` says the survey tells them.
  *
  * It looks at the pages as saving a version leaves them: a settings page with no shared file gets
  * the default, which has settings.
  */
 export function needsDebrief(settings: StudySettings, pages: Record<string, string>): boolean {
   if (settings.debriefInSurvey !== undefined) return false;
-  const feed = settings.flow.findIndex(({ step }) => step === "feed");
-  const afterFeed = settings.flow.slice(feed + 1);
-  const hasPlace = afterFeed.some(
-    (step) => step.step === "page" || (step.step === "exit" && step.redirect === undefined),
-  );
-  if (hasPlace) return false;
+  if (debriefPlace(settings) !== null) return false;
 
   const layout = layoutFor(settings);
   const saved = { ...pages };

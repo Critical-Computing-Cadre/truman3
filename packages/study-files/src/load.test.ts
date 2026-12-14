@@ -706,6 +706,26 @@ describe("site pages", () => {
     expect(definition?.pages["site-pages/rewards.md"]).toBe("Points!");
   });
 
+  it("warns when something the study added opens a written page with a settings page's name", () => {
+    const added = study["study.yaml"].replace(
+      "flow: [{ step: feed }, { step: exit }]",
+      "platform: { style: mixed, decor: { add: [{ label: Alerts, page: notifications }] } }\nflow: [{ step: feed }, { step: exit }]",
+    );
+    const issues = loadStudyFolder(
+      folder({ ...study, "study.yaml": added, "site-pages/notifications.md": "Alerts!" }),
+    ).issues;
+
+    expect(issues).toEqual([
+      {
+        severity: "warning",
+        file: "site-pages/notifications.md",
+        message: expect.stringContaining(
+          "is also a settings page of this kind of site. Participants see this written page instead",
+        ),
+      },
+    ]);
+  });
+
   it("warns when something the study added names a page with no file, since it won't be drawn", () => {
     const added = study["study.yaml"].replace(
       "flow: [{ step: feed }, { step: exit }]",
@@ -848,6 +868,26 @@ describe("site pages", () => {
         message: expect.stringMatching(/^Line 4/),
       },
     ]);
+  });
+
+  it("warns about a settings page with no settings that isn't hidden", () => {
+    const issues = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/notifications.yaml": "title: Notifications\n",
+        "site-pages/display.yaml": "groups: []\n",
+        // Hiding a page needs no settings.
+        "site-pages/language.yaml": "hide: true\n",
+      }),
+    ).issues;
+
+    expect(issues).toEqual(
+      ["site-pages/display.yaml", "site-pages/notifications.yaml"].map((file) => ({
+        severity: "warning",
+        file,
+        message: expect.stringContaining("This settings page has no settings"),
+      })),
+    );
   });
 
   it("a misspelled settings page file is a warning", () => {

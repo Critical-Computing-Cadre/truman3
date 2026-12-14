@@ -87,13 +87,6 @@ function writeCsv(
   return name;
 }
 
-/**
- * Writes a study's data as tidy CSV files, plus a codebook. Everything comes from the event log,
- * what was shown, and the frozen versions. It reads almost no current-state tables. The exceptions
- * are assignments and vote_choices, and site_setting_choices, which holds each participant's final
- * settings. A settings choice is written in the same transaction as its `site_page.setting_changed`
- * event, so that table and the event log agree.
- */
 /** What the platform was in each condition, so a report can say what people could do. */
 function platformLines(settings: StudySettings) {
   const template = TEMPLATES[settings.platform?.template ?? DEFAULT_TEMPLATE];
@@ -116,6 +109,13 @@ function platformLines(settings: StudySettings) {
   ];
 }
 
+/**
+ * Writes a study's data as tidy CSV files, plus a codebook. Everything comes from the event log,
+ * what was shown, and the frozen versions. It reads almost no current-state tables. The exceptions
+ * are assignments and vote_choices, and site_setting_choices, which holds each participant's final
+ * settings. A settings choice is written in the same transaction as its `site_page.setting_changed`
+ * event, so that table and the event log agree.
+ */
 export async function exportStudy(
   db: Database,
   slug: string,
@@ -1559,7 +1559,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "value",
       "What the setting was at the end: true or false for a switch, or the words of a choice. The default if they never changed it",
     ],
-    ["changed", "true if they changed it, false if this is the default"],
+    [
+      "changed",
+      "true if they ever changed it, even if they changed it back to the default; false if they never did",
+    ],
     [
       "changed_at",
       "When they last changed it. Empty if they didn't. Every change is in events.csv as site_page.setting_changed",

@@ -1153,8 +1153,24 @@ function readSitePages(
       const result = readSettingsPageFile(text);
       if ("error" in result) {
         issues.push({ severity: "error", file, message: result.error });
+      } else if (
+        !result.page.hide &&
+        !result.page.groups.some((group) => group.settings.length > 0)
+      ) {
+        warn(
+          file,
+          "This settings page has no settings, so participants would open an empty page. Add some, or hide it with hide: true.",
+        );
       }
       continue;
+    }
+    // Something the study added that opens a page with a settings page's name opens this written
+    // page instead of the settings page.
+    if (known.has(key) && knownSettings.has(key)) {
+      warn(
+        file,
+        `"${key}" is also a settings page of this kind of site. Participants see this written page instead of it. To keep the settings page, give the page something the study added opens another name.`,
+      );
     }
     // The study's own terms and privacy pages are shown wherever they're set (resolveSitePage).
     const own = key === "terms" || key === "privacy" ? settings.site[key] : undefined;
