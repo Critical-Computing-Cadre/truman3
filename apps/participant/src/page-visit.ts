@@ -1,10 +1,13 @@
 import { createDwellTimer } from "./dwell.ts";
 
+/** A written page, such as About, or a settings page of switches and choices. */
+export type SitePageKind = "written" | "settings";
+
 export type PageVisitEvent =
-  | { type: "site_page.opened"; payload: { page: string; kind: "written"; from: string } }
+  | { type: "site_page.opened"; payload: { page: string; kind: SitePageKind; from: string } }
   | {
       type: "site_page.left";
-      payload: { page: string; kind: "written"; ms: number; scrolled: number };
+      payload: { page: string; kind: SitePageKind; ms: number; scrolled: number };
     };
 
 /** What a visit needs from the browser, passed in so tests can stand in for it. */
@@ -40,7 +43,7 @@ function leaveNow() {
 }
 
 /**
- * Records each opening of a written page: `site_page.opened` when it shows, and `site_page.left`
+ * Records each opening of a site page, written or settings: `site_page.opened` when it shows, and `site_page.left`
  * when they leave it or close the tab, with the time it was on screen in front of them (time with
  * the tab hidden doesn't count) and the deepest they scrolled. A page the browser brings back from
  * its back-forward cache, after `pagehide` recorded leaving it, is opened again.
@@ -49,7 +52,12 @@ function leaveNow() {
  * moment to see whether the page comes straight back. Another page showing in that moment sends the
  * leaving first, so a page is always left before the next one opens.
  */
-export function createPageVisit(page: string, from: string, browser: PageVisitBrowser) {
+export function createPageVisit(
+  page: string,
+  kind: SitePageKind,
+  from: string,
+  browser: PageVisitBrowser,
+) {
   const owner = {};
   let opening: Opening | null = null;
 
@@ -59,7 +67,7 @@ export function createPageVisit(page: string, from: string, browser: PageVisitBr
     timer.setInView(true);
     timer.setTabVisible(browser.tabVisible());
     opening = { timer, ms: 0, scrolled: browser.depth(), left: false };
-    browser.send({ type: "site_page.opened", payload: { page, kind: "written", from } });
+    browser.send({ type: "site_page.opened", payload: { page, kind, from } });
   };
 
   const leave = () => {
@@ -70,7 +78,7 @@ export function createPageVisit(page: string, from: string, browser: PageVisitBr
     opening.ms += opening.timer.setInView(false);
     browser.send({
       type: "site_page.left",
-      payload: { page, kind: "written", ms: opening.ms, scrolled: opening.scrolled },
+      payload: { page, kind, ms: opening.ms, scrolled: opening.scrolled },
     });
   };
 

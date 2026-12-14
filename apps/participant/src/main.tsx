@@ -1,4 +1,4 @@
-import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
   createRootRoute,
   createRoute,
@@ -13,6 +13,7 @@ import {
 import { usePlatform } from "@truman3/ui";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
+import { sitePageQuery } from "./api.ts";
 import "./index.css";
 import { ChannelPage } from "./pages/ChannelPage.tsx";
 import { CommunityPage } from "./pages/CommunityPage.tsx";
@@ -30,6 +31,7 @@ import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { RulesPage } from "./pages/RulesPage.tsx";
 import { SearchPage } from "./pages/SearchPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
+import { SettingsSitePage } from "./pages/SettingsSitePage.tsx";
 import { SpacePage, SpacesPage } from "./pages/SpacesPage.tsx";
 import { StreamsPage } from "./pages/StreamsPage.tsx";
 import { WrittenSitePage } from "./pages/WrittenSitePage.tsx";
@@ -136,12 +138,24 @@ const rulesRoute = createRoute({
   component: RulesPage,
 });
 
-/** A written page of the site, such as About or Help (ADR 129), and what opened it, to record. */
+/**
+ * A page of the site, and what opened it, to record: a written page, such as About or Help
+ * (ADR 129), or a settings page, such as Notifications.
+ */
 function SitePageRoute() {
   const { page } = useParams({ from: "/gate/site/$page" });
   const { from } = useSearch({ from: "/gate/site/$page" });
+  const opened = useQuery(sitePageQuery(page));
+  if (opened.isPending) {
+    return null;
+  }
   // A new opening for each page, so each one is recorded on its own.
-  return <WrittenSitePage key={`${page} ${from}`} page={page} from={from} />;
+  const key = `${page} ${from}`;
+  return opened.data?.kind === "settings" ? (
+    <SettingsSitePage key={key} page={page} settings={opened.data} from={from} />
+  ) : (
+    <WrittenSitePage key={key} page={page} written={opened.data ?? null} from={from} />
+  );
 }
 
 const sitePageRoute = createRoute({

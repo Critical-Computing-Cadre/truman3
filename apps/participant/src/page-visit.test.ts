@@ -38,7 +38,7 @@ function browserAt() {
 describe("createPageVisit", () => {
   it("doesn't count time with the tab hidden", () => {
     const { browser, sent, advance } = browserAt();
-    const visit = createPageVisit("help", "settings", browser);
+    const visit = createPageVisit("help", "written", "settings", browser);
 
     visit.shown();
     advance(100);
@@ -57,7 +57,7 @@ describe("createPageVisit", () => {
   it("doesn't count time before the page shows in a hidden tab", () => {
     const { browser, sent, advance, setVisible } = browserAt();
     setVisible(false);
-    const visit = createPageVisit("help", "settings", browser);
+    const visit = createPageVisit("help", "written", "settings", browser);
 
     visit.shown();
     advance(5_000);
@@ -70,7 +70,7 @@ describe("createPageVisit", () => {
 
   it("treats React showing the page again straight away as one opening", () => {
     const { browser, sent, runTimeouts } = browserAt();
-    const visit = createPageVisit("help", "settings", browser);
+    const visit = createPageVisit("help", "written", "settings", browser);
 
     visit.shown();
     visit.hidden();
@@ -82,7 +82,7 @@ describe("createPageVisit", () => {
 
   it("records leaving a page a moment after it goes", () => {
     const { browser, sent, runTimeouts } = browserAt();
-    const visit = createPageVisit("help", "settings", browser);
+    const visit = createPageVisit("help", "written", "settings", browser);
 
     visit.shown();
     visit.hidden();
@@ -94,8 +94,8 @@ describe("createPageVisit", () => {
 
   it("records leaving one page before opening the next one, and only once", () => {
     const { browser, sent, runTimeouts } = browserAt();
-    const help = createPageVisit("help", "settings", browser);
-    const about = createPageVisit("about", "help", browser);
+    const help = createPageVisit("help", "written", "settings", browser);
+    const about = createPageVisit("about", "written", "help", browser);
 
     help.shown();
     help.hidden();
@@ -111,7 +111,7 @@ describe("createPageVisit", () => {
 
   it("opens a page again when the browser brings it back from its back-forward cache", () => {
     const { browser, sent } = browserAt();
-    const visit = createPageVisit("about", "settings", browser);
+    const visit = createPageVisit("about", "written", "settings", browser);
 
     visit.shown();
     visit.pageHide();
@@ -121,6 +121,25 @@ describe("createPageVisit", () => {
       "site_page.opened",
       "site_page.left",
       "site_page.opened",
+    ]);
+  });
+  it("says a settings page is one, opening and leaving", () => {
+    const { browser, sent, advance } = browserAt();
+    const visit = createPageVisit("notifications", "settings", "settings", browser);
+
+    visit.shown();
+    advance(250);
+    visit.pageHide();
+
+    expect(sent).toEqual([
+      {
+        type: "site_page.opened",
+        payload: { page: "notifications", kind: "settings", from: "settings" },
+      },
+      {
+        type: "site_page.left",
+        payload: { page: "notifications", kind: "settings", ms: 250, scrolled: 0.5 },
+      },
     ]);
   });
 });

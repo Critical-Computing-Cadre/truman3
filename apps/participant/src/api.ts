@@ -1,4 +1,4 @@
-import type { FeatureSet, LayoutKey } from "@truman3/core";
+import type { FeatureSet, LayoutKey, Setting } from "@truman3/core";
 import type { CommunityVote } from "@truman3/ui";
 import { newId } from "./ids.ts";
 
@@ -41,6 +41,17 @@ export async function post<T>(path: string, body: object = {}): Promise<T> {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...actionMeta(), ...body }),
+    }),
+  );
+}
+
+/** Sets something that has one value, such as a setting. The answer has nothing in it. */
+export async function put(path: string, body: object): Promise<void> {
+  await parse<unknown>(
+    await fetch(`/api${path}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
     }),
   );
 }
@@ -110,10 +121,11 @@ export interface FlowState {
     hasTerms: boolean;
     hasPrivacy: boolean;
     /**
-     * Every written page they can open, such as About and Help. Null when the study doesn't have
-     * site pages on, where hasTerms and hasPrivacy say all.
+     * Every page they can open: written ones, such as About and Help, and settings pages, such as
+     * Notifications. Null when the study doesn't have site pages on, where hasTerms and hasPrivacy
+     * say all.
      */
-    pages: { key: string; title: string }[] | null;
+    pages: { key: string; title: string; kind: "written" | "settings" }[] | null;
     /** What the page for votes and residents is called, where the civic door is on (ADR 122). */
     community: string | null;
   };
@@ -133,6 +145,33 @@ export interface Me {
 
 /** How much of the study's platform choices the feed needs, shared like the viewer's details. */
 export const flowQuery = { queryKey: ["flow"], queryFn: () => get<FlowState>("/me/flow") };
+
+/** A written page of the site, such as About (ADR 129). */
+export interface WrittenPage {
+  kind: "written";
+  key: string;
+  title: string;
+  text: string;
+}
+
+/** A settings page, such as Notifications, with what they've chosen on it, or the defaults. */
+export interface SettingsSitePageData {
+  kind: "settings";
+  key: string;
+  title: string;
+  groups: { title: string | null; settings: Setting[] }[];
+  values: Record<string, boolean | string>;
+}
+
+/** A page at /site/{page}. Not there (a 404) for a page their condition doesn't have. */
+export const sitePageQuery = (page: string) => ({
+  queryKey: ["site-page", page],
+  queryFn: () => get<WrittenPage | SettingsSitePageData>(`/site/${page}`),
+  // A page doesn't change while they're in the study. A settings page's values are kept up to
+  // date here as they change them.
+  staleTime: Number.POSITIVE_INFINITY,
+  retry: false,
+});
 
 /** Shared, so everything showing the viewer's details uses one copy and one request. */
 export const meQuery = { queryKey: ["me"], queryFn: () => get<Me>("/me") };
