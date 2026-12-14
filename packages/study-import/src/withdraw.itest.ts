@@ -101,6 +101,31 @@ describe("withdrawParticipant", () => {
     await storage.delete(someoneElse);
   });
 
+  it("deletes their settings choices", async () => {
+    const slug = `w-${randomUUID().slice(0, 8)}`;
+    const { participant } = await setUp(slug, "leaving");
+    await database.db.insert(schema.siteSettingChoices).values({
+      participantId: participant.id,
+      page: "notifications",
+      setting: "likes",
+      value: false,
+    });
+
+    await withdrawParticipant(database.db, storage, {
+      slug,
+      externalId: "leaving",
+      reason: "withdrew",
+      requestedBy: "tester",
+    });
+
+    expect(
+      await database.db
+        .select()
+        .from(schema.siteSettingChoices)
+        .where(eq(schema.siteSettingChoices.participantId, participant.id)),
+    ).toEqual([]);
+  });
+
   it("changes nothing when there's no such participant", async () => {
     const slug = `w-${randomUUID().slice(0, 8)}`;
     await setUp(slug, "real");

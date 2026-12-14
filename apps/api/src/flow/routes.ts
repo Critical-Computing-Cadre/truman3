@@ -4,6 +4,7 @@ import {
   civicOn,
   communityPageName,
   currentFlowStep,
+  debriefFor,
   eventPayloadSchemas,
   fillLinkTemplate,
   LAYOUT_KEYS,
@@ -11,6 +12,7 @@ import {
   maxPostLengthFor,
   platformFor,
   prerollsFor,
+  type StudySettings,
   sitePagesFor,
   VIDEO_SOUNDS,
   worldsOnArrival,
@@ -467,12 +469,19 @@ export function createFlowRoutes({
       {
         step: step?.step ?? ("done" as const),
         position,
-        pageText:
-          step && "page" in step
-            ? (pages[step.page] ?? "")
-            : step?.step === "exit"
-              ? (step.message ?? null)
-              : null,
+        pageText: (() => {
+          const text =
+            step && "page" in step
+              ? (pages[step.page] ?? "")
+              : step?.step === "exit"
+                ? (step.message ?? null)
+                : null;
+          const debrief =
+            position === debriefPosition(context.settings)
+              ? debriefFor(context.settings, pages, context.conditionKey)
+              : null;
+          return debrief ? (text ? `${text}\n\n${debrief}` : debrief) : text;
+        })(),
         canFinish: step ? canLeaveFeed(step, elapsedMs) : false,
         ...(waiting ? { waiting } : {}),
         ...(worldStop(context, clock()) === "paused" ? { paused: true } : {}),
@@ -670,4 +679,18 @@ export function createFlowRoutes({
   });
 
   return app;
+}
+
+/**
+ * Which step tells a participant that the settings they could change were part of the study: the
+ * last `page` step after the feed, or else an `exit` after it that shows a message, one that
+ * doesn't redirect. -1 when there's none, which saving a version doesn't allow for a study with
+ * settings to change (needsDebrief), unless its survey says it instead.
+ */
+function debriefPosition(settings: StudySettings): number {
+  const feed = settings.flow.findIndex(({ step }) => step === "feed");
+  const after = settings.flow.map((step, position) => ({ step, position })).slice(feed + 1);
+  const page = after.filter(({ step }) => step.step === "page").at(-1);
+  const exit = after.find(({ step }) => step.step === "exit" && step.redirect === undefined);
+  return (page ?? exit)?.position ?? -1;
 }

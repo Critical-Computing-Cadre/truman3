@@ -142,6 +142,7 @@ describe("written site pages", () => {
     const { control, treatment } = await oneInEach(await study(true));
 
     expect(await (await call(treatment, "GET", "/site/help")).json()).toEqual({
+      kind: "written",
       key: "help",
       title: "Help",
       text: "Help for people on Demo, in the treatment.",
@@ -155,6 +156,7 @@ describe("written site pages", () => {
     const { control } = await oneInEach(await study(true));
 
     expect(await (await call(control, "GET", "/site/our-story")).json()).toEqual({
+      kind: "written",
       key: "our-story",
       title: "Our story",
       text: "How Demo began.",

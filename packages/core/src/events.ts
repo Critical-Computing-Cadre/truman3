@@ -27,20 +27,31 @@ export const eventPayloadSchemas = {
     page: z.string().max(200),
   }),
   /**
-   * They opened a written site page, such as About (ADR 129). `from` is the key of the control they
-   * pressed, `settings` for the settings page, or `link` for a link on another page.
+   * They opened a site page, a written one such as About (ADR 129) or a settings one such as
+   * Notifications (ADR 130). `from` is the key of the control they pressed, `settings` for the
+   * settings page, or `link` for a link on another page.
    */
   "site_page.opened": z.strictObject({
     page: z.string().max(80),
-    kind: z.literal("written"),
+    kind: z.enum(["written", "settings"]),
     from: z.string().max(80),
   }),
-  /** They left a written site page, after `ms` on it, having scrolled `scrolled` of the way down. */
+  /** They left a site page, after `ms` on it, having scrolled `scrolled` of the way down. */
   "site_page.left": z.strictObject({
     page: z.string().max(80),
-    kind: z.literal("written"),
+    kind: z.enum(["written", "settings"]),
     ms: z.number().nonnegative(),
     scrolled: z.number().min(0).max(1),
+  }),
+  /**
+   * They changed a setting on a settings page (ADR 130), from what they had to what they chose: a
+   * switch's `true` or `false`, or a choice's words. The API writes it, only when the value changed.
+   */
+  "site_page.setting_changed": z.strictObject({
+    page: z.string().max(80),
+    setting: z.string().max(80),
+    from: z.union([z.boolean(), z.string()]),
+    to: z.union([z.boolean(), z.string()]),
   }),
   /**
    * They searched (the `search` feature). `tab` is the tab they were on, and the counts are how

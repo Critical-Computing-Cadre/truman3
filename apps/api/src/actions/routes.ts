@@ -21,8 +21,10 @@ import {
   type PostTag,
   platformStyleFor,
   pollOptionsProblem,
+  resolveSettingsPage,
   resolveSitePage,
   safeLink,
+  settingValueValid,
   startingFollowersFor,
   storyGroupSchema,
   threadResponseSchema,
@@ -49,6 +51,7 @@ import {
   isPerson,
   type ParticipantContext,
   participantFromRequest,
+  personFromRequest,
   realClock,
 } from "../participants/session.ts";
 import { civicProfile } from "./civic.ts";
@@ -307,23 +310,69 @@ const labelAnswerRoute = createRoute({
   },
 });
 
+/** A value a participant can choose for a setting: a switch's on or off, or a choice's words. */
+const settingValueSchema = z.union([z.boolean(), z.string().max(200)]);
+
+const settingSchema = z
+  .object({ key: z.string(), label: z.string(), hint: z.string().nullable() })
+  .and(
+    z.union([
+      z.object({ kind: z.literal("switch"), default: z.boolean() }),
+      z.object({ kind: z.literal("choice"), options: z.array(z.string()), default: z.string() }),
+    ]),
+  );
+
 const sitePageRoute = createRoute({
   method: "get",
   path: "/site/{page}",
   summary:
-    "A written page of the site, such as About, Help, or its terms of service, as it is in their condition",
+    "A page of the site as it is in their condition: a written one, such as About, Help, or its terms of service, or a settings one, such as Notifications",
   request: { params: z.object({ page: keySchema }) },
   responses: {
     200: {
-      description: "The page, with its title, and its text in Markdown",
+      description:
+        "A written page, with its title and its text in Markdown, or a settings page, with its groups of settings and each one's value: what they chose, or else its default",
       content: {
         "application/json": {
-          schema: z.object({ key: z.string(), title: z.string(), text: z.string() }),
+          schema: z.union([
+            z.object({
+              kind: z.literal("written"),
+              key: z.string(),
+              title: z.string(),
+              text: z.string(),
+            }),
+            z.object({
+              kind: z.literal("settings"),
+              key: z.string(),
+              title: z.string(),
+              groups: z.array(
+                z.object({ title: z.string().nullable(), settings: z.array(settingSchema) }),
+              ),
+              values: z.record(z.string(), z.union([z.boolean(), z.string()])),
+            }),
+          ]),
         },
       },
     },
     401: notSignedIn,
     404: errorResponse("This site has no such page"),
+  },
+});
+
+const siteSettingRoute = createRoute({
+  method: "put",
+  path: "/site/{page}/settings/{setting}",
+  summary:
+    "Change a setting on one of the site's settings pages. It's remembered and recorded, and changes nothing else",
+  request: {
+    params: z.object({ page: keySchema, setting: z.string().min(1).max(80) }),
+    ...jsonBody(z.object({ value: settingValueSchema })),
+  },
+  responses: {
+    204: { description: "Remembered, and recorded if it changed" },
+    400: errorResponse("That isn't a value this setting offers"),
+    401: notSignedIn,
+    404: errorResponse("This site has no such page, or the page no such setting"),
   },
 });
 
@@ -2892,14 +2941,91 @@ export function createActionRoutes({
       .select({ pages: schema.studyVersions.pages })
       .from(schema.studyVersions)
       .where(eq(schema.studyVersions.id, context.studyVersionId));
+    const pages = (version?.pages ?? {}) as Record<string, string>;
+    const key = c.req.valid("param").page;
     // Hidden in their condition, or the decor feature off, is the same as no page at all.
-    const page = resolveSitePage(
+    const written = resolveSitePage(context.settings, pages, context.conditionKey, key);
+    if (written) {
+      return c.json({ kind: "written" as const, ...written }, 200);
+    }
+    const page = resolveSettingsPage(context.settings, pages, context.conditionKey, key);
+    if (!page) {
+      return c.json(notAvailable, 404);
+    }
+    // A seat has no choices of its own, so it sees the defaults.
+    const chosen = isPerson(context) ? await settingChoices(db, context.participantId, key) : [];
+    const values: Record<string, boolean | string> = {};
+    for (const setting of page.groups.flatMap(({ settings }) => settings)) {
+      const stored = chosen.find((choice) => choice.setting === setting.key)?.value;
+      values[setting.key] = settingValueValid(setting, stored) ? stored : setting.default;
+    }
+    return c.json({ kind: "settings" as const, ...page, values }, 200);
+  });
+
+  app.openapi(siteSettingRoute, async (c) => {
+    const context = await personFromRequest(c, db, clock());
+    if (!context) {
+      return c.json(pleaseSignIn, 401);
+    }
+    const [version] = await db
+      .select({ pages: schema.studyVersions.pages })
+      .from(schema.studyVersions)
+      .where(eq(schema.studyVersions.id, context.studyVersionId));
+    const { page: key, setting: settingKey } = c.req.valid("param");
+    const page = resolveSettingsPage(
       context.settings,
       (version?.pages ?? {}) as Record<string, string>,
       context.conditionKey,
-      c.req.valid("param").page,
+      key,
     );
-    return page ? c.json(page, 200) : c.json(notAvailable, 404);
+    const setting = page?.groups
+      .flatMap(({ settings }) => settings)
+      .find((candidate) => candidate.key === settingKey);
+    if (!setting) {
+      return c.json(notAvailable, 404);
+    }
+    const { value } = c.req.valid("json");
+    if (!settingValueValid(setting, value)) {
+      return c.json({ error: "That isn't a value this setting offers" }, 400);
+    }
+
+    const now = clock();
+    await db.transaction(async (tx) => {
+      // One change at a time for each participant, so two at once can't both record the same one.
+      await tx
+        .select({ id: schema.participants.id })
+        .from(schema.participants)
+        .where(eq(schema.participants.id, context.participantId))
+        .for("update");
+      const [stored] = await settingChoices(tx, context.participantId, key, settingKey);
+      const from = settingValueValid(setting, stored?.value) ? stored.value : setting.default;
+      if (from === value) {
+        return;
+      }
+      await tx
+        .insert(schema.siteSettingChoices)
+        .values({
+          participantId: context.participantId,
+          page: key,
+          setting: settingKey,
+          value,
+          changedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [
+            schema.siteSettingChoices.participantId,
+            schema.siteSettingChoices.page,
+            schema.siteSettingChoices.setting,
+          ],
+          set: { value, changedAt: now },
+        });
+      await recordEvent(tx, {
+        ...participantEvent(context, now.toISOString(), randomUUID()),
+        type: "site_page.setting_changed",
+        payload: { page: key, setting: settingKey, from, to: value },
+      });
+    });
+    return c.body(null, 204);
   });
 
   app.openapi(rulesRoute, async (c) => {
@@ -3160,4 +3286,23 @@ export function createActionRoutes({
   });
 
   return app;
+}
+
+/** What a participant chose on a settings page, or for one setting on it. */
+function settingChoices(
+  db: Database | Transaction,
+  participantId: string,
+  page: string,
+  setting?: string,
+) {
+  return db
+    .select({ setting: schema.siteSettingChoices.setting, value: schema.siteSettingChoices.value })
+    .from(schema.siteSettingChoices)
+    .where(
+      and(
+        eq(schema.siteSettingChoices.participantId, participantId),
+        eq(schema.siteSettingChoices.page, page),
+        setting === undefined ? undefined : eq(schema.siteSettingChoices.setting, setting),
+      ),
+    );
 }

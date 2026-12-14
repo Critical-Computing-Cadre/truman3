@@ -1681,6 +1681,27 @@ export const sessions = pgTable(
 );
 
 /**
+ * What a participant chose on the site's settings pages, such as turning off notifications for
+ * likes (ADR 130). One row per setting they changed, with its latest value, a switch's `true` or
+ * `false` or a choice's words. A setting with no row has the page's default. The choices change
+ * nothing else on the site; each change is also recorded as `site_page.setting_changed`. It goes
+ * when its participant does, so a withdrawal needs nothing more.
+ */
+export const siteSettingChoices = pgTable(
+  "site_setting_choices",
+  {
+    participantId: uuid("participant_id")
+      .notNull()
+      .references(() => participants.id, { onDelete: "cascade" }),
+    page: text().notNull(),
+    setting: text().notNull(),
+    value: jsonb().$type<boolean | string>().notNull(),
+    changedAt: time("changed_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.participantId, table.page, table.setting] })],
+);
+
+/**
  * Recruitment IDs that can't enter a study again, because that person withdrew. Stores a hash, per
  * study, so it can't be read back, doesn't link to the deleted data, and doesn't connect a person
  * across studies. They can still join a different study.
