@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import type { Setting } from "@truman3/core";
 import { ChoiceRow, SwitchRow } from "@truman3/ui";
 import { useState } from "react";
 import { put, type SettingsSitePageData, sitePageQuery, type WrittenPage } from "../api.ts";
@@ -35,17 +36,16 @@ export function SettingsSitePage({
     );
   };
 
-  const change = async (setting: string, value: boolean | string) => {
-    const before = settings.values[setting];
+  const change = async (setting: Setting, value: boolean | string) => {
+    // What it showed before, which a setting they've never changed has as its default.
+    const before = settings.values[setting.key] ?? setting.default;
     setFailed(null);
-    show(setting, value);
+    show(setting.key, value);
     try {
-      await put(`/site/${page}/settings/${setting}`, { value });
+      await put(`/site/${page}/settings/${setting.key}`, { value });
     } catch {
-      if (before !== undefined) {
-        show(setting, before);
-      }
-      setFailed(setting);
+      show(setting.key, before);
+      setFailed(setting.key);
     }
   };
 
@@ -70,7 +70,7 @@ export function SettingsSitePage({
                   label={setting.label}
                   hint={setting.hint}
                   on={value === true}
-                  onChange={(on) => change(setting.key, on)}
+                  onChange={(on) => change(setting, on)}
                   error={error}
                 />
               ) : (
@@ -80,7 +80,7 @@ export function SettingsSitePage({
                   hint={setting.hint}
                   options={setting.options}
                   value={typeof value === "string" ? value : setting.default}
-                  onChange={(chosen) => change(setting.key, chosen)}
+                  onChange={(chosen) => change(setting, chosen)}
                   error={error}
                 />
               );

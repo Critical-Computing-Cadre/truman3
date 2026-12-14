@@ -118,6 +118,13 @@ test("a researcher changes settings, and a new participant gets them", async ({
     "href",
     "https://example.com/survey?pid=TEST_ID",
   );
+  // An exit that sends them away doesn't show its message, so the study needs a page after the
+  // feed for the paragraph saying its settings pages were part of the study. Without one, saving
+  // a version is refused.
+  const pageSteps = flow.getByRole("listitem").filter({ hasText: /^\d+\. A page of text/ });
+  await expect(pageSteps).toHaveCount(1);
+  await flow.getByRole("button", { name: "A page of text", exact: true }).click();
+  await expect(pageSteps).toHaveCount(2);
   await flow.getByRole("button", { name: "Save changes" }).last().click();
   // Saved before moving on: leaving with it unsaved would ask first.
   await expect(flow.getByText("This section has unsaved changes.")).toHaveCount(0);

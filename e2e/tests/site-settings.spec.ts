@@ -133,13 +133,17 @@ test("a settings page remembers a switch, records it, and the study's end says i
     to: "Large",
   });
 
-  // The study's last page says the settings were part of the study.
+  // When the study's time is up, the next thing they see says the settings were part of the study.
+  // That's the exit message in eatsnap as it's saved, or a page after the feed in the version
+  // settings.spec launches (its exit sends them away), so this works whichever runs first.
   await passTime(id, 3 * DAY);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Thanks for being part of/ })).toBeVisible();
-  await expect(page.locator("main")).toContainText(
-    "Some settings on EatSnap.Love, such as Audience, Your activity, Notifications, Display and Language, were part of the study and didn't change what you saw.",
-  );
+  await expect(
+    page.getByText(
+      "Some settings on EatSnap.Love, such as Audience, Your activity, Notifications, Display and Language, were part of the study and didn't change what you saw.",
+    ),
+  ).toBeVisible();
+  await expect(page.locator("article")).toHaveCount(0);
 });
 
 test("a switch that doesn't save goes back, and says so", async ({ page }, testInfo) => {
