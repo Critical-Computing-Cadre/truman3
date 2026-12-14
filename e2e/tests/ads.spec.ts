@@ -79,6 +79,8 @@ test("a post's ad label explains the ad, leads to Ad preferences, and is recorde
   const label = page.getByTestId("ad-label").first();
   await label.scrollIntoViewIfNeeded();
   await expect(label).toHaveText("Sponsored");
+  await expect(label).toHaveAccessibleName("Sponsored");
+  await expect(label).toHaveAccessibleDescription("Why am I seeing this ad?");
   await label.focus();
   await page.getByRole("button", { name: "Sponsored" }).first().click();
 
@@ -86,7 +88,7 @@ test("a post's ad label explains the ad, leads to Ad preferences, and is recorde
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("This ad is from");
   // This ad has words of its own in the starter, which take the place of the page's.
-  await expect(sheet).toContainText("Aldercreek Market paid to show this post");
+  await expect(sheet).toContainText("Aldercreek Market paid Commons to show this post.");
   await expect(sheet).not.toContainText("Businesses pay");
   await page.screenshot({ path: testInfo.outputPath("sheet.png") });
 
@@ -146,6 +148,8 @@ test("a pre-roll's label explains the ad, and the ad and its skip countdown wait
   const sheet = page.getByRole("dialog", { name: "Why am I seeing this ad?" });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("This ad is from Hollowbean Coffee.");
+  // This one has no words of its own, so it says what the page does.
+  await expect(sheet).toContainText("Businesses pay");
   await page.screenshot({ path: testInfo.outputPath("preroll-sheet.png") });
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
   const countdown = ad.getByRole("button", { name: /Skip/ });

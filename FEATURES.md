@@ -76,8 +76,8 @@ A platform is built from features that a study turns on or off, for everyone or 
 | Search: the box finds posts, people, and communities a participant could already see, and each search is recorded                                | Built, not released | 128                |
 | Written site pages: About, Help and the like open a page the study writes, per condition, or hides                                               | Built, not released | 129                |
 | Settings pages like each kind of site's: switches and choices that are remembered and recorded and change nothing, with a debrief                | Built, not released | 130                |
-| Why am I seeing this ad: an ad's label opens a sheet, with the study's words or a default, and Ad preferences, a settings page of topic switches | Built, not released | 132                |
 | Preview pages: Marketplace, Video, Events and the like open sample items and an item view with buttons that say they aren't open yet             | Built, not released | 131                |
+| Why am I seeing this ad: an ad's label opens a sheet, with the study's words or a default, and Ad preferences, a settings page of topic switches | Built, not released | 132                |
 
 ## Building a study
 

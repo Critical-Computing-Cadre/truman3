@@ -83,7 +83,7 @@ Then Truman leaves its paragraph out. A study with settings to change, no page s
 
 ## Ads: why am I seeing this ad, and Ad preferences
 
-With `sitePages: true`, an ad's label ("Sponsored", or the label you gave it) is a button on every kind of site except Live stream. It opens a sheet that says who the ad is from, why it's shown, and links to Ad preferences (ADR 132). On Video platform, the label of a pre-roll ad does the same, and the ad waits while the sheet is open. Video platform and Short video draw a post's ad label only with `sitePages` on.
+With `sitePages: true`, an ad's label ("Sponsored", or the label you gave it) is a button on every kind of site except Live stream. It opens a sheet that says who the ad is from, why it's shown, and links to Ad preferences (ADR 132). On Video platform, the label of a pre-roll ad does the same, and the ad waits while the sheet is open. Video platform and Short video draw a post's ad label only with `sitePages` on, and only in a version saved since this came in: a study that was already running keeps the look its participants started with until you save a new version.
 
 - **`ad-why`** is a written page, `site-pages/ad-why.md`, with the explanation. Without a file, it reads: "Businesses pay {site} to show ads, and that helps keep {site} free. You can choose topics you'd like to see fewer ads about in Ad preferences." It says nothing about data, and the page is copied into the version when you save it. It follows the rules for written pages above: `site-pages/ad-why.treatment.md` for one condition, and `hide: true` takes the label's button away in that condition, even for an ad with words of its own.
 - **`adWhy`** is a column in `posts.csv`, for a post that has an `ad`, 1 to 500 characters. It's used for that ad in place of the page. A post with an `adWhy` and no `ad` is an error.
@@ -105,7 +105,7 @@ platform:
 
 In the builder, a post's details have **Why this ad**, shown once the post has an **Ad label**, and each pre-roll ad in Settings has **Why this ad (optional)**. Site pages lists `ad-why` and Ad preferences with the rest. Opening the sheet is recorded as `ad.why_opened`.
 
-If your condition's ads should have no explanation, hide `ad-why` there. If the default doesn't fit your study, write your own, and don't say how ads are chosen unless that's what the study does: your IRB should read it.
+If your condition's ads should have no explanation, hide `ad-why` there. If you hide Ad preferences in a condition but keep `ad-why`, reword `ad-why` for it (`site-pages/ad-why.<condition>.md`), since the default text sends people to Ad preferences. If the default doesn't fit your study, write your own, and don't say how ads are chosen unless that's what the study does: your IRB should read it.
 
 ## Preview pages
 

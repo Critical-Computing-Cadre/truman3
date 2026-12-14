@@ -36,7 +36,7 @@ platform:
         advertiser: Zephyr Talk
         label: Sponsored
         link: https://example.com/zephyr
-        why: Zephyr Talk paid to show this ad before videos on this site.
+        why: Zephyr Talk paid to show this ad before videos on {site}.
 flow:
   - { step: consent, page: pages/consent.md }
   - { step: account }
