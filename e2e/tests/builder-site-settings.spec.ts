@@ -112,6 +112,7 @@ test("a researcher renames a setting for one condition and hides a page", async 
   await expect(settings.getByRole("listitem").getByRole("heading")).toHaveText([
     "Audience",
     "Your activity",
+    "Ad preferences",
     "Notifications",
     "Display",
     "Language",

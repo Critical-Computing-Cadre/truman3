@@ -1165,8 +1165,27 @@ function PostExtras({
             defaultValue={details.ad ?? ""}
             maxLength={40}
             placeholder="Empty means it's not an ad"
-            onBlur={(event) => change({ ad: event.target.value.trim() || null })}
+            onBlur={(event) => {
+              const label = event.target.value.trim() || null;
+              // Without a label it's not an ad, and an ad's own text goes with it.
+              change(label === null ? { ad: null, adWhy: null } : { ad: label });
+            }}
             className={`${field} min-w-0 flex-1`}
+          />
+        </label>
+      )}
+      {on("ads") && details.ad && (
+        <label className="flex flex-col gap-1">
+          Why this ad
+          <textarea
+            aria-label="Why this ad"
+            key={details.adWhy ?? ""}
+            defaultValue={details.adWhy ?? ""}
+            maxLength={500}
+            rows={2}
+            placeholder="Empty means the Why am I seeing this ad? page says it"
+            onBlur={(event) => change({ adWhy: event.target.value.trim() || null })}
+            className={`${field} min-w-0`}
           />
         </label>
       )}

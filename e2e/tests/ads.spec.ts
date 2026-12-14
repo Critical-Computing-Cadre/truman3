@@ -85,8 +85,9 @@ test("a post's ad label explains the ad, leads to Ad preferences, and is recorde
   const sheet = page.getByRole("dialog", { name: "Why am I seeing this ad?" });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("This ad is from");
-  await expect(sheet).toContainText("Businesses pay");
-  await expect(sheet).toContainText("helps keep");
+  // This ad has words of its own in the starter, which take the place of the page's.
+  await expect(sheet).toContainText("Aldercreek Market paid to show this post");
+  await expect(sheet).not.toContainText("Businesses pay");
   await page.screenshot({ path: testInfo.outputPath("sheet.png") });
 
   // Escape closes it, and focus goes back to the label.
