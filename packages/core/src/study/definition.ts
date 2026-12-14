@@ -195,7 +195,7 @@ export const prerollAdSchema = z.strictObject({
   /** Where Visit site goes. Without one, there's no button. */
   link: z.url().optional(),
   /** What "Why am I seeing this ad?" says for this ad, with `{site}` for the site's name. */
-  why: z.string().min(1).max(500).optional(),
+  why: z.string().trim().min(1).max(500).optional(),
   /** The conditions it plays in. Empty means all of them. */
   conditions: z.array(z.string()).default([]),
   /** What the video file says about itself. Filled in as it's stored, not written by hand. */
@@ -546,7 +546,7 @@ export const postDefinitionSchema = z.object({
   /** Marks it as an ad, with this label, such as "Sponsored". */
   ad: z.string().min(1).max(40).optional(),
   /** What "Why am I seeing this ad?" says for this ad, with `{site}` for the site's name. Needs `ad`. */
-  adWhy: z.string().min(1).max(500).optional(),
+  adWhy: z.string().trim().min(1).max(500).optional(),
   /** How many it says have seen it. */
   views: z.number().int().nonnegative().optional(),
   /** How many it says have passed it along or quoted it, before anything in the study. */

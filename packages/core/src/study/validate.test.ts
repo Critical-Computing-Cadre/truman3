@@ -6,6 +6,7 @@ import {
   civicOn,
   communityPageName,
   madeOnRequest,
+  prerollAdSchema,
   type StudyDefinition,
   studyDefinitionSchema,
 } from "./definition.ts";
@@ -1591,6 +1592,22 @@ describe("an ad's why text", () => {
       }).success;
     expect(parse("a".repeat(500))).toBe(true);
     expect(parse("a".repeat(501))).toBe(false);
+  });
+
+  it("is trimmed, so one that's only spaces is refused, on a post and a pre-roll", () => {
+    const parsePost = (adWhy: string) =>
+      studyDefinitionSchema.safeParse({
+        settings: settings(),
+        actors: [{ username: "ann", name: "Ann" }],
+        posts: [{ ...post, ad: "Sponsored", adWhy }],
+      });
+    expect(parsePost("   ").success).toBe(false);
+    expect(parsePost("  Because.  ").data?.posts[0]?.adWhy).toBe("Because.");
+    const parsePreroll = (why: string) =>
+      prerollAdSchema.safeParse({ id: "a", video: "ad.mp4", advertiser: "Acme", why });
+    expect(parsePreroll(" \n ").success).toBe(false);
+    expect(parsePreroll(" Because. ").data?.why).toBe("Because.");
+    expect(parsePreroll(` ${"a".repeat(500)} `).success).toBe(true);
   });
 
   it("is an error on a post that isn't an ad, naming the post", () => {

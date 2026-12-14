@@ -121,9 +121,16 @@ test("a researcher writes why a pre-roll is shown, and a participant reads it", 
   await expect(
     platform.getByRole("listitem", { name: "Ad phone" }).getByLabel("Why this ad (optional)"),
   ).toHaveValue(/Zephyr Talk paid/);
-  await coffee
-    .getByLabel("Why this ad (optional)")
-    .fill("Hollowbean Coffee paid to show this before videos on {site}.");
+  // What's typed is trimmed as it's left, so spaces alone leave the ad without words of its own.
+  const coffeeWhy = coffee.getByLabel("Why this ad (optional)");
+  await coffeeWhy.fill("   ");
+  await coffeeWhy.blur();
+  await expect(coffeeWhy).toHaveValue("");
+  await coffeeWhy.fill("  Hollowbean Coffee paid to show this before videos on {site}.  ");
+  await coffeeWhy.blur();
+  await expect(coffeeWhy).toHaveValue(
+    "Hollowbean Coffee paid to show this before videos on {site}.",
+  );
   await platform.getByRole("button", { name: "Save changes" }).click();
   await expect(platform.getByRole("button", { name: "Save changes" })).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath("builder-preroll.png"), fullPage: true });

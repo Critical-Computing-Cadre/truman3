@@ -180,6 +180,12 @@ export function PrerollAds({
                   const { why: _, ...rest } = ad;
                   setAd(index, event.target.value ? { ...rest, why: event.target.value } : rest);
                 }}
+                // Trimmed as it's left, as a post's is, so spaces alone mean no words of its own.
+                onBlur={(event) => {
+                  const { why: _, ...rest } = ad;
+                  const why = event.target.value.trim();
+                  setAd(index, why ? { ...rest, why } : rest);
+                }}
                 className={input}
               />
             </label>
