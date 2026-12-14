@@ -429,9 +429,12 @@ flow: [{ step: feed, finishAfterMinutes: 0 }, { step: page, page: pages/thanks.m
     const own = rows.filter((row) => row.participant_id === other.id);
     // The study uses the short-posts layout with no page files, so each participant has every
     // default page of that layout, and a row for each setting on them.
-    const expected = settingsPagesFor("short-posts").flatMap((key) =>
-      defaultSettingsPage("short-posts", key).groups.flatMap((group) => group.settings),
-    );
+    // Ad preferences isn't one of them: this study has no ads, so no condition has that page.
+    const expected = settingsPagesFor("short-posts")
+      .filter((key) => key !== "ad-preferences")
+      .flatMap((key) =>
+        defaultSettingsPage("short-posts", key).groups.flatMap((group) => group.settings),
+      );
     expect(own).toHaveLength(expected.length);
     expect(new Set(own.map((row) => row.page))).toContain("privacy-safety");
     expect(rows.filter((row) => row.participant_id === changer.id)).toHaveLength(own.length);

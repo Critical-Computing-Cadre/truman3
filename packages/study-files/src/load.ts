@@ -103,6 +103,7 @@ export const POSTS: CsvSpec = {
     "reposts",
     "quotes",
     "ad",
+    "adWhy",
     "views",
     "likedBy",
     "place",
@@ -623,6 +624,7 @@ export function readStudyTables(
       ...optional("quotes", wholeNumber(cells.quotes, "quotes", "posts.csv", row)),
       // "yes" is the usual label, and anything else is the label a study wants.
       ...optional("ad", /^(yes|true)$/i.test(cells.ad ?? "") ? "Sponsored" : cells.ad || undefined),
+      ...optional("adWhy", cells.adWhy || undefined),
       ...optional("views", wholeNumber(cells.views, "views", "posts.csv", row)),
       ...optional("likedBy", cells.likedBy || undefined),
       ...optional("place", cells.place || undefined),

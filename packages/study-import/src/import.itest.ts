@@ -460,6 +460,26 @@ describe("written site pages", () => {
     expect(pages["pages/privacy.md"]).toBe("Our own privacy page.");
   });
 
+  it("saves an ad's why text, and copies the ad-why and ad-preferences pages", async () => {
+    const result = await imported(
+      folder({
+        ...withSitePages(uniqueSlug()),
+        "posts.csv":
+          "id,body,actor,time,ad,adWhy\n1,Buy,ann,0:00,yes,Paid for by Zephyr.\n2,Other,bob,0:10,yes,\n",
+      }),
+    );
+    const rows = await database.db
+      .select({ body: schema.content.body, adWhy: schema.content.adWhy })
+      .from(schema.content)
+      .where(eq(schema.content.studyVersionId, result.studyVersionId));
+    expect(rows.find((row) => row.body === "Buy")?.adWhy).toBe("Paid for by Zephyr.");
+    expect(rows.find((row) => row.body === "Other")?.adWhy).toBeNull();
+
+    const pages = await pagesOf(result.studyVersionId);
+    expect(pages).toHaveProperty(["site-pages/ad-why.md"]);
+    expect(pages).toHaveProperty(["site-pages/ad-preferences.yaml"]);
+  });
+
   it("copies every settings page and the debrief into the version, beside the study's own", async () => {
     const own =
       "groups:\n  - settings:\n      - key: likes\n        label: Likes\n        switch: false\n";

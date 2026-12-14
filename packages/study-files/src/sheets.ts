@@ -194,6 +194,7 @@ const SHEETS: Record<UploadSheet, Sheet> = {
       { name: "locked", for: ["locking"] },
       { name: "crosspostOf", for: ["crossposting"] },
       { name: "ad", for: ["ads"] },
+      { name: "adWhy", for: ["ads"] },
       condition,
     ],
     examples: [

@@ -1432,6 +1432,7 @@ export async function exportStudy(
         "base_reposts",
         "base_quotes",
         "ad",
+        "ad_why",
         "base_views",
         "lasts_ms",
         "liked_by",
@@ -1484,6 +1485,7 @@ export async function exportStudy(
         base_reposts: item.baseReposts,
         base_quotes: item.baseQuotes,
         ad: safeText(item.adLabel),
+        ad_why: safeText(item.adWhy),
         base_views: item.baseViews,
         lasts_ms: item.lastsMs ?? "",
         liked_by: item.likedByActorId ? actorLabel(item.likedByActorId) : "",
@@ -2033,6 +2035,10 @@ const FILE_DOCS: Record<string, [string, string][]> = {
       "ad",
       "If it's an ad, the label it shows. How often someone saw one is in impressions.csv, and clicks are content.link_opened",
     ],
+    [
+      "ad_why",
+      "For an ad, the text its Why am I seeing this ad sheet shows, if the study wrote one for it. Empty means the sheet shows the ad-why page. Opening it is ad.why_opened in events.csv",
+    ],
     ["base_views", "How many it says have seen it, before this person"],
     ["lasts_ms", "For a story, how long it lasts. Empty is a day"],
     ["liked_by", 'Someone in the cast a post says liked it, as in "Liked by ... and others"'],
@@ -2090,6 +2096,8 @@ const EVENT_NOTES: Record<string, string> = {
     "They opened their conversation with target_actor. Messages from them before this count as read.",
   "content.reposted":
     "They passed a post along. It names the first post, even if they saw it through someone else's repost. content.unreposted is taking that back.",
+  "ad.why_opened":
+    "They opened the Why am I seeing this ad sheet from an ad's label. In the payload: `ad` is the post's ref for an ad post, or the ad's id in the study's settings for a pre-roll, and `kind` says which (post or preroll). For a post, target_content is the post. It says they opened it, not that they read it.",
   "preroll.watched":
     "A pre-roll ad before a video, on a video site, reported when it ended, was skipped, or the page closed. target_content is the video it came before. In the payload: `ad` is the ad's id in the study's settings, `playedMs` is time it played, `seconds` is its length, `skippedAt` is how many seconds in they pressed Skip (null if they didn't), `completed` is whether it played to the end, `visited` is whether they pressed Visit site, `soundOn` is whether its sound was on, and `captionsOn`, for an ad with captions, whether they were showing.",
   "stream.hearted":

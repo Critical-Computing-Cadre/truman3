@@ -459,6 +459,19 @@ describe("what short posts add to study files", () => {
 });
 
 describe("what's added for short posts, part 2", () => {
+  it("keeps an ad's why text, and an empty cell is no field", () => {
+    const { definition } = loadStudyFolder(
+      folder({
+        ...base,
+        "actors.csv": "username,name\nann,Ann\n",
+        "posts.csv":
+          "id,body,actor,time,ad,adWhy\n1,hi,ann,0:00,yes,Paid for by Zephyr.\n2,yo,ann,0:10,yes,\n",
+      }),
+    );
+    expect(definition?.posts[0]?.adWhy).toBe("Paid for by Zephyr.");
+    expect(definition?.posts[1]).not.toHaveProperty("adWhy");
+  });
+
   it("reads notes, ads, views, and who's suggested", () => {
     const { definition } = loadStudyFolder(
       folder({

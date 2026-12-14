@@ -700,6 +700,7 @@ export async function freezeStudy(
           baseReposts: post.reposts ?? 0,
           baseQuotes: post.quotes ?? 0,
           adLabel: post.ad,
+          adWhy: post.adWhy ?? null,
           preroll: post.preroll ?? null,
           stream: post.stream ?? null,
           likedByActorId: post.likedBy ? actorId(post.likedBy) : null,

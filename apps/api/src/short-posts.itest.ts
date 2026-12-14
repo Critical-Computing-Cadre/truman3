@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setUpTeam } from "@truman3/accounts";
 import type { FeedPost, FeedResponse } from "@truman3/core";
-import { schema } from "@truman3/db";
+import { recordEvent, schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { freezeDraft, loadDraft, openDraft, updateItem } from "@truman3/drafts";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
@@ -694,6 +694,45 @@ ad2,Buy that,ann,Promoted,-4:00
       columns: true,
     }) as Record<string, string>[];
     expect(content.find(({ source_ref }) => source_ref === "ad2")?.ad).toBe("Promoted");
+  });
+
+  it("exports an ad's own why text, and the codebook explains it and ad.why_opened", async () => {
+    const { slug, versionId } = await study({
+      posts:
+        "id,body,actor,ad,adWhy,time\nad1,Buy this,ann,yes,Zephyr paid {site} to show this.,-5:00\nad2,Buy that,ann,Promoted,,-4:00\n",
+    });
+    // The event is in the export, so the codebook explains it.
+    const cookie = await join(slug);
+    const ad = (await list(cookie)).find((post) => post.ad);
+    expect(ad).toBeDefined();
+    // The event is recorded by the API's own route; here it's written the way that route will.
+    const [entry] = await database.db
+      .select()
+      .from(schema.events)
+      .where(eq(schema.events.studyVersionId, versionId));
+    await recordEvent(database.db, {
+      type: "ad.why_opened",
+      payload: { ad: "ad2", kind: "post" },
+      worldId: entry?.worldId as string,
+      studyVersionId: versionId,
+      source: "participant",
+      occurredAt: new Date(),
+      participantId: entry?.participantId ?? null,
+      targetContentId: ad?.id ?? null,
+    });
+    const folder = mkdtempSync(path.join(tmpdir(), "truman-ad-why-export-"));
+    dirs.push(folder);
+    await exportStudy(database.db, slug, folder);
+    const content = parse(readFileSync(path.join(folder, "content.csv"), "utf8"), {
+      columns: true,
+    }) as Record<string, string>[];
+    expect(content.find(({ source_ref }) => source_ref === "ad1")?.ad_why).toBe(
+      "Zephyr paid {site} to show this.",
+    );
+    expect(content.find(({ source_ref }) => source_ref === "ad2")?.ad_why).toBe("");
+    const codebook = readFileSync(path.join(folder, "codebook.md"), "utf8");
+    expect(codebook).toContain("| ad_why |");
+    expect(codebook).toContain("- `ad.why_opened`:");
   });
 });
 

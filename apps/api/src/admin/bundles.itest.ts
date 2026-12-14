@@ -313,6 +313,64 @@ flow: [{ step: feed }, { step: exit }]
     ]);
   });
 
+  it("carries an ad's why text, which comes back the same once saved", async () => {
+    const first = await lab();
+    const dir = mkdtempSync(path.join(tmpdir(), "truman-ad-why-bundle-"));
+    const slug = `adwhy-${randomUUID().slice(0, 8)}`;
+    const files: Record<string, string> = {
+      "study.yaml": `
+schemaVersion: 1
+slug: ${slug}
+title: Ad why
+site: { name: Commons }
+length: { days: 1 }
+entry: { idParam: PID, idLabel: ID, source: test }
+conditions:
+  assignment: { method: uniform }
+  arms: [{ key: a }]
+flow: [{ step: feed }, { step: exit }]
+`,
+      "actors.csv": "username,name\nann,Ann\n",
+      "posts.csv":
+        "id,body,actor,time,ad,adWhy\nad1,Buy,ann,-1:00,yes,Zephyr paid {site} to show this.\n",
+    };
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(path.join(dir, name), text);
+    }
+    const imported = await importStudyFolder(database.db, storage, dir, { teamId: first.teamId });
+    rmSync(dir, { recursive: true, force: true });
+    if (imported.status === "failed") {
+      throw new Error(imported.issues.map(({ message }) => message).join("\n"));
+    }
+    const original = await bundleOf(first.cookie, imported.studyVersionId as string);
+    expect(original.study.items.find(({ kind }) => kind === "post")?.data).toMatchObject({
+      ad: "Sponsored",
+      adWhy: "Zephyr paid {site} to show this.",
+    });
+
+    const second = await lab();
+    const loaded = await load(second.cookie, second.teamId, original.zip);
+    const { draftId } = (await loaded.json()) as { draftId: string };
+    const frozen = await app.request(`/admin/drafts/${draftId}/freeze`, {
+      method: "POST",
+      headers: { cookie: second.cookie },
+    });
+    expect(frozen.status).toBe(200);
+    const [draft] = await database.db
+      .select()
+      .from(schema.studyDrafts)
+      .where(eq(schema.studyDrafts.id, draftId));
+    const [version] = await database.db
+      .select()
+      .from(schema.studyVersions)
+      .where(eq(schema.studyVersions.studyId, draft?.studyId as string));
+    const [post] = await database.db
+      .select({ adWhy: schema.content.adWhy })
+      .from(schema.content)
+      .where(eq(schema.content.studyVersionId, version?.id as string));
+    expect(post?.adWhy).toBe("Zephyr paid {site} to show this.");
+  });
+
   it("carries preview pages' items and their pictures, which come back the same once saved", async () => {
     const first = await lab();
     const dir = mkdtempSync(path.join(tmpdir(), "truman-preview-bundle-"));
