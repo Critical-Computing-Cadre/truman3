@@ -126,6 +126,16 @@ function shownWritten(own: string | undefined, without: string | null, page: Lis
   return writeSitePageFile(shown);
 }
 
+/**
+ * What a condition's settings page editor starts from when the condition has no file of its own:
+ * the file for everyone, no longer hidden. One that only hides the page, with no settings, takes
+ * the default's, so "hide everywhere, show in this condition" starts from a page to change, not an
+ * empty one. A file that can't be read is left as it is.
+ */
+export function settingsToEdit(page: ListedPage, inherited: string): string {
+  return readSettings(inherited) === null ? inherited : shownSettings(undefined, inherited, page);
+}
+
 /** The same for a settings page, where a page with no settings takes the groups it would show. */
 function shownSettings(own: string | undefined, without: string | null, page: ListedPage): string {
   const read = readSettings(own ?? without ?? "") ?? { title: null, hide: false, groups: [] };

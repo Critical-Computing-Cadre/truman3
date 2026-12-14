@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   hiddenFile,
   type ListedPage,
+  settingsToEdit,
   showAgain,
   statusOf,
   switchWarning,
@@ -120,6 +121,19 @@ describe("whether a settings page is the default, changed, or hidden", () => {
     const files = pages({ "site-pages/notifications.yaml": "title: Alerts\nhide: true\n" });
     const shown = showAgain(notifications, files, null);
     expect(shown).toBe(writeSettingsPageFile({ ...defaults, title: "Alerts" }));
+  });
+
+  it("a condition editing a page hidden everywhere starts from the default's settings", () => {
+    // Hidden for everyone by a file with no settings; the treatment's editor starts from these.
+    const start = settingsToEdit(notifications, "hide: true\n");
+    expect(start).toBe(writeSettingsPageFile({ ...defaults, hide: false }));
+    // A hidden file with settings of its own starts from those, shown.
+    const own = writeSettingsPageFile({ ...defaults, title: "Alerts", hide: true });
+    expect(settingsToEdit(notifications, own)).toBe(
+      writeSettingsPageFile({ ...defaults, title: "Alerts", hide: false }),
+    );
+    // One that can't be read is left as it is.
+    expect(settingsToEdit(notifications, "title: [Alerts\n")).toBe("title: [Alerts\n");
   });
 });
 

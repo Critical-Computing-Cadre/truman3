@@ -78,6 +78,13 @@ test("a researcher renames a setting for one condition and hides a page", async 
   await conditions.getByRole("textbox", { name: "Name" }).last().fill("treatment");
   await conditions.getByRole("button", { name: "Save changes" }).click();
   await expect(conditions.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  // With site pages on, the settings page's lines for show give way to its settings pages, so of
+  // those, only Help is left to untick.
+  const forShow = page.getByRole("group", { name: "What's shown for show?" });
+  await expect(forShow).toContainText("Hide those on the Site pages page.");
+  await expect(forShow.getByLabel("Help", { exact: true })).toBeVisible();
+  await expect(forShow.getByLabel("Languages", { exact: true })).toHaveCount(0);
+  await expect(forShow.getByLabel("Privacy and security", { exact: true })).toHaveCount(0);
   const flow = page.getByRole("region", { name: "Study flow" });
   await flow
     .getByRole("listitem")

@@ -41,6 +41,7 @@ import {
   hides,
   type ListedPage,
   pathOf,
+  settingsToEdit,
   showAgain,
   statusOf,
   switchWarning,
@@ -104,12 +105,6 @@ function Tabs({
       ))}
     </div>
   );
-}
-
-/** A settings page's file, no longer hidden, to edit. One that can't be read is left as it is. */
-function unhidden(file: string): string {
-  const read = readSettingsPageFile(file);
-  return "page" in read ? writeSettingsPageFile({ ...read.page, hide: false }) : file;
 }
 
 /** A page for everyone (`condition` null) or for one condition: its text, or that it's hidden. */
@@ -221,7 +216,7 @@ function PageInCondition({
           pageKey={path}
           page={saved}
           emptyRevision={revision}
-          fallback={inherited === null ? "" : unhidden(inherited)}
+          fallback={inherited === null ? "" : settingsToEdit(page, inherited)}
           canEdit={settings.canEdit}
           others={others}
           onFocus={onFocus}
