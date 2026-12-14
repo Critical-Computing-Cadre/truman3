@@ -5,7 +5,6 @@ import {
   LAYOUT_KEYS,
   type LayoutKey,
   layoutFor,
-  PREVIEW_LOOK,
   type PreviewPageKey,
   previewPagesFor,
   type StudySettings,
@@ -71,38 +70,9 @@ interface Sheet {
 
 const condition = { name: "condition" };
 
-/** An example item for each look, so it's clear what the badge is on each. */
-const PREVIEW_EXAMPLES: Record<"cards" | "thumbnails" | "list", Record<string, string>> = {
-  cards: {
-    id: "m1",
-    title: "Blue bike",
-    subtitle: "Lightly used",
-    badge: "$40",
-    emoji: "🚲",
-    detail: "Rides well. New tires in May.",
-    actor: "ann",
-  },
-  thumbnails: {
-    id: "v1",
-    title: "A morning on the lake",
-    subtitle: "Slow and quiet",
-    badge: "4:12",
-    emoji: "🎬",
-    actor: "ann",
-  },
-  list: {
-    id: "e1",
-    title: "Park cleanup",
-    subtitle: "Riverside Park",
-    badge: "Sat 10am",
-    emoji: "🧹",
-    detail: "Gloves and bags are there. Bring water.",
-  },
-};
-
 /** A preview page's sheet of items: only for the kinds of site that have the page. */
 const previewSheet = (key: PreviewPageKey): Sheet => ({
-  about: `The sample items on the ${key} preview page. A picture is in media/site-pages/; without one, the emoji shows on a tile. The badge is the price, length or date.`,
+  about: `The sample items on the ${key} preview page. A picture is in media/site-pages/; without one, the emoji shows on a tile. The badge is the price, length or date. It starts empty: a condition with no items of the study's own gets the page's default items.`,
   sitePages: true,
   layouts: LAYOUT_KEYS.filter((layout) => previewPagesFor(layout).includes(key)),
   columns: [
@@ -116,7 +86,8 @@ const previewSheet = (key: PreviewPageKey): Sheet => ({
     { name: "actor" },
     condition,
   ],
-  examples: [PREVIEW_EXAMPLES[PREVIEW_LOOK[key]]],
+  // No example row, since an untouched upload would put it in place of the default items.
+  examples: [],
 });
 
 /**

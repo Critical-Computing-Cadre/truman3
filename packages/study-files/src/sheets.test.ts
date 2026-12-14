@@ -199,7 +199,7 @@ describe("preview pages' item sheets", () => {
     );
   });
 
-  it("are read from an upload, with example rows that check out", () => {
+  it("are only a header, so uploading them untouched keeps the default items", () => {
     // The debrief is said in the survey, so the study checks out without a page after the feed.
     const settings = { ...settingsFor("classic"), sitePages: true, debriefInSurvey: "Survey" };
     const files = Object.fromEntries(blankSheets(sheetPlatform(settings)));
@@ -210,7 +210,10 @@ describe("preview pages' item sheets", () => {
       UPLOAD_SHEETS,
     );
     expect(issues).toEqual([]);
-    expect(tables.previewItems.filter(({ page }) => page === "marketplace")).toHaveLength(1);
+    expect(files["site-pages/marketplace.csv"]).toBe(
+      "id,title,subtitle,badge,picture,emoji,detail,actor,condition\n",
+    );
+    expect(tables.previewItems).toEqual([]);
     const study = studyDefinitionSchema.parse({ settings, ...tables });
     expect(validateStudy(study).filter(({ severity }) => severity === "error")).toEqual([]);
   });

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  conditionsWithDefaults,
   defaultPreviewItems,
   isPreviewPageKey,
   isUnchangedDefaultItem,
@@ -235,12 +236,14 @@ export function PreviewItems({
   const [issues, setIssues] = useState<SheetProblems["issues"]>([]);
   const [added, setAdded] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Whether it's asking before "Use the default items" removes the study's own items. */
+  const [confirming, setConfirming] = useState(false);
   if (!isPreviewPageKey(pageKey)) return null;
   const look = PREVIEW_LOOK[pageKey];
   const own = ownItems(info.previewItems, pageKey);
   const shown = own.filter((item) => showsIn(item, condition));
   const conditions = info.conditions.map(({ key }) => key);
-  const withDefaults = conditions.filter((key) => !own.some((item) => showsIn(item, key)));
+  const withDefaults = conditionsWithDefaults(info.previewItems, pageKey, conditions);
   const defaults = defaultPreviewItems(pageKey);
   const canEdit = info.canEdit;
 
@@ -260,7 +263,9 @@ export function PreviewItems({
     );
   };
 
+  // One item at a time, as the drafts API removes them, so each is its own recent change.
   const backToDefaults = async () => {
+    setConfirming(false);
     setProblem(null);
     setBusy(true);
     try {
@@ -333,8 +338,8 @@ export function PreviewItems({
             {condition === null && own.length > 0 && (
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => void backToDefaults()}
+                disabled={busy || confirming}
+                onClick={() => setConfirming(true)}
                 className="btn btn-sm"
               >
                 Use the default items
@@ -343,6 +348,28 @@ export function PreviewItems({
           </>
         )}
       </div>
+      {confirming && (
+        <fieldset className="space-y-2 rounded bg-amber-50 p-3 text-sm text-amber-900">
+          <legend className="sr-only">Use the default items?</legend>
+          <p>
+            This removes your study's own {own.length} {own.length === 1 ? "item" : "items"} from
+            this page, in every condition, so every condition gets the {defaults.length} default
+            items. Each removal can be undone from Recent changes.
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void backToDefaults()}
+              className="btn btn-sm btn-primary"
+            >
+              Remove {own.length} {own.length === 1 ? "item" : "items"}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className="btn btn-sm">
+              Keep them
+            </button>
+          </div>
+        </fieldset>
+      )}
       <p className="text-sm text-stone-600">
         {condition === null
           ? "Every item of your study's own, in the order participants see them. An item added here shows in every condition, unless you limit it."
@@ -360,6 +387,10 @@ export function PreviewItems({
               : `No items of your own show here, so ${condition} sees the ${defaults.length} default items.`}{" "}
             They're copied into the study, each by someone in your cast in turn, when you save a
             version.
+          </p>
+          <p className="mt-1">
+            The default items aren't edited here. To change what a condition sees, add items of your
+            own for it, and they show in place of the defaults.
           </p>
           <details className="mt-1">
             <summary className="cursor-pointer text-stone-600">The default items</summary>

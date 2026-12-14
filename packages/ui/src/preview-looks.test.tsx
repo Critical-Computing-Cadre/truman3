@@ -133,6 +133,25 @@ describe("a preview item's view", () => {
     expect(screen.getByRole("status").textContent).toBe("This isn't open yet.");
   });
 
+  it("shows a tall picture whole: the picture itself is what's kept from being too tall", () => {
+    render(
+      <PreviewItemView
+        look="cards"
+        item={items[0] as PreviewItem}
+        actions={["Save"]}
+        notice="Not yet."
+        onAction={() => {}}
+      />,
+    );
+    // The browser check is by eye; this asserts the classes that do it (R5).
+    const picture = document.querySelector("[data-tile=picture] img") as HTMLElement;
+    expect(picture.className).toContain("max-h-[70vh]");
+    expect(picture.className).toContain("object-contain");
+    expect(picture.className).not.toContain("h-full");
+    const tile = document.querySelector("[data-tile=picture]") as HTMLElement;
+    expect(tile.className).not.toContain("max-h-");
+  });
+
   it("with one button, there's one button", () => {
     render(
       <PreviewItemView

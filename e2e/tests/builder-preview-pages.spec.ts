@@ -148,7 +148,19 @@ test("a researcher rewrites Marketplace for one condition", async ({ page }, tes
       exact: false,
     }),
   ).toBeVisible();
+  await expect(control.getByText(/The default items aren't edited here/)).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("marketplace.png"), fullPage: true });
+
+  // Going back to the defaults asks first, saying how many of the study's own items it removes.
+  await editing.getByRole("tab", { name: "All conditions" }).click();
+  await all.getByRole("button", { name: "Use the default items" }).click();
+  const asking = all.getByRole("group", { name: "Use the default items?" });
+  await expect(asking).toContainText("This removes your study's own 2 items");
+  await asking.getByRole("button", { name: "Keep them" }).click();
+  await expect(asking).toHaveCount(0);
+  await expect(
+    all.getByRole("list", { name: "Items of your own" }).getByRole("listitem"),
+  ).toHaveCount(2);
 
   await page.getByRole("link", { name: "Feed", exact: true }).click();
   await page.getByRole("button", { name: "Save as new version" }).click();
@@ -174,4 +186,27 @@ test("a researcher rewrites Marketplace for one condition", async ({ page }, tes
   await expect(defaults.getByRole("link")).toHaveCount(12);
   await expect(defaults).not.toContainText("Blue bike");
   await untreated.close();
+
+  // In a draft from that version, the copied defaults aren't counted as the study's own, and
+  // going back to the defaults, once it's said, removes the study's two items.
+  await page.bringToFront();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: title })
+    .first()
+    .getByRole("button", { name: "Edit a copy of version 1" })
+    .click();
+  await page.getByRole("link", { name: "Site pages", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Preview pages" })
+    .getByRole("listitem", { name: "Marketplace" })
+    .getByRole("button", { name: /^Edit/ })
+    .click();
+  const again = page.getByRole("region", { name: "Marketplace" });
+  const allAgain = again.getByRole("tabpanel", { name: "All conditions" });
+  await expect(allAgain.getByText(/control sees none of your own items/)).toBeVisible();
+  await allAgain.getByRole("button", { name: "Use the default items" }).click();
+  await allAgain.getByRole("button", { name: "Remove 2 items" }).click();
+  await expect(allAgain.getByRole("list", { name: "Items of your own" })).toHaveCount(0);
+  await expect(allAgain.getByText(/every condition sees the 12 default items/)).toBeVisible();
 });

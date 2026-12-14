@@ -61,7 +61,10 @@ function Tile({
   item: PreviewItem;
   className: string;
   emojiSize: string;
-  /** Whether the whole picture shows, on black, rather than filling the tile. */
+  /**
+   * Whether the whole picture shows, on black, rather than filling the tile. The picture is then
+   * as tall as it needs, up to most of the screen, and the tile fits around it.
+   */
   contain?: boolean;
 }) {
   if (item.pictureUrl) {
@@ -74,7 +77,9 @@ function Tile({
           src={item.pictureUrl}
           alt=""
           loading="lazy"
-          className={`h-full w-full ${contain ? "object-contain" : "object-cover"}`}
+          className={
+            contain ? "block max-h-[70vh] w-full object-contain" : "h-full w-full object-cover"
+          }
         />
       </span>
     );
@@ -286,7 +291,7 @@ export function PreviewItemView({
         item={item}
         className={
           item.pictureUrl
-            ? "max-h-[70vh] w-full"
+            ? "w-full"
             : look === "list"
               ? "aspect-[3/1] w-full"
               : "aspect-video w-full"
