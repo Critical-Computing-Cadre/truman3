@@ -80,7 +80,9 @@ async function lab() {
     expect(response.status).toBe(200);
     return ((await response.json()) as { draftId: string }).draftId;
   };
-  return { call, send, draft };
+  const upload = (url: string, form: FormData) =>
+    app.request(url, { method: "POST", headers: { cookie }, body: form });
+  return { call, send, upload, draft };
 }
 
 const itemsOf = (draftId: string, kind: string) =>
@@ -356,5 +358,68 @@ describe("sheets for a draft", () => {
       caption: "Morning",
       picture: expect.stringMatching(/^media\/[0-9a-f]{64}\.png$/),
     });
+  });
+});
+
+describe("preview pages' item sheets", () => {
+  const MARKETPLACE =
+    "id,title,subtitle,badge,picture,emoji,detail,actor,condition\nm1,Blue bike,Lightly used,$40,bike.png,,Rides well.,ann,\nm2,Desk lamp,,$12,,💡,,,\n";
+
+  it("downloads a sheet for each preview page this kind of site has", async () => {
+    const team = await lab();
+    const draftId = await team.draft("classic");
+    const response = await team.call("GET", `/admin/drafts/${draftId}/sheets`);
+    const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+    expect(Object.keys(files)).toEqual(
+      expect.arrayContaining([
+        "site-pages/marketplace.csv",
+        "site-pages/video.csv",
+        "site-pages/events.csv",
+        "media/site-pages/",
+      ]),
+    );
+    expect(Object.keys(files)).not.toContain("site-pages/shop.csv");
+  });
+
+  it("adds a page's items from a zip, with their pictures", async () => {
+    const team = await lab();
+    const draftId = await team.draft("classic");
+    const response = await team.send(`/admin/drafts/${draftId}/sheets`, {
+      "actors.csv": PLAIN_ACTORS,
+      "site-pages/marketplace.csv": MARKETPLACE,
+      "media/site-pages/bike.png": PNG,
+    });
+    expect(response.status).toBe(200);
+    const items = await itemsOf(draftId, "previewItem");
+    expect(items.map(({ data }) => data)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          page: "marketplace",
+          ref: "m1",
+          picture: expect.stringMatching(/^media\/[0-9a-f]{64}\.png$/),
+        }),
+        expect.objectContaining({ page: "marketplace", ref: "m2", emoji: "💡" }),
+      ]),
+    );
+  });
+
+  it("adds a page's items from the CSV alone, named by the sheet it is", async () => {
+    const team = await lab();
+    const draftId = await team.draft("classic");
+    const form = new FormData();
+    form.set(
+      "file",
+      new File([MARKETPLACE.replace("bike.png,,", ",🚲,").replace(",ann,", ",,")], "anything.csv"),
+    );
+    form.set("sheet", "site-pages/marketplace.csv");
+    const response = await team.upload(`/admin/drafts/${draftId}/sheets`, form);
+    expect(response.status, await response.clone().text()).toBe(200);
+    const items = await itemsOf(draftId, "previewItem");
+    expect(items.map(({ data }) => (data as { ref: string }).ref).sort()).toEqual(["m1", "m2"]);
+    // A sheet that isn't one an upload takes is refused.
+    const wrong = new FormData();
+    wrong.set("file", new File(["id\n"], "x.csv"));
+    wrong.set("sheet", "../study.yaml");
+    expect((await team.upload(`/admin/drafts/${draftId}/sheets`, wrong)).status).toBe(400);
   });
 });

@@ -8,9 +8,11 @@ import {
   fillFeatureName,
   hiddenPreviewPagesFor,
   isPreviewPageKey,
+  isUnchangedDefaultItem,
   PREVIEW_LOOK,
   PREVIEW_PAGE_KEYS,
   type PreviewPage,
+  previewDraftRequest,
   previewItemsFile,
   previewPageFile,
   previewPagesFor,
@@ -419,5 +421,42 @@ describe("hiddenPreviewPagesFor", () => {
   it("is empty without site pages", () => {
     const files = { "site-pages/marketplace.yaml": "hide: true\n" };
     expect(hiddenPreviewPagesFor(settings({ sitePages: false }), files, "control")).toEqual([]);
+  });
+});
+
+describe("isUnchangedDefaultItem", () => {
+  const [first] = defaultPreviewItems("marketplace");
+  const item = {
+    page: "marketplace",
+    ref: "default-1",
+    title: first?.title ?? "",
+    subtitle: first?.subtitle ?? null,
+    badge: first?.badge ?? null,
+    picture: null,
+    emoji: first?.emoji ?? null,
+    detail: first?.detail ?? null,
+  };
+
+  it("is a default item whose words are still the default's", () => {
+    expect(isUnchangedDefaultItem(item)).toBe(true);
+    // A draft item leaves empty fields out rather than null.
+    expect(isUnchangedDefaultItem({ ...item, picture: undefined })).toBe(true);
+  });
+
+  it("isn't once it's edited, or isn't a default at all", () => {
+    expect(isUnchangedDefaultItem({ ...item, title: "Red bike" })).toBe(false);
+    expect(isUnchangedDefaultItem({ ...item, picture: "bike.jpg" })).toBe(false);
+    expect(isUnchangedDefaultItem({ ...item, ref: "default-2" })).toBe(false);
+    expect(isUnchangedDefaultItem({ ...item, ref: "m1" })).toBe(false);
+    expect(isUnchangedDefaultItem({ ...item, ref: "default-13" })).toBe(false);
+    expect(isUnchangedDefaultItem({ ...item, page: "about" })).toBe(false);
+  });
+});
+
+describe("previewDraftRequest", () => {
+  it("asks for items for the page, in its look", () => {
+    expect(previewDraftRequest("events", "Meetups")).toBe(
+      "Write 12 items for the Meetups preview page of this study, in the list look, that fit its cover story (its About page, consent page and site name). Add each with add_item, kind previewItem, page events. Plainly made up; no real brands.",
+    );
   });
 });

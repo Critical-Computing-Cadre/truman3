@@ -1,6 +1,10 @@
 import {
+  DEFAULT_PREVIEW_BANNER,
+  defaultPreviewItems,
+  defaultPreviewPage,
   defaultSettingsPage,
   defaultWrittenPage,
+  writePreviewPageFile,
   writeSettingsPageFile,
   writeSitePageFile,
 } from "@truman3/core";
@@ -8,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import {
   hiddenFile,
   type ListedPage,
+  previewFallback,
   settingsToEdit,
   showAgain,
   statusOf,
@@ -134,6 +139,96 @@ describe("whether a settings page is the default, changed, or hidden", () => {
     );
     // One that can't be read is left as it is.
     expect(settingsToEdit(notifications, "title: [Alerts\n")).toBe("title: [Alerts\n");
+  });
+});
+
+describe("whether a preview page is the default, changed, or hidden", () => {
+  const marketplace: ListedPage = {
+    key: "marketplace",
+    kind: "preview",
+    fallback: previewFallback("marketplace"),
+  };
+  const defaults = defaultPreviewPage("marketplace");
+  const [first] = defaultPreviewItems("marketplace");
+  // A default item as a version copies it, and a draft opened from that version holds it.
+  const copied = {
+    page: "marketplace",
+    ref: "default-1",
+    title: first?.title ?? "",
+    subtitle: first?.subtitle ?? null,
+    badge: first?.badge ?? null,
+    picture: null,
+    emoji: first?.emoji ?? null,
+    detail: first?.detail ?? null,
+  };
+  const own = { ...copied, ref: "item-1", title: "Blue bike" };
+
+  it("its default names the page in the banner, as a saved version does", () => {
+    expect(marketplace.fallback).toBe(
+      writePreviewPageFile({
+        ...defaults,
+        banner: "Marketplace is new, and we're still building it. Here's an early look.",
+      }),
+    );
+  });
+
+  it("is the default with no file and no items of the study's own", () => {
+    expect(statusOf(marketplace, pages({}), conditions, [])).toEqual({
+      changed: false,
+      hidden: [],
+    });
+    // Unchanged copies of the default items aren't the study's own.
+    expect(statusOf(marketplace, pages({}), conditions, [copied]).changed).toBe(false);
+  });
+
+  it("is the default when its file says {feature}, or the page's title, in the default banner", () => {
+    const raw = writePreviewPageFile({ ...defaults, banner: DEFAULT_PREVIEW_BANNER });
+    expect(
+      statusOf(marketplace, pages({ "site-pages/marketplace.yaml": raw }), conditions).changed,
+    ).toBe(false);
+    const filled = pages({ "site-pages/marketplace.yaml": marketplace.fallback ?? "" });
+    expect(statusOf(marketplace, filled, conditions).changed).toBe(false);
+  });
+
+  it("is changed when the banner is changed in a condition", () => {
+    const files = pages({
+      "site-pages/marketplace.treatment.yaml": writePreviewPageFile({
+        ...defaults,
+        banner: "Not available in your area yet",
+      }),
+    });
+    expect(statusOf(marketplace, files, conditions).changed).toBe(true);
+  });
+
+  it("is changed when the study has an item of its own, or edited a default one", () => {
+    expect(statusOf(marketplace, pages({}), conditions, [copied, own]).changed).toBe(true);
+    const edited = { ...copied, title: "A better bike" };
+    expect(statusOf(marketplace, pages({}), conditions, [edited]).changed).toBe(true);
+    // Another page's items don't count.
+    expect(statusOf(marketplace, pages({}), conditions, [{ ...own, page: "events" }]).changed).toBe(
+      false,
+    );
+  });
+
+  it("is hidden where its file hides it, and shown again with the words it had", () => {
+    const hiding = hiddenFile(marketplace, marketplace.fallback ?? "");
+    const files = pages({ "site-pages/marketplace.control.yaml": hiding });
+    expect(statusOf(marketplace, files, conditions)).toEqual({
+      changed: false,
+      hidden: ["control"],
+    });
+    expect(showAgain(marketplace, files, "control")).toBeNull();
+  });
+
+  it("gives a hide-only file the default's words when shown again", () => {
+    const files = pages({ "site-pages/marketplace.yaml": "title: Swap shop\nhide: true\n" });
+    expect(showAgain(marketplace, files, null)).toBe(
+      writePreviewPageFile({
+        ...defaults,
+        title: "Swap shop",
+        banner: "Marketplace is new, and we're still building it. Here's an early look.",
+      }),
+    );
   });
 });
 

@@ -15,6 +15,7 @@ import {
   freezePlatform,
   hasErrors,
   isPreviewPageKey,
+  isUnchangedDefaultItem,
   layoutFor,
   PARTICIPANT_TAG,
   type PreviewItemDefinition,
@@ -372,9 +373,12 @@ function attachmentsOf(
  * settings pages, the preview pages, and the debrief paragraph that says the settings were part of
  * the study. A page the study wrote itself, written, settings or preview, is kept, with the default
  * title written in where it has none; its own debrief is kept as it is. A copied preview page's
- * banner names the page, in place of `{feature}`. A preview page the study gave no items of its own
- * gets its twelve sample items, refs `default-1` to `default-12`, each by the next person in the
- * cast who's in every condition and isn't a moderator, or by no one if there's no such person.
+ * banner names the page, in place of `{feature}`. On a preview page, each condition that sees none of
+ * the study's own items gets the page's twelve sample items, once, refs `default-1` to `default-12`,
+ * with `conditions` naming those conditions (empty when that's all of them), each by the next person
+ * in the cast who's in every condition and isn't a moderator, or by no one if there's no such
+ * person. Unchanged copies of the defaults, as a draft opened from a version holds, aren't the
+ * study's own, and are worked out again; a default the study edited is its own.
  * Where the study sets `site.terms` or `site.privacy`, that file is the page, and no default is
  * copied for it. A study without `sitePages`, or with the `decor` feature off in every condition,
  * comes back as it was.
@@ -449,7 +453,11 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
   const sellers = study.actors
     .filter((actor) => actor.conditions.length === 0 && !actor.moderator)
     .map(({ username }) => username);
-  const previewItems: PreviewItemDefinition[] = [...study.previewItems];
+  // Unchanged copies of the defaults, from a version a draft was opened from, aren't the study's
+  // own: they're worked out again below, so they follow the study's items and cast as they are now.
+  const own = study.previewItems.filter((item) => !isUnchangedDefaultItem(item));
+  const previewItems: PreviewItemDefinition[] = [...own];
+  const conditions = settings.conditions.arms.map(({ key }) => key);
   for (const key of previewPagesFor(layout)) {
     const file = previewPageFile(key);
     if (pages[file] === undefined) {
@@ -457,13 +465,25 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
       const banner = page.banner === null ? null : fillFeatureName(page.banner, page.title ?? key);
       pages[file] = writePreviewPageFile({ ...page, banner });
     }
-    if (study.previewItems.some((item) => item.page === key)) {
+    // The defaults go to each condition that sees none of the study's own items on this page.
+    const ownHere = own.filter((item) => item.page === key);
+    const without = conditions.filter(
+      (condition) =>
+        !ownHere.some(
+          (item) => item.conditions.length === 0 || item.conditions.includes(condition),
+        ),
+    );
+    if (without.length === 0) {
       continue;
     }
+    // A default the study edited keeps its ref, which is its id on the page, so it isn't added twice.
+    const taken = new Set(ownHere.map(({ ref }) => ref));
     defaultPreviewItems(key).forEach((item, index) => {
+      const ref = `default-${index + 1}`;
+      if (taken.has(ref)) return;
       previewItems.push({
         page: key,
-        ref: `default-${index + 1}`,
+        ref,
         title: item.title,
         subtitle: item.subtitle ?? null,
         badge: item.badge ?? null,
@@ -471,7 +491,7 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
         emoji: item.emoji,
         detail: item.detail ?? null,
         actor: sellers.length > 0 ? (sellers[index % sellers.length] as string) : null,
-        conditions: [],
+        conditions: without.length === conditions.length ? [] : without,
       });
     });
   }

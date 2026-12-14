@@ -1,5 +1,8 @@
 import {
   hasErrors,
+  PREVIEW_PAGE_KEYS,
+  previewItemsFile,
+  previewPagesFor,
   studyDefinitionSchema,
   studySettingsSchema,
   TEMPLATES,
@@ -19,6 +22,7 @@ import {
   FLAG_ANSWERS,
   LABELS,
   POSTS,
+  PREVIEW_ITEMS,
   REACTIONS,
   REMOVALS,
   REPORT_ANSWERS,
@@ -70,7 +74,10 @@ describe("sheets to fill in", () => {
   it("only has columns a study folder can have", () => {
     const every = Object.fromEntries(Object.keys(TEMPLATES.classic.features).map((k) => [k, true]));
     const platform = { features: every as never, layout: "photo" as const };
-    const specs: Record<UploadSheet, CsvSpec> = {
+    const specs = {
+      ...(Object.fromEntries(
+        PREVIEW_PAGE_KEYS.map((key) => [previewItemsFile(key), PREVIEW_ITEMS]),
+      ) as Record<`site-pages/${string}.csv`, CsvSpec>),
       "actors.csv": ACTORS,
       "spaces.csv": SPACES,
       "posts.csv": POSTS,
@@ -87,7 +94,7 @@ describe("sheets to fill in", () => {
       "bans.csv": BANS,
       "auto-rules.csv": AUTO_RULES,
       "appeal-answers.csv": APPEAL_ANSWERS,
-    };
+    } as Record<UploadSheet, CsvSpec>;
     for (const sheet of UPLOAD_SHEETS) {
       const allowed = [...specs[sheet].required, ...specs[sheet].optional];
       expect(sheetColumns(sheet, platform).filter((column) => !allowed.includes(column))).toEqual(
@@ -158,9 +165,13 @@ describe("sheets to fill in", () => {
       const files = Object.fromEntries(blankSheets(sheetPlatform(settings)));
       // A stream's chat is only for the kind of site that has streams, and watched items only for
       // a study with the scheduled door, which these don't have.
+      // Preview pages' items are only for a study with site pages on, which these don't have.
       expect(Object.keys(files)).toEqual(
         UPLOAD_SHEETS.filter(
-          (sheet) => (sheet !== "chat.csv" || template === "liveStream") && sheet !== "watched.csv",
+          (sheet) =>
+            (sheet !== "chat.csv" || template === "liveStream") &&
+            sheet !== "watched.csv" &&
+            !sheet.startsWith("site-pages/"),
         ),
       );
       const pictures = ["media/actors/ann.jpg", "media/posts/lake.jpg", "media/posts/sunrise.jpg"];
@@ -175,6 +186,33 @@ describe("sheets to fill in", () => {
       expect(problems, template).toEqual([]);
       expect(hasErrors(problems)).toBe(false);
     }
+  });
+});
+
+describe("preview pages' item sheets", () => {
+  it("has one for each preview page of this kind of site, with site pages on", () => {
+    const off = sheetPlatform(settingsFor("classic"));
+    expect(sheetsFor(off).filter((sheet) => sheet.startsWith("site-pages/"))).toEqual([]);
+    const on = sheetPlatform({ ...settingsFor("classic"), sitePages: true });
+    expect(sheetsFor(on).filter((sheet) => sheet.startsWith("site-pages/"))).toEqual(
+      previewPagesFor("classic").map(previewItemsFile),
+    );
+  });
+
+  it("are read from an upload, with example rows that check out", () => {
+    // The debrief is said in the survey, so the study checks out without a page after the feed.
+    const settings = { ...settingsFor("classic"), sitePages: true, debriefInSurvey: "Survey" };
+    const files = Object.fromEntries(blankSheets(sheetPlatform(settings)));
+    expect(files).toHaveProperty(["site-pages/marketplace.csv"]);
+    const { tables, issues } = readStudyTables(
+      filesOf({ ...files, "media/actors/ann.jpg": "", "media/posts/lake.jpg": "" }),
+      settings,
+      UPLOAD_SHEETS,
+    );
+    expect(issues).toEqual([]);
+    expect(tables.previewItems.filter(({ page }) => page === "marketplace")).toHaveLength(1);
+    const study = studyDefinitionSchema.parse({ settings, ...tables });
+    expect(validateStudy(study).filter(({ severity }) => severity === "error")).toEqual([]);
   });
 });
 

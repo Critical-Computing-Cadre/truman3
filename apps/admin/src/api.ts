@@ -394,6 +394,22 @@ export interface DraftInfo {
     message: string;
     conditions: string[];
   }[];
+  /** Sample items on preview pages, such as Marketplace's (ADR 131). */
+  previewItems: {
+    id: string;
+    /** The preview page's key, such as marketplace. */
+    page: string;
+    ref: string;
+    title: string;
+    subtitle: string | null;
+    badge: string | null;
+    picture: string | null;
+    pictureUrl: string | null;
+    emoji: string | null;
+    detail: string | null;
+    actorId: string | null;
+    conditions: string[];
+  }[];
   /** Photos someone in the cast posts as stories. */
   stories: {
     id: string;

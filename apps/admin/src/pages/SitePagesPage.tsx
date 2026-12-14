@@ -1,15 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
   DECOR_ITEMS,
   DEFAULT_DEBRIEF,
   DEFAULT_TEMPLATE,
   debriefPlace,
+  defaultPreviewPage,
   defaultSettingsPage,
   defaultWrittenPage,
   fillSiteName,
+  isPreviewPageKey,
   type LayoutKey,
   needsDebrief,
+  previewDraftRequest,
+  previewPageFile,
+  previewPagesFor,
+  readPreviewPageFile,
   readSettingsPageFile,
   readSitePageFile,
   SETTINGS_LAYOUT,
@@ -23,9 +29,11 @@ import {
   writtenPagesFor,
 } from "@truman3/core";
 import { type ReactNode, useState } from "react";
-import { type DraftInfo, type DraftSettings, get, type StudySummary } from "../api.ts";
+import { type DraftInfo, type DraftSettings, get, post, type StudySummary } from "../api.ts";
 import { PageEditor } from "../components/PageEditor.tsx";
 import { DraftCrumbs, PageHead } from "../components/PageHead.tsx";
+import { PreviewItems } from "../components/PreviewItems.tsx";
+import { PreviewPageEditor } from "../components/PreviewPageEditor.tsx";
 import {
   ReportUnsaved,
   SaveBar,
@@ -41,12 +49,13 @@ import {
   hides,
   type ListedPage,
   pathOf,
+  previewFallback,
   settingsToEdit,
   showAgain,
   statusOf,
   switchWarning,
 } from "../site-pages-status.ts";
-import { useDraftPresence } from "./DraftPage.tsx";
+import { type DraftEdits, useDraftEdits, useDraftPresence } from "./DraftPage.tsx";
 
 type Others = ReturnType<typeof useDraftPresence>;
 
@@ -68,6 +77,9 @@ interface Context {
   siteName: string;
   others: Others;
   onFocus: (section: string) => void;
+  /** The draft's items, for preview pages' items, once it's loaded. */
+  info: DraftInfo | undefined;
+  edits: DraftEdits;
 }
 
 function Tabs({
@@ -117,7 +129,7 @@ function PageInCondition({
   condition: string | null;
   context: Context;
 }) {
-  const { draftId, settings, siteName, others, onFocus } = context;
+  const { draftId, settings, siteName, others, onFocus, info, edits } = context;
   const path = pathOf(page, condition);
   const saved = settings.pages[path];
   const revision = saved?.revision ?? settings.removedPages[path] ?? 0;
@@ -208,7 +220,35 @@ function PageInCondition({
           {save.error.message}
         </p>
       )}
-      {page.kind === "settings" ? (
+      {page.kind === "preview" ? (
+        <>
+          <PreviewPageEditor
+            onUnsaved={setUnsaved}
+            key={path}
+            draftId={draftId}
+            pageKey={path}
+            previewKey={page.key}
+            defaultTitle={
+              (isPreviewPageKey(page.key) && defaultPreviewPage(page.key).title) || page.key
+            }
+            page={saved}
+            emptyRevision={revision}
+            fallback={inherited === null ? "" : settingsToEdit(page, inherited)}
+            canEdit={settings.canEdit}
+            others={others}
+            onFocus={onFocus}
+          />
+          {info && (
+            <PreviewItems
+              draftId={draftId}
+              pageKey={page.key}
+              condition={condition}
+              info={info}
+              edits={edits}
+            />
+          )}
+        </>
+      ) : page.kind === "settings" ? (
         <SettingsPageEditor
           onUnsaved={setUnsaved}
           key={path}
@@ -288,7 +328,12 @@ function PageRow({
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("");
   const { conditions, siteName } = context;
-  const { changed, hidden } = statusOf(page, context.settings.pages, conditions);
+  const { changed, hidden } = statusOf(
+    page,
+    context.settings.pages,
+    conditions,
+    context.info?.previewItems,
+  );
   // Once opened, a page's editors stay on the page, hidden when closed or on another tab, so text
   // that isn't saved yet is kept, and leaving still asks about it.
   const [opened, setOpened] = useState(false);
@@ -379,6 +424,55 @@ function PageRow({
         </section>
       )}
     </li>
+  );
+}
+
+/**
+ * Asks an agent (ADR 65) to write a preview page's items from the study's cover story, then opens
+ * the draft's Agent page to watch it. The items it adds go in the draft, to read and edit before a
+ * version is saved. Only shown when the server can run an agent for this draft.
+ */
+function DraftItemsButton({
+  draftId,
+  pageKey,
+  title,
+}: {
+  draftId: string;
+  pageKey: string;
+  title: string;
+}) {
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const start = useMutation({
+    mutationFn: () => {
+      if (!isPreviewPageKey(pageKey)) throw new Error("That isn't a preview page.");
+      return post(`/admin/drafts/${draftId}/agent`, { brief: previewDraftRequest(pageKey, title) });
+    },
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["agent", draftId] });
+      await navigate({ to: "/drafts/$draftId/agent", params: { draftId } });
+    },
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
+      <button
+        type="button"
+        disabled={start.isPending}
+        onClick={() => start.mutate()}
+        className="btn btn-sm"
+      >
+        Draft items from the cover story
+      </button>
+      <span className="min-w-0 flex-1">
+        An agent writes a dozen items that fit your About page, consent page and site name. Read
+        them before you save a version.
+      </span>
+      {start.error && (
+        <p role="alert" className="w-full text-rose-700">
+          {start.error.message}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -538,6 +632,12 @@ export function SitePagesPage() {
     queryKey: ["studies", false],
     queryFn: () => get<{ studies: StudySummary[]; archivedCount: number }>("/admin/studies"),
   });
+  // Whether the server can run an agent for this draft, for the draft button on preview pages.
+  const agent = useQuery({
+    queryKey: ["agent", draftId],
+    queryFn: () => get<{ canRun: boolean }>(`/admin/drafts/${draftId}/agent`),
+  });
+  const edits = useDraftEdits(draftId);
   const [section, setSection] = useState<string | null>(null);
   const others = useDraftPresence(draftId, null, section);
   const report = useUnsavedReports();
@@ -606,6 +706,17 @@ export function SitePagesPage() {
       };
     }),
   );
+  const previews: Listed[] = previewPagesFor(layout).map((key) => {
+    const base = data.pages[previewPageFile(key)]?.text;
+    const read = base === undefined ? null : readPreviewPageFile(base);
+    return {
+      key,
+      kind: "preview" as const,
+      title: (read && "page" in read && read.page.title) || defaultPreviewPage(key).title || key,
+      from: openedFrom(layout, key, decorHidden),
+      fallback: previewFallback(key),
+    };
+  });
   // Everything the study's settings say, as needsDebrief and the debrief's note read them.
   const studySettings = {
     ...data.sections.study.value,
@@ -632,6 +743,8 @@ export function SitePagesPage() {
     siteName,
     others,
     onFocus: setSection,
+    info: info.data,
+    edits,
   };
 
   return (
@@ -692,6 +805,29 @@ export function SitePagesPage() {
             <DebriefInSurvey draftId={draftId} settings={data} />
           </PageRow>
         </ul>
+        {previews.length > 0 && (
+          <>
+            <h2 className="pt-2 font-semibold">Previews</h2>
+            <p className="text-sm text-stone-600">
+              Features this kind of site only shows, such as a marketplace, each with a banner and
+              sample items. Nothing on them works: a participant's opening an item and pressing its
+              buttons are recorded.
+            </p>
+            <ul aria-label="Preview pages" className="space-y-3">
+              {previews.map((page) => (
+                <PageRow key={page.key} page={page} context={context}>
+                  {data.canEdit && agent.data?.canRun && (
+                    <DraftItemsButton
+                      draftId={draftId}
+                      pageKey={page.key}
+                      title={fillSiteName(page.title, siteName)}
+                    />
+                  )}
+                </PageRow>
+              ))}
+            </ul>
+          </>
+        )}
         {added.length > 0 && (
           <>
             <h2 className="pt-2 font-semibold">Pages your study added</h2>

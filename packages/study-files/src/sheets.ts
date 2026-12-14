@@ -2,8 +2,12 @@ import {
   type FeatureKey,
   type FeatureSet,
   featuresFor,
+  LAYOUT_KEYS,
   type LayoutKey,
   layoutFor,
+  PREVIEW_LOOK,
+  type PreviewPageKey,
+  previewPagesFor,
   type StudySettings,
   scheduledOn,
 } from "@truman3/core";
@@ -27,6 +31,18 @@ export const UPLOAD_SHEETS = [
   "bans.csv",
   "auto-rules.csv",
   "appeal-answers.csv",
+  // A preview page's items (ADR 131), one sheet for each page, in PREVIEW_PAGE_KEYS order.
+  "site-pages/marketplace.csv",
+  "site-pages/shop.csv",
+  "site-pages/video.csv",
+  "site-pages/reels.csv",
+  "site-pages/browse.csv",
+  "site-pages/esports.csv",
+  "site-pages/music.csv",
+  "site-pages/live.csv",
+  "site-pages/shorts.csv",
+  "site-pages/events.csv",
+  "site-pages/lists.csv",
 ] as const;
 export type UploadSheet = (typeof UPLOAD_SHEETS)[number];
 
@@ -46,12 +62,62 @@ interface Sheet {
   layouts?: readonly LayoutKey[];
   /** Only for a study that turns on the scheduled door (ADR 120). */
   scheduled?: true;
+  /** Only for a study with site pages on (`sitePages`), as a preview page's items are. */
+  sitePages?: true;
   columns: readonly Column[];
   /** Rows that show what goes where. Together, they make a small study that checks out. */
   examples: readonly Record<string, string>[];
 }
 
 const condition = { name: "condition" };
+
+/** An example item for each look, so it's clear what the badge is on each. */
+const PREVIEW_EXAMPLES: Record<"cards" | "thumbnails" | "list", Record<string, string>> = {
+  cards: {
+    id: "m1",
+    title: "Blue bike",
+    subtitle: "Lightly used",
+    badge: "$40",
+    emoji: "🚲",
+    detail: "Rides well. New tires in May.",
+    actor: "ann",
+  },
+  thumbnails: {
+    id: "v1",
+    title: "A morning on the lake",
+    subtitle: "Slow and quiet",
+    badge: "4:12",
+    emoji: "🎬",
+    actor: "ann",
+  },
+  list: {
+    id: "e1",
+    title: "Park cleanup",
+    subtitle: "Riverside Park",
+    badge: "Sat 10am",
+    emoji: "🧹",
+    detail: "Gloves and bags are there. Bring water.",
+  },
+};
+
+/** A preview page's sheet of items: only for the kinds of site that have the page. */
+const previewSheet = (key: PreviewPageKey): Sheet => ({
+  about: `The sample items on the ${key} preview page. A picture is in media/site-pages/; without one, the emoji shows on a tile. The badge is the price, length or date.`,
+  sitePages: true,
+  layouts: LAYOUT_KEYS.filter((layout) => previewPagesFor(layout).includes(key)),
+  columns: [
+    { name: "id" },
+    { name: "title" },
+    { name: "subtitle" },
+    { name: "badge" },
+    { name: "picture" },
+    { name: "emoji" },
+    { name: "detail" },
+    { name: "actor" },
+    condition,
+  ],
+  examples: [PREVIEW_EXAMPLES[PREVIEW_LOOK[key]]],
+});
 
 /**
  * What each sheet a researcher downloads has, in order. A sheet or column for something the study
@@ -425,6 +491,17 @@ const SHEETS: Record<UploadSheet, Sheet> = {
       { action: "uphold", actor: "mods", after: "1:00", message: "We looked again. It stays." },
     ],
   },
+  "site-pages/marketplace.csv": previewSheet("marketplace"),
+  "site-pages/shop.csv": previewSheet("shop"),
+  "site-pages/video.csv": previewSheet("video"),
+  "site-pages/reels.csv": previewSheet("reels"),
+  "site-pages/browse.csv": previewSheet("browse"),
+  "site-pages/esports.csv": previewSheet("esports"),
+  "site-pages/music.csv": previewSheet("music"),
+  "site-pages/live.csv": previewSheet("live"),
+  "site-pages/shorts.csv": previewSheet("shorts"),
+  "site-pages/events.csv": previewSheet("events"),
+  "site-pages/lists.csv": previewSheet("lists"),
 };
 
 /** What decides a study's sheets and columns: what it has turned on, and how it looks. */
@@ -433,6 +510,8 @@ export interface SheetPlatform {
   layout: LayoutKey;
   /** Whether the study turns on the scheduled door (ADR 120). */
   scheduled?: boolean;
+  /** Whether the study has site pages on, so preview pages' items have sheets. */
+  sitePages?: boolean;
 }
 
 /** What's on anywhere in the study, in any condition, and its layout. */
@@ -445,7 +524,12 @@ export function sheetPlatform(settings: StudySettings): SheetPlatform {
   const features = Object.fromEntries(
     Object.keys(first).map((key) => [key, [first, ...rest].some((set) => set[key as FeatureKey])]),
   ) as FeatureSet;
-  return { features, layout: layoutFor(settings), scheduled: scheduledOn(settings) };
+  return {
+    features,
+    layout: layoutFor(settings),
+    scheduled: scheduledOn(settings),
+    sitePages: settings.sitePages === true,
+  };
 }
 
 const on = (keys: readonly FeatureKey[] | undefined, { features }: SheetPlatform) =>
@@ -463,6 +547,7 @@ export function sheetsFor(platform: SheetPlatform): UploadSheet[] {
     (sheet) =>
       on(SHEETS[sheet].for, platform) &&
       (!SHEETS[sheet].scheduled || platform.scheduled === true) &&
+      (!SHEETS[sheet].sitePages || platform.sitePages === true) &&
       (!SHEETS[sheet].layouts || SHEETS[sheet].layouts.includes(platform.layout)),
   );
 }

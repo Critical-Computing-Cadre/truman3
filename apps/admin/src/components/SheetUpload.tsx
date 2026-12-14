@@ -17,7 +17,7 @@ interface Added {
 }
 
 /** An upload that was refused, with what to fix. */
-class SheetProblems extends ApiError {
+export class SheetProblems extends ApiError {
   readonly issues: SheetIssue[];
 
   constructor(status: number, message: string, issues: SheetIssue[]) {
@@ -26,9 +26,16 @@ class SheetProblems extends ApiError {
   }
 }
 
-async function uploadSheets(draftId: string, file: File): Promise<Added> {
+/**
+ * Uploads a zip of sheets and pictures, or, naming which sheet it is, one CSV on its own, such as
+ * a preview page's items (`site-pages/marketplace.csv`).
+ */
+export async function uploadSheets(draftId: string, file: File, sheet?: string): Promise<Added> {
   const form = new FormData();
   form.set("file", file);
+  if (sheet) {
+    form.set("sheet", sheet);
+  }
   const response = await fetch(`/api/admin/drafts/${draftId}/sheets`, {
     method: "POST",
     body: form,
@@ -43,7 +50,7 @@ async function uploadSheets(draftId: string, file: File): Promise<Added> {
 
 const where = ({ file, row }: SheetIssue) => (file ? `${file}${row ? `, row ${row}` : ""}: ` : "");
 
-function IssueList({ issues }: { issues: SheetIssue[] }) {
+export function IssueList({ issues }: { issues: SheetIssue[] }) {
   return (
     <ul className="max-h-60 list-disc overflow-y-auto pl-5">
       {issues.map((issue, index) => (

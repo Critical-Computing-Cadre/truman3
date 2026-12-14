@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setUpTeam } from "@truman3/accounts";
+import { previewDraftRequest } from "@truman3/core";
 import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
@@ -19,7 +20,10 @@ let appWithoutModel: ReturnType<typeof createApp>;
 const storage = createStorage(storageConfigFromEnv());
 const asked: AgentRequest[] = [];
 
-/** Adds Ann, writes a beat, then tries to launch, which an agent can't do. */
+/**
+ * Adds Ann, writes a beat, then tries to launch, which an agent can't do. Asked for a preview
+ * page's items, as the builder's draft button asks, it adds one to the page the request names.
+ */
 const writer: Writer = {
   ...standInWriter(),
   async runAgent(request) {
@@ -35,6 +39,15 @@ const writer: Writer = {
       }
     };
     await use("read_draft", { draftId });
+    const page = /kind previewItem, page ([a-z]+)\./.exec(request.prompt)?.[1];
+    if (page) {
+      await use("add_item", {
+        draftId,
+        kind: "previewItem",
+        fields: { page, title: "Garden chairs", badge: "$25", emoji: "🪑" },
+      });
+      return { summary: "I added an item.", model: "stand-in", costUsd: 0.1, stopped: "done" };
+    }
     await use("add_item", { draftId, kind: "actor", fields: { username: "ann", name: "Ann" } });
     await use("write_page", {
       draftId,
@@ -166,6 +179,25 @@ describe("Draft from a brief", () => {
     // Its token was revoked when it finished.
     const tokens = await database.db.select().from(schema.researcherTokens);
     expect(tokens.filter(({ revokedAt }) => revokedAt === null)).toEqual([]);
+  });
+
+  it("drafts a preview page's items from the builder's request, on the page it names", async () => {
+    const { call, draftId } = await researcherWithDraft();
+    const brief = previewDraftRequest("marketplace", "Marketplace");
+    const started = await call("POST", `/admin/drafts/${draftId}/agent`, { brief });
+    expect(started.status).toBe(202);
+    for (let tries = 0; tries < 50; tries++) {
+      const state = (await (await call("GET", `/admin/drafts/${draftId}/agent`)).json()) as Runs;
+      if (state.runs[0]?.status !== "running") break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(asked.at(-1)?.prompt).toContain("kind previewItem, page marketplace.");
+    const info = (await (await call("GET", `/admin/drafts/${draftId}`)).json()) as {
+      previewItems: { page: string; title: string }[];
+    };
+    expect(info.previewItems).toEqual([
+      expect.objectContaining({ page: "marketplace", title: "Garden chairs" }),
+    ]);
   });
 
   it("needs a Claude key on the server, and a person to start it", async () => {

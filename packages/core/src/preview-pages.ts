@@ -282,3 +282,43 @@ export function hiddenPreviewPagesFor(
       resolvePreviewPage({ settings, pages, previewItems: [] }, conditionKey, key) === null,
   );
 }
+
+/**
+ * Whether an item is one of a page's default items, unchanged: its ref is `default-N` and its words,
+ * emoji and (lack of a) picture are still the Nth default's. Saving a version copies the defaults
+ * in, so a draft opened from a version holds them; these aren't the study's own items, and saving
+ * again works them out afresh. A default item a researcher edited is the study's own. Who it's by
+ * and its conditions aren't compared, since saving a version sets both.
+ */
+export function isUnchangedDefaultItem(item: {
+  page: string;
+  ref: string;
+  title: string;
+  subtitle?: string | null | undefined;
+  badge?: string | null | undefined;
+  picture?: string | null | undefined;
+  emoji?: string | null | undefined;
+  detail?: string | null | undefined;
+}): boolean {
+  if (!isPreviewPageKey(item.page)) return false;
+  const match = /^default-([1-9][0-9]*)$/.exec(item.ref);
+  if (!match) return false;
+  const original = PREVIEW_DEFAULT_ITEMS[item.page][Number(match[1]) - 1];
+  if (!original) return false;
+  return (
+    item.title === original.title &&
+    (item.subtitle ?? null) === (original.subtitle ?? null) &&
+    (item.badge ?? null) === (original.badge ?? null) &&
+    (item.detail ?? null) === (original.detail ?? null) &&
+    (item.emoji ?? null) === original.emoji &&
+    (item.picture ?? null) === null
+  );
+}
+
+/**
+ * What the builder's "Draft items from the cover story" button asks an agent (ADR 65) to do for a
+ * page, given the title the page has now.
+ */
+export function previewDraftRequest(key: PreviewPageKey, title: string): string {
+  return `Write 12 items for the ${title} preview page of this study, in the ${PREVIEW_LOOK[key]} look, that fit its cover story (its About page, consent page and site name). Add each with add_item, kind previewItem, page ${key}. Plainly made up; no real brands.`;
+}
