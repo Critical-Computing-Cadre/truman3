@@ -20,7 +20,7 @@ const browser: PageVisitBrowser = {
 };
 
 /**
- * Records opening and leaving a site page, written or settings, while it's shown (see
+ * Records opening and leaving a site page, written, settings or preview, while it's shown (see
  * `createPageVisit`).
  */
 export function usePageVisit(page: string, kind: SitePageKind, from: string, shown: boolean) {

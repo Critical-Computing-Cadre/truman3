@@ -1,7 +1,10 @@
 import { createDwellTimer } from "./dwell.ts";
 
-/** A written page, such as About, or a settings page of switches and choices. */
-export type SitePageKind = "written" | "settings";
+/**
+ * A written page, such as About, a settings page of switches and choices, or a preview page, such
+ * as Marketplace.
+ */
+export type SitePageKind = "written" | "settings" | "preview";
 
 export type PageVisitEvent =
   | { type: "site_page.opened"; payload: { page: string; kind: SitePageKind; from: string } }

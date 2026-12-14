@@ -13,8 +13,7 @@ import {
 import { usePlatform } from "@truman3/ui";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { type PreviewSitePageData, sitePageQuery } from "./api.ts";
-import { BackBar } from "./components/BackBar.tsx";
+import { sitePageQuery } from "./api.ts";
 import "./index.css";
 import { ChannelPage } from "./pages/ChannelPage.tsx";
 import { CommunityPage } from "./pages/CommunityPage.tsx";
@@ -28,6 +27,7 @@ import { ModLogPage } from "./pages/ModLogPage.tsx";
 import { NotificationsPage } from "./pages/NotificationsPage.tsx";
 import { PilotPage } from "./pages/PilotPage.tsx";
 import { PostPage } from "./pages/PostPage.tsx";
+import { PreviewSitePage } from "./pages/PreviewSitePage.tsx";
 import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { RulesPage } from "./pages/RulesPage.tsx";
 import { SearchPage } from "./pages/SearchPage.tsx";
@@ -141,10 +141,13 @@ const rulesRoute = createRoute({
 
 /**
  * A page of the site, and what opened it, to record: a written page, such as About or Help
- * (ADR 129), or a settings page, such as Notifications.
+ * (ADR 129), a settings page, such as Notifications, or a preview page, such as Marketplace, with
+ * one of its items open at /site/{page}/{item}.
  */
 function SitePageRoute() {
   const { page } = useParams({ from: "/gate/site/$page" });
+  // An item of a preview page, which is drawn here, so the page stays one visit while it's open.
+  const { item } = useParams({ strict: false });
   const { from } = useSearch({ from: "/gate/site/$page" });
   const opened = useQuery(sitePageQuery(page));
   if (opened.isPending) {
@@ -162,30 +165,13 @@ function SitePageRoute() {
     case "settings":
       return <SettingsSitePage key={key} page={page} settings={data} from={from} />;
     case "preview":
-      return <PreviewPlaceholder preview={data} />;
+      return <PreviewSitePage key={key} page={page} preview={data} from={from} item={item} />;
     default: {
       // A kind of page the app doesn't draw yet fails typecheck here.
       const unhandled: never = data;
       return unhandled;
     }
   }
-}
-
-/**
- * Until the app draws preview pages: the page's name and its banner, with nothing recorded.
- * PreviewSitePage replaces it.
- */
-function PreviewPlaceholder({ preview }: { preview: PreviewSitePageData }) {
-  return (
-    <div className="mx-auto max-w-xl">
-      <BackBar title={preview.title} />
-      {preview.banner ? (
-        <p className="bg-white p-6 sm:rounded-lg sm:shadow-sm" data-testid="site-page">
-          {preview.banner}
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 const sitePageRoute = createRoute({
@@ -195,6 +181,12 @@ const sitePageRoute = createRoute({
     from: typeof search.from === "string" && search.from ? search.from.slice(0, 80) : "link",
   }),
   component: SitePageRoute,
+});
+
+/** An item of a preview page, which SitePageRoute draws. */
+const sitePageItemRoute = createRoute({
+  getParentRoute: () => sitePageRoute,
+  path: "$item",
 });
 
 // Where the terms and privacy pages were before every written page had one place (ADR 129).
@@ -294,7 +286,7 @@ const router = createRouter({
       messagesRoute,
       rulesRoute,
       communityRoute,
-      sitePageRoute,
+      sitePageRoute.addChildren([sitePageItemRoute]),
       termsRoute,
       privacyRoute,
       conversationRoute,

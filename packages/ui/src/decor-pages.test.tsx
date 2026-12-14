@@ -9,8 +9,9 @@ const features = TEMPLATES.forum.features;
 const base: Chrome = { siteName: "Commons", viewer: null, go: {} };
 
 /** Draws a page as a link that says which page and which control opened it. */
-const sitePage = (keys: string[]): NonNullable<Chrome["sitePage"]> => ({
+const sitePage = (keys: string[], hidden: string[] = []): NonNullable<Chrome["sitePage"]> => ({
   keys: new Set(keys),
+  hidden: new Set(hidden),
   render: (key: string, from: string, className: string, children: ReactNode) => (
     <a href={`/site/${key}?from=${from}`} className={className}>
       {children}
@@ -96,5 +97,55 @@ describe("controls that open a written page", () => {
     expect(screen.queryByText("Privacy")).toBeNull();
     expect(screen.queryByText("About")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("controls that open a preview page", () => {
+  afterEach(cleanup);
+
+  /** The classic top bar's Marketplace tab, which opens the Marketplace preview page. */
+  function drawClassic(chrome: Chrome) {
+    return render(
+      <PlatformProvider platform={{ layout: "classic", features: TEMPLATES.classic.features }}>
+        <ChromeProvider value={chrome}>
+          <Decor id="marketplace-tab" iconOnly>
+            M
+          </Decor>
+        </ChromeProvider>
+      </PlatformProvider>,
+    );
+  }
+
+  it("opens the page where their condition shows it", () => {
+    drawClassic({ ...base, sitePage: sitePage(["about", "marketplace"]) });
+    expect(screen.getByRole("link", { name: /Marketplace/ }).getAttribute("href")).toBe(
+      "/site/marketplace?from=marketplace-tab",
+    );
+  });
+
+  it("isn't drawn where their condition hides the page", () => {
+    drawClassic({ ...base, sitePage: sitePage(["about"], ["marketplace"]) });
+    expect(screen.queryByText("M")).toBeNull();
+  });
+
+  it("keeps its notice in a version with no file for the page, as one saved before preview pages", () => {
+    const onDecor = vi.fn();
+    drawClassic({ ...base, onDecor, sitePage: sitePage(["about"]) });
+    fireEvent.click(screen.getByRole("button", { name: "Marketplace" }));
+    expect(screen.getByRole("status").textContent).toBe(
+      "Marketplace isn't available right now. Please try again later.",
+    );
+    expect(onDecor).toHaveBeenCalledWith("marketplace-tab", "Marketplace");
+  });
+
+  it("something a study added that names an absent preview page keeps its notice", () => {
+    const onDecor = vi.fn();
+    draw(
+      { ...base, onDecor, sitePage: sitePage(["about"]) },
+      <AddedDecor render={(label) => label} />,
+      { "Our story": "marketplace" },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Our story" }));
+    expect(onDecor).toHaveBeenCalledWith("added-our-story", "Our story");
   });
 });

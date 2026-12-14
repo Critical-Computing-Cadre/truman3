@@ -10,6 +10,14 @@ type ReportedEvent =
   | { type: "decor.pressed"; payload: { key: string; label: string; page: string } }
   | PageVisitEvent
   | {
+      type: "site_page.item_opened";
+      payload: { page: string; item: string; position: number };
+    }
+  | {
+      type: "site_page.action_pressed";
+      payload: { page: string; item: string; action: number; label: string };
+    }
+  | {
       type: "search.result_opened";
       payload: {
         query: string;

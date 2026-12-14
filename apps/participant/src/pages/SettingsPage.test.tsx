@@ -96,6 +96,7 @@ async function draw(layout: LayoutKey, pages: SitePages | null) {
       ? {
           sitePage: {
             keys,
+            hidden: new Set(),
             render: (key, from, className, children) => (
               <a href={`/site/${key}?from=${from}`} className={className}>
                 {children}
