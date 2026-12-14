@@ -2,9 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+  DEBRIEF_FILE,
+  DEFAULT_DEBRIEF,
+  defaultSettingsPage,
   defaultWrittenPage,
+  settingsPageFile,
+  settingsPagesFor,
   sitePageFile,
   studySettingsSchema,
+  writeSettingsPageFile,
   writtenPagesFor,
 } from "@truman3/core";
 import { schema } from "@truman3/db";
@@ -388,9 +394,15 @@ describe("written site pages", () => {
       .where(eq(schema.studyVersions.id, studyVersionId));
     return version?.pages as Record<string, string>;
   };
+  // With site pages on, the study needs somewhere for the settings debrief: here, the exit message.
+  const sitePagesYaml = (slug: string, extra = "") =>
+    YAML(slug, `sitePages: true\n${extra}`).replace(
+      "{ step: feed }]",
+      "{ step: feed }, { step: exit }]",
+    );
   const withSitePages = (slug: string, extra = "") => ({
     ...FILES(slug),
-    "study.yaml": YAML(slug, `sitePages: true\n${extra}`),
+    "study.yaml": sitePagesYaml(slug, extra),
   });
 
   it("copies every default page into the version, with its title, beside the study's own", async () => {
@@ -398,7 +410,7 @@ describe("written site pages", () => {
     const result = await imported(
       folder({
         ...FILES(slug),
-        "study.yaml": YAML(slug, "sitePages: true").replace(
+        "study.yaml": sitePagesYaml(slug).replace(
           "site: { name: Demo }",
           "site: { name: Demo, terms: pages/terms.md, privacy: pages/privacy.md }",
         ),
@@ -425,6 +437,38 @@ describe("written site pages", () => {
     expect(pages).not.toHaveProperty(["site-pages/privacy.md"]);
     expect(pages["pages/terms.md"]).toBe("Our own terms.");
     expect(pages["pages/privacy.md"]).toBe("Our own privacy page.");
+  });
+
+  it("copies every settings page and the debrief into the version, beside the study's own", async () => {
+    const own =
+      "groups:\n  - settings:\n      - key: likes\n        label: Likes\n        switch: false\n";
+    const result = await imported(
+      folder({ ...withSitePages(uniqueSlug()), "site-pages/notifications.yaml": own }),
+    );
+    const pages = await pagesOf(result.studyVersionId);
+
+    for (const key of settingsPagesFor("classic")) {
+      const file = settingsPageFile(key);
+      expect(pages[file]).toBe(
+        key === "notifications" ? own : writeSettingsPageFile(defaultSettingsPage("classic", key)),
+      );
+    }
+    // The debrief's words are copied in too, so the version never reads them from code.
+    expect(pages[DEBRIEF_FILE]).toBe(DEFAULT_DEBRIEF);
+  });
+
+  it("keeps a study's own debrief", async () => {
+    const result = await imported(
+      folder({
+        ...withSitePages(uniqueSlug()),
+        "site-pages/debrief.md": "Those settings were for the study.",
+        "site-pages/debrief.b.md": "Those settings on {site} were for the study.",
+      }),
+    );
+    const pages = await pagesOf(result.studyVersionId);
+
+    expect(pages[DEBRIEF_FILE]).toBe("Those settings were for the study.");
+    expect(pages["site-pages/debrief.b.md"]).toBe("Those settings on {site} were for the study.");
   });
 
   it("titles a page that something the study added opens with that thing's label", async () => {

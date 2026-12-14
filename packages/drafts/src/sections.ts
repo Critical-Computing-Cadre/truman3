@@ -1,4 +1,10 @@
-import { readSitePageFile, type StudySettings, studySettingsSchema } from "@truman3/core";
+import {
+  parseSitePageFile,
+  readSettingsPageFile,
+  readSitePageFile,
+  type StudySettings,
+  studySettingsSchema,
+} from "@truman3/core";
 import { z } from "zod";
 
 const { shape } = studySettingsSchema;
@@ -42,12 +48,31 @@ const sitePageTextSchema = pageTextSchema.refine((text) => {
   return page.hide || page.text.trim() !== "";
 }, "This page has no text. Write some, or hide it.");
 
+/** The debrief can't be hidden: only `debriefInSurvey` leaves it out. */
+const debriefTextSchema = sitePageTextSchema.refine(
+  (text) => !readSitePageFile(text).hide,
+  "The debrief can't be hidden. If the study's survey tells participants instead, say where in debriefInSurvey.",
+);
+
+/** A settings page is a YAML file, refused with what's wrong with it and on which line. */
+const settingsPageTextSchema = pageTextSchema.superRefine((text, context) => {
+  const result = readSettingsPageFile(text);
+  if ("error" in result) {
+    context.addIssue({ code: "custom", message: result.error });
+  }
+});
+
 /**
- * A written site page can also be saved as null, which takes it out of the draft, so the catalog's
+ * A site page can also be saved as null, which takes it out of the draft, so the catalog's
  * default is copied in again at the next save. Other pages can't: a flow step may need one.
  */
-export const pageValueSchema = (key: string) =>
-  key.startsWith("site-pages/") ? sitePageTextSchema.nullable() : pageTextSchema;
+export const pageValueSchema = (key: string) => {
+  if (!key.startsWith("site-pages/")) return pageTextSchema;
+  const parsed = parseSitePageFile(key);
+  if (parsed?.ext === "yaml") return settingsPageTextSchema.nullable();
+  if (parsed?.key === "debrief") return debriefTextSchema.nullable();
+  return sitePageTextSchema.nullable();
+};
 
 export interface SectionItem {
   section: string;

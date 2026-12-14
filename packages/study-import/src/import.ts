@@ -4,6 +4,9 @@ import path from "node:path";
 import {
   type Attachment,
   createRandom,
+  DEBRIEF_FILE,
+  DEFAULT_DEBRIEF,
+  defaultSettingsPage,
   defaultWrittenPage,
   featuresFor,
   freezePlatform,
@@ -16,10 +19,13 @@ import {
   readVideoInfo,
   type StudyDefinition,
   type StudyIssue,
+  settingsPageFile,
+  settingsPagesFor,
   sitePageFile,
   videoLimitProblem,
   WRITTEN_PAGE_KEYS,
   type WrittenPageKey,
+  writeSettingsPageFile,
   writeSitePageFile,
   writtenPagesFor,
 } from "@truman3/core";
@@ -345,8 +351,10 @@ function attachmentsOf(
 
 /**
  * Copies the catalog's default site pages into a study that has them on (`sitePages`), so a saved
- * version holds every page it shows and never reads wording from code. A page the study wrote
- * itself is kept, with a title written in where it has none. Where the study sets `site.terms` or
+ * version holds every page it shows and never reads wording from code: the written pages, the
+ * settings pages, and the debrief paragraph that says the settings were part of the study. A
+ * written page the study wrote itself is kept, with a title written in where it has none; its own
+ * settings pages and debrief are kept as they are. Where the study sets `site.terms` or
  * `site.privacy`, that file is the page, and no default is copied for it. A study without
  * `sitePages`, or with the `decor` feature off in every condition, comes back as it was.
  */
@@ -370,7 +378,8 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
   const pages = { ...study.pages };
   for (const [file, text] of Object.entries(study.pages)) {
     const parsed = parseSitePageFile(file);
-    if (!parsed) {
+    // A settings page's file is YAML, with its title already in it, and the debrief has none.
+    if (!parsed || parsed.ext === "yaml" || parsed.key === "debrief") {
       continue;
     }
     const page = readSitePageFile(text);
@@ -388,6 +397,11 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
       pages[file] = writeSitePageFile({ ...defaultWrittenPage(layout, key), hide: false });
     }
   }
+  for (const key of settingsPagesFor(layout)) {
+    const file = settingsPageFile(key);
+    pages[file] ??= writeSettingsPageFile(defaultSettingsPage(layout, key));
+  }
+  pages[DEBRIEF_FILE] ??= DEFAULT_DEBRIEF;
   return { ...study, pages };
 }
 

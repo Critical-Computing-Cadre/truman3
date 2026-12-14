@@ -18,6 +18,7 @@ import {
   type LabelDefinition,
   layoutFor,
   MAX_LABEL_LENGTH,
+  needsDebrief,
   PERSONAS_FILE,
   type PersonasFile,
   PIN_PLACES,
@@ -28,6 +29,7 @@ import {
   type ReactionDefinition,
   type RemovalDefinition,
   type ReportAnswerDefinition,
+  readSettingsPageFile,
   readSitePageFile,
   SCENARIOS_FILE,
   type Scenario,
@@ -36,6 +38,7 @@ import {
   type StudyDefinition,
   type StudyIssue,
   type StudySettings,
+  settingsPagesFor,
   sitePageFile,
   studyDefinitionSchema,
   studySettingsSchema,
@@ -949,7 +952,8 @@ export function readStudyTables(
     }
   }
 
-  // Written site pages (About, Help and the rest), each a markdown file in site-pages/.
+  // Site pages in site-pages/: written pages (About, Help and the rest) and the debrief, each a
+  // markdown file, and settings pages, each a YAML file.
   if (!only) {
     readSitePages(source, settings, pages, issues);
   }
@@ -1075,10 +1079,12 @@ export function readStudyTables(
 }
 
 /**
- * Reads the study's written site pages into `pages`. A file is `site-pages/<page>.md`, or
- * `site-pages/<page>.<condition>.md` for one condition. A name that isn't a page this kind of site
- * has, or a condition that isn't in the study, is most likely misspelled, so it gets a warning, as
- * do pages that won't show at all.
+ * Reads the study's site pages into `pages`. A written page or the debrief is
+ * `site-pages/<page>.md`, and a settings page `site-pages/<page>.yaml`, or
+ * `site-pages/<page>.<condition>.md` (or `.yaml`) for one condition. A name that isn't a page this
+ * kind of site has, or a condition that isn't in the study, is most likely misspelled, so it gets a
+ * warning, as do pages that won't show at all. A study whose participants can change settings, with
+ * nowhere to tell them those settings changed nothing, is an error (needsDebrief).
  */
 function readSitePages(
   source: StudyFiles,
@@ -1092,6 +1098,7 @@ function readSitePages(
       known.add(added.page);
     }
   }
+  const knownSettings = new Set<string>(settingsPagesFor(layoutFor(settings)));
   const conditions = settings.conditions.arms.map(({ key }) => key);
   const warn = (file: string, message: string) =>
     issues.push({ severity: "warning", file, message });
@@ -1102,12 +1109,15 @@ function readSitePages(
       warn(file, "Pages can't be in folders inside site-pages/, so this file isn't read.");
       continue;
     }
-    if (!file.endsWith(".md")) {
+    if (!file.endsWith(".md") && !file.endsWith(".yaml")) {
       continue;
     }
     const parsed = parseSitePageFile(file);
     if (!parsed) {
-      warn(file, "This isn't a page's file name, like about.md or about.treatment.md.");
+      warn(
+        file,
+        "This isn't a page's file name, like about.md, about.treatment.md or notifications.yaml.",
+      );
       continue;
     }
     const text = source.read(file);
@@ -1117,11 +1127,21 @@ function readSitePages(
     pages[file] = text;
     read += 1;
 
-    const { key, condition } = parsed;
-    if (!known.has(key)) {
+    const { key, condition, ext } = parsed;
+    if (ext === "yaml") {
+      if (!knownSettings.has(key)) {
+        warn(
+          file,
+          `"${key}" isn't a settings page this kind of site has, so nothing opens it. The settings pages it has are ${[...knownSettings].join(", ")}.`,
+        );
+      }
+    } else if (key === "debrief") {
+      // The paragraph that tells participants their settings were part of the study.
+    } else if (!known.has(key)) {
+      const settingsPage = knownSettings.has(key) ? ` For the settings page, use ${key}.yaml.` : "";
       warn(
         file,
-        `"${key}" isn't a page this kind of site has, so nothing opens it. The pages it has are ${[...known].join(", ")}.`,
+        `"${key}" isn't a page this kind of site has, so nothing opens it. The pages it has are ${[...known].join(", ")}.${settingsPage}`,
       );
     }
     if (condition !== null && !conditions.includes(condition)) {
@@ -1129,6 +1149,13 @@ function readSitePages(
         file,
         `"${condition}" isn't a condition in this study, so no one sees this page. The conditions are ${conditions.join(", ")}.`,
       );
+    }
+    if (ext === "yaml") {
+      const result = readSettingsPageFile(text);
+      if ("error" in result) {
+        issues.push({ severity: "error", file, message: result.error });
+      }
+      continue;
     }
     // The study's own terms and privacy pages are shown wherever they're set (resolveSitePage).
     const own = key === "terms" || key === "privacy" ? settings.site[key] : undefined;
@@ -1139,10 +1166,26 @@ function readSitePages(
       );
     }
     const page = readSitePageFile(text);
-    // A file that only hides the page needs no text.
-    if (!page.hide && page.text.trim() === "") {
+    if (key === "debrief" && page.hide) {
+      issues.push({
+        severity: "error",
+        file,
+        message:
+          "The debrief can't be hidden. If the study's survey tells participants instead, set debriefInSurvey in study.yaml to where it does.",
+      });
+    } else if (!page.hide && page.text.trim() === "") {
+      // A file that only hides the page needs no text.
       issues.push({ severity: "error", file, message: "This page has no text." });
     }
+  }
+
+  if (needsDebrief(settings, pages)) {
+    issues.push({
+      severity: "error",
+      file: "study.yaml",
+      message:
+        "Participants can change settings on the site, and nothing tells them afterwards that those settings were part of the study. The debrief goes at the end of a page step after the feed, or in the exit message, which an exit that redirects doesn't show. Add a page step after the feed, or set debriefInSurvey to where the study's survey says it.",
+    });
   }
 
   if (read > 0 && !settings.sitePages) {

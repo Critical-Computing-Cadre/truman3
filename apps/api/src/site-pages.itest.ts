@@ -75,7 +75,10 @@ const call = (cookie: string, method: string, url: string, body?: object) =>
 type Flow = {
   features: Record<string, boolean>;
   decor: { add: string[]; pages: Record<string, string> };
-  site: { hasTerms: boolean; pages: { key: string; title: string }[] | null };
+  site: {
+    hasTerms: boolean;
+    pages: { key: string; title: string; kind: "written" | "settings" }[] | null;
+  };
 };
 
 const flowOf = async (cookie: string) =>
@@ -157,7 +160,11 @@ describe("written site pages", () => {
       text: "How Demo began.",
     });
     const flow = await flowOf(control);
-    expect(flow.site.pages).toContainEqual({ key: "our-story", title: "Our story" });
+    expect(flow.site.pages).toContainEqual({
+      key: "our-story",
+      title: "Our story",
+      kind: "written",
+    });
     // The menu item says which page it opens, so the app doesn't have to match it by title.
     expect(flow.decor).toMatchObject({ add: ["Our story"], pages: { "Our story": "our-story" } });
     expect((await call(control, "GET", "/site/Not_A_Key")).status).toBe(400);
@@ -173,7 +180,9 @@ describe("written site pages", () => {
     expect(terms.status).toBe(200);
     expect(await terms.json()).toMatchObject({ text: "Our own terms." });
     // The study's own terms page shows, so it's listed; nothing else is.
-    expect((await flowOf(plain)).site.pages).toEqual([{ key: "terms", title: "Terms" }]);
+    expect((await flowOf(plain)).site.pages).toEqual([
+      { key: "terms", title: "Terms", kind: "written" },
+    ]);
   });
 
   it("a study saved without site pages works as before", async () => {
