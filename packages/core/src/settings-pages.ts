@@ -29,6 +29,14 @@ export const SETTINGS_PAGE_KEYS = [
 
 export type SettingsPageKey = (typeof SETTINGS_PAGE_KEYS)[number];
 
+/**
+ * Whether a key is a settings page's. A `.yaml` file in `site-pages/` is a settings page only when
+ * it is: a preview page (preview-pages.ts) is a `.yaml` file too, with its own keys and schema.
+ */
+export function isSettingsPageKey(key: string): key is SettingsPageKey {
+  return (SETTINGS_PAGE_KEYS as readonly string[]).includes(key);
+}
+
 export type Setting = { key: string; label: string; hint: string | null } & (
   | { kind: "switch"; default: boolean }
   | { kind: "choice"; options: string[]; default: string }

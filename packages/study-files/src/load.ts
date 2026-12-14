@@ -1067,6 +1067,8 @@ export function readStudyTables(
       appealAnswers,
       contextNotes,
       stories,
+      // Read from site-pages/<key>.csv once the loader reads preview pages.
+      previewItems: [],
       chat,
       beats,
       ...(christof ? { christof } : {}),

@@ -15,6 +15,8 @@ export const EVENT_CLASSES: Record<EventType, CommonClass | null> = {
   "site_page.opened": null,
   "site_page.left": null,
   "site_page.setting_changed": null,
+  "site_page.item_opened": null,
+  "site_page.action_pressed": null,
   "search.submitted": null,
   "search.result_opened": null,
   "flow.step_completed": null,

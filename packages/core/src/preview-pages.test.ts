@@ -1,0 +1,356 @@
+import { describe, expect, it } from "vitest";
+import { DECOR_ITEMS } from "./features/decor.ts";
+import { LAYOUT_KEYS } from "./features/templates.ts";
+import {
+  DEFAULT_PREVIEW_BANNER,
+  defaultPreviewItems,
+  defaultPreviewPage,
+  fillFeatureName,
+  isPreviewPageKey,
+  PREVIEW_LOOK,
+  PREVIEW_PAGE_KEYS,
+  type PreviewPage,
+  previewItemsFile,
+  previewPageFile,
+  previewPagesFor,
+  readPreviewPageFile,
+  resolvePreviewPage,
+  writePreviewPageFile,
+} from "./preview-pages.ts";
+import { isSettingsPageKey, SETTINGS_PAGE_KEYS } from "./settings-pages.ts";
+import { sitePagesFor, WRITTEN_PAGE_KEYS } from "./site-pages.ts";
+import {
+  type PreviewItemDefinition,
+  previewItemDefinitionSchema,
+  studyDefinitionSchema,
+  studySettingsSchema,
+} from "./study/definition.ts";
+
+const settings = (extra: object = {}) =>
+  studySettingsSchema.parse({
+    schemaVersion: 1,
+    slug: "demo",
+    title: "Demo",
+    site: { name: "Demo" },
+    length: { days: 1 },
+    entry: { idParam: "PID", idLabel: "ID", source: "x" },
+    conditions: {
+      assignment: { method: "uniform" },
+      arms: [{ key: "control" }, { key: "treatment" }],
+    },
+    platform: { style: "mixed", layout: "classic" },
+    flow: [{ step: "feed" }],
+    sitePages: true,
+    ...extra,
+  });
+
+const EXAMPLE = `title: Marketplace
+hide: true
+banner: "{feature} is new, and we're still building it. Here's an early look."
+actions: [Message seller]
+notice: This isn't open yet. We'll let you know when it is.
+`;
+
+describe("preview page files", () => {
+  it("names a page's files", () => {
+    expect(previewPageFile("marketplace")).toBe("site-pages/marketplace.yaml");
+    expect(previewPageFile("marketplace", "treatment")).toBe(
+      "site-pages/marketplace.treatment.yaml",
+    );
+    expect(previewItemsFile("marketplace")).toBe("site-pages/marketplace.csv");
+  });
+
+  it("reads the example, and writes it back the same", () => {
+    const read = readPreviewPageFile(EXAMPLE);
+    expect(read).toEqual({
+      page: {
+        title: "Marketplace",
+        hide: true,
+        banner: "{feature} is new, and we're still building it. Here's an early look.",
+        actions: ["Message seller"],
+        notice: "This isn't open yet. We'll let you know when it is.",
+      },
+    });
+    if (!("page" in read)) throw new Error("not read");
+    expect(readPreviewPageFile(writePreviewPageFile(read.page))).toEqual(read);
+  });
+
+  it("round-trips no banner, two buttons, and a page that's only hidden", () => {
+    const pages: PreviewPage[] = [
+      { title: null, hide: false, banner: null, actions: ["Interested", "Going"], notice: "Soon." },
+      { title: "Shop", hide: false, banner: "Not here yet.", actions: ["Buy"], notice: "Soon." },
+      { title: null, hide: true, banner: null, actions: [], notice: "" },
+    ];
+    for (const page of pages) {
+      expect(readPreviewPageFile(writePreviewPageFile(page))).toEqual({ page });
+    }
+  });
+
+  it("refuses three buttons, no buttons, and a label over 24 characters", () => {
+    const base = "notice: Soon.\n";
+    expect(readPreviewPageFile(`${base}actions: [One, Two, Three]\n`)).toHaveProperty("error");
+    expect(readPreviewPageFile(`${base}actions: []\n`)).toHaveProperty("error");
+    expect(readPreviewPageFile(`${base}actions: [${"x".repeat(25)}]\n`)).toHaveProperty("error");
+    expect(readPreviewPageFile(`${base}actions: [${"x".repeat(24)}]\n`)).toHaveProperty("page");
+  });
+
+  it("needs buttons and a notice unless the page is hidden", () => {
+    expect(readPreviewPageFile("notice: Soon.\n")).toHaveProperty("error");
+    expect(readPreviewPageFile("actions: [Watch]\n")).toHaveProperty("error");
+    expect(readPreviewPageFile("hide: true\n")).toEqual({
+      page: { title: null, hide: true, banner: null, actions: [], notice: "" },
+    });
+  });
+
+  it("says on which line something is wrong", () => {
+    const result = readPreviewPageFile(`title: Shop\nactions: [Buy]\nnotice: ${"x".repeat(201)}\n`);
+    expect(result).toHaveProperty("error");
+    if ("error" in result) expect(result.error).toMatch(/^Line 3/);
+  });
+});
+
+describe("the catalog", () => {
+  it("has keys no written or settings page has", () => {
+    for (const key of PREVIEW_PAGE_KEYS) {
+      expect(WRITTEN_PAGE_KEYS as readonly string[]).not.toContain(key);
+      expect(SETTINGS_PAGE_KEYS as readonly string[]).not.toContain(key);
+      expect(isPreviewPageKey(key)).toBe(true);
+      expect(isSettingsPageKey(key)).toBe(false);
+    }
+    expect(isSettingsPageKey("notifications")).toBe(true);
+    expect(isPreviewPageKey("notifications")).toBe(false);
+  });
+
+  it("gives every page a default, a look, and twelve made-up items", () => {
+    for (const key of PREVIEW_PAGE_KEYS) {
+      const page = defaultPreviewPage(key);
+      expect(page.title?.length, key).toBeGreaterThan(0);
+      expect(page.hide).toBe(false);
+      expect(page.banner).toBe(DEFAULT_PREVIEW_BANNER);
+      expect(page.actions.length).toBeGreaterThanOrEqual(1);
+      expect(page.actions.length).toBeLessThanOrEqual(2);
+      // The default is a valid file.
+      expect(readPreviewPageFile(writePreviewPageFile(page))).toEqual({ page });
+      expect(["cards", "thumbnails", "list"]).toContain(PREVIEW_LOOK[key]);
+
+      const items = defaultPreviewItems(key);
+      expect(items, key).toHaveLength(12);
+      for (const item of items) {
+        expect(item.title.length).toBeGreaterThan(0);
+        expect(item.title.length).toBeLessThanOrEqual(80);
+        expect(item.emoji.length).toBeGreaterThan(0);
+        expect((item.subtitle ?? "").length).toBeLessThanOrEqual(40);
+        expect((item.badge ?? "").length).toBeLessThanOrEqual(40);
+        expect((item.detail ?? "").length).toBeLessThanOrEqual(600);
+        expect(item).not.toHaveProperty("picture");
+        expect(item).not.toHaveProperty("actor");
+      }
+    }
+  });
+
+  it("fills the feature's name into the banner", () => {
+    expect(fillFeatureName(DEFAULT_PREVIEW_BANNER, "Marketplace")).toBe(
+      "Marketplace is new, and we're still building it. Here's an early look.",
+    );
+  });
+
+  it("gives Marketplace and Shop cards, Events and Lists a list, the video pages thumbnails", () => {
+    expect(PREVIEW_LOOK.marketplace).toBe("cards");
+    expect(PREVIEW_LOOK.shop).toBe("cards");
+    expect(PREVIEW_LOOK.events).toBe("list");
+    expect(PREVIEW_LOOK.lists).toBe("list");
+    for (const key of ["video", "reels", "browse", "esports", "music", "live", "shorts"] as const) {
+      expect(PREVIEW_LOOK[key]).toBe("thumbnails");
+    }
+  });
+
+  it.each(LAYOUT_KEYS)("%s: every control's preview page is offered, and opened", (layout) => {
+    const offered = previewPagesFor(layout);
+    const named = DECOR_ITEMS[layout].flatMap((item) =>
+      item.page && isPreviewPageKey(item.page) ? [item.page] : [],
+    );
+    for (const key of named) expect(offered).toContain(key);
+    for (const key of offered) expect(named).toContain(key);
+  });
+
+  it("opens each page from the controls the plan names", () => {
+    const opener = (layout: (typeof LAYOUT_KEYS)[number], key: string) =>
+      DECOR_ITEMS[layout].find((item) => item.key === key)?.page;
+    expect(opener("classic", "marketplace-tab")).toBe("marketplace");
+    expect(opener("classic", "marketplace")).toBe("marketplace");
+    expect(opener("classic", "video")).toBe("video");
+    expect(opener("classic", "events")).toBe("events");
+    expect(opener("photo", "reels")).toBe("reels");
+    expect(opener("short-posts", "lists")).toBe("lists");
+    expect(opener("live", "browse")).toBe("browse");
+    expect(opener("live", "esports")).toBe("esports");
+    expect(opener("live", "music")).toBe("music");
+    expect(opener("short-video", "live")).toBe("live");
+    expect(opener("short-video", "shop")).toBe("shop");
+    expect(opener("video", "shorts")).toBe("shorts");
+    // Made-up items would claim to be the participant's own past.
+    expect(opener("classic", "memories")).toBeUndefined();
+    expect(opener("video", "history")).toBeUndefined();
+  });
+
+  it("the preview defaults name no real company", () => {
+    const names = [
+      "Facebook",
+      "Instagram",
+      "Twitter",
+      "X Corp",
+      "TikTok",
+      "YouTube",
+      "Reddit",
+      "Twitch",
+      "Meta",
+      "Google",
+      "Nike",
+      "Apple",
+      "Sony",
+      "Nintendo",
+      "Coca-Cola",
+      "Spotify",
+      "Netflix",
+      "Amazon",
+      "IKEA",
+      "Disney",
+      "Samsung",
+      "Adidas",
+      "Lego",
+      "LEGO",
+      "PlayStation",
+      "Xbox",
+    ];
+    const pattern = new RegExp(`(^|[^\\w-])(${names.join("|")})(?![\\w-])`);
+    for (const key of PREVIEW_PAGE_KEYS) {
+      const page = defaultPreviewPage(key);
+      const words = [page.title ?? "", page.banner ?? "", page.notice, ...page.actions];
+      for (const item of defaultPreviewItems(key)) {
+        words.push(item.title, item.subtitle ?? "", item.badge ?? "", item.detail ?? "");
+      }
+      for (const text of words) expect(text, key).not.toMatch(pattern);
+    }
+  });
+});
+
+const item = (extra: Partial<PreviewItemDefinition> & { ref: string }): PreviewItemDefinition =>
+  previewItemDefinitionSchema.parse({ page: "marketplace", title: extra.ref, ...extra });
+
+describe("previewItemDefinitionSchema", () => {
+  it("fills what an item leaves out, and is on a study definition", () => {
+    expect(item({ ref: "m1" })).toEqual({
+      page: "marketplace",
+      ref: "m1",
+      title: "m1",
+      subtitle: null,
+      badge: null,
+      picture: null,
+      emoji: null,
+      detail: null,
+      actor: null,
+      conditions: [],
+    });
+    const study = studyDefinitionSchema.parse({ settings: settings(), actors: [], posts: [] });
+    expect(study.previewItems).toEqual([]);
+  });
+});
+
+describe("resolvePreviewPage", () => {
+  const pages = {
+    "site-pages/marketplace.yaml": writePreviewPageFile({
+      ...defaultPreviewPage("marketplace"),
+      banner: "Welcome to {feature} on {site}.",
+      actions: ["Ask {site}"],
+      notice: "Not on {site} yet.",
+      title: "{site} Market",
+    }),
+    "site-pages/marketplace.treatment.yaml": writePreviewPageFile({
+      title: "Treatment market",
+      hide: false,
+      banner: null,
+      actions: ["Buy", "Save"],
+      notice: "Soon.",
+    }),
+  };
+  const previewItems = [
+    item({ ref: "m1" }),
+    item({ ref: "m2", conditions: ["treatment"] }),
+    item({ ref: "m3" }),
+    item({ ref: "v1", page: "video" }),
+  ];
+  const study = (extra: object = {}) => ({ settings: settings(extra), pages, previewItems });
+
+  it("fills in the site's name, and gives the shared file's version", () => {
+    expect(resolvePreviewPage(study(), "control", "marketplace")).toEqual({
+      key: "marketplace",
+      title: "Demo Market",
+      look: "cards",
+      banner: "Welcome to Demo Market on Demo.",
+      actions: ["Ask Demo"],
+      notice: "Not on Demo yet.",
+      items: [previewItems[0], previewItems[2]],
+    });
+  });
+
+  it("gives a condition its own file, and items for it", () => {
+    const page = resolvePreviewPage(study(), "treatment", "marketplace");
+    expect(page?.title).toBe("Treatment market");
+    expect(page?.banner).toBeNull();
+    expect(page?.actions).toEqual(["Buy", "Save"]);
+    expect(page?.items.map(({ ref }) => ref)).toEqual(["m1", "m2", "m3"]);
+  });
+
+  it("hides a page in the condition whose file says so", () => {
+    const hidden = {
+      ...study(),
+      pages: { ...pages, "site-pages/marketplace.treatment.yaml": "hide: true\n" },
+    };
+    expect(resolvePreviewPage(hidden, "treatment", "marketplace")).toBeNull();
+    expect(resolvePreviewPage(hidden, "control", "marketplace")).not.toBeNull();
+  });
+
+  it("is nothing with site pages off, or decor off in the condition", () => {
+    expect(resolvePreviewPage(study({ sitePages: false }), "control", "marketplace")).toBeNull();
+    const noDecor = study({
+      conditions: {
+        assignment: { method: "uniform" },
+        arms: [{ key: "control" }, { key: "treatment", platform: { features: { decor: false } } }],
+      },
+    });
+    expect(resolvePreviewPage(noDecor, "treatment", "marketplace")).toBeNull();
+    expect(resolvePreviewPage(noDecor, "control", "marketplace")).not.toBeNull();
+  });
+
+  it("is nothing for a key this kind of site doesn't open, or without a file", () => {
+    const files = {
+      ...pages,
+      "site-pages/shop.yaml": writePreviewPageFile(defaultPreviewPage("shop")),
+    };
+    expect(resolvePreviewPage({ ...study(), pages: files }, "control", "shop")).toBeNull();
+    expect(resolvePreviewPage(study(), "control", "events")).toBeNull();
+    expect(resolvePreviewPage(study(), "control", "notifications")).toBeNull();
+  });
+
+  it("fills the default banner with the page's title", () => {
+    const files = {
+      "site-pages/video.yaml": writePreviewPageFile(defaultPreviewPage("video")),
+    };
+    expect(resolvePreviewPage({ ...study(), pages: files }, "control", "video")?.banner).toBe(
+      "Video is new, and we're still building it. Here's an early look.",
+    );
+  });
+});
+
+describe("sitePagesFor", () => {
+  it("lists preview pages after settings pages", () => {
+    const files = {
+      "site-pages/about.md": "---\ntitle: About {site}\n---\nHi",
+      "site-pages/marketplace.yaml": writePreviewPageFile(defaultPreviewPage("marketplace")),
+    };
+    expect(sitePagesFor(settings(), files, "control")).toEqual([
+      { key: "about", title: "About Demo", kind: "written" },
+      { key: "marketplace", title: "Marketplace", kind: "preview" },
+    ]);
+  });
+});

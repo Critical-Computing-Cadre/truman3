@@ -1,0 +1,276 @@
+import { LineCounter, parseDocument, stringify } from "yaml";
+import { z } from "zod";
+import { DECOR_ITEMS } from "./features/decor.ts";
+import type { LayoutKey } from "./features/templates.ts";
+import { type DefaultPreviewItem, PREVIEW_DEFAULT_ITEMS } from "./preview-defaults.ts";
+import { fillSiteName } from "./site-pages.ts";
+import type { PreviewItemDefinition, StudySettings } from "./study/definition.ts";
+import { featuresFor, layoutFor } from "./study/platform.ts";
+
+export type { DefaultPreviewItem } from "./preview-defaults.ts";
+
+/**
+ * Preview site pages: what a feature a site only shows for look opens, such as Marketplace,
+ * Video or Events, instead of a notice that says it isn't available. A page has a banner, sample
+ * items in a look that fits it, and an item view whose buttons say it isn't open yet. Nothing on
+ * one works: Marketplace never sells anything, and Video never becomes a second feed.
+ *
+ * A page's words are `site-pages/<key>.yaml`, and `site-pages/<key>.<condition>.yaml` for one
+ * condition, as settings pages are (settings-pages.ts). Which kind a `.yaml` is comes from its key,
+ * and no preview key is a written or settings one. Its items are a study's `previewItems`, read
+ * from `site-pages/<key>.csv`.
+ */
+export const PREVIEW_PAGE_KEYS = [
+  "marketplace",
+  "shop",
+  "video",
+  "reels",
+  "browse",
+  "esports",
+  "music",
+  "live",
+  "shorts",
+  "events",
+  "lists",
+] as const;
+
+export type PreviewPageKey = (typeof PREVIEW_PAGE_KEYS)[number];
+
+export function isPreviewPageKey(key: string): key is PreviewPageKey {
+  return (PREVIEW_PAGE_KEYS as readonly string[]).includes(key);
+}
+
+/**
+ * How a page shows its items, which comes with the page: a study changes the words, items and
+ * buttons, not the look. Cards have a picture, a title and a price; thumbnails a picture, a title,
+ * a length and a channel; a list line a date, a title and a line under it.
+ */
+export const PREVIEW_LOOK: Record<PreviewPageKey, "cards" | "thumbnails" | "list"> = {
+  marketplace: "cards",
+  shop: "cards",
+  video: "thumbnails",
+  reels: "thumbnails",
+  browse: "thumbnails",
+  esports: "thumbnails",
+  music: "thumbnails",
+  live: "thumbnails",
+  shorts: "thumbnails",
+  events: "list",
+  lists: "list",
+};
+
+/** The preview pages a control in this kind of site opens, in catalog order. */
+export function previewPagesFor(layout: LayoutKey): PreviewPageKey[] {
+  const named = new Set<string>();
+  for (const item of DECOR_ITEMS[layout]) {
+    if (item.page) named.add(item.page);
+  }
+  return PREVIEW_PAGE_KEYS.filter((key) => named.has(key));
+}
+
+export type PreviewPage = {
+  title: string | null;
+  hide: boolean;
+  /** The line across the top, or null for none. */
+  banner: string | null;
+  /** One or two button labels on an item's view. Empty only on a hidden page. */
+  actions: string[];
+  /** What pressing a button says. Empty only on a hidden page. */
+  notice: string;
+};
+
+/** Where a preview page's file is, in the study's folder: one for everyone, or one for a condition. */
+export function previewPageFile(key: string, condition?: string): string {
+  return condition ? `site-pages/${key}.${condition}.yaml` : `site-pages/${key}.yaml`;
+}
+
+/** Where a preview page's items are, in the study's folder. */
+export function previewItemsFile(key: string): string {
+  return `site-pages/${key}.csv`;
+}
+
+export const MAX_PREVIEW_ITEMS = 60;
+export const MAX_PREVIEW_ACTION = 24;
+
+/** A preview page file. `actions` and `notice` are needed unless the page is hidden. */
+export const previewPageSchema = z
+  .strictObject({
+    title: z.string().trim().min(1).max(80).optional(),
+    hide: z.boolean().optional(),
+    /** Null, or left out, for no banner. */
+    banner: z.string().trim().min(1).max(160).nullable().optional(),
+    actions: z.array(z.string().trim().min(1).max(MAX_PREVIEW_ACTION)).min(1).max(2).optional(),
+    notice: z.string().trim().min(1).max(200).optional(),
+  })
+  .superRefine((page, context) => {
+    if (page.hide) return;
+    if (page.actions === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["actions"],
+        message: "A preview page needs one or two button labels in actions.",
+      });
+    }
+    if (page.notice === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["notice"],
+        message: "A preview page needs a notice, which is what pressing a button says.",
+      });
+    }
+  })
+  .transform(
+    (page): PreviewPage => ({
+      title: page.title ?? null,
+      hide: page.hide ?? false,
+      banner: page.banner ?? null,
+      actions: page.actions ?? [],
+      notice: page.notice ?? "",
+    }),
+  );
+
+/**
+ * Reads a preview page file, or says what's wrong with it and on which line. A file with only
+ * `hide: true` is a hidden page.
+ */
+export function readPreviewPageFile(file: string): { page: PreviewPage } | { error: string } {
+  const lineCounter = new LineCounter();
+  const doc = parseDocument(file, { lineCounter, prettyErrors: false });
+  const yamlError = doc.errors[0];
+  if (yamlError) {
+    const { line } = lineCounter.linePos(yamlError.pos[0]);
+    return { error: `Line ${line}: ${yamlError.message}` };
+  }
+  const result = previewPageSchema.safeParse(doc.toJS() ?? {});
+  if (result.success) return { page: result.data };
+
+  const issue = result.error.issues[0];
+  if (!issue) return { error: "This isn't a preview page." };
+  // The line of the deepest part of the path the file has.
+  const path = issue.path.map((part) => (typeof part === "symbol" ? String(part) : part));
+  let line: number | null = null;
+  for (let depth = path.length; depth >= 0 && line === null; depth -= 1) {
+    const node = doc.getIn(path.slice(0, depth), true);
+    if (node && typeof node === "object" && "range" in node && Array.isArray(node.range)) {
+      line = lineCounter.linePos(node.range[0]).line;
+    }
+  }
+  const where = path.length > 0 ? ` (${path.join(".")})` : "";
+  return { error: `${line === null ? "" : `Line ${line}`}${where}: ${issue.message}`.trim() };
+}
+
+/** The file for a preview page, the reverse of `readPreviewPageFile`. */
+export function writePreviewPageFile(page: PreviewPage): string {
+  const file: Record<string, unknown> = {};
+  if (page.title !== null) file.title = page.title;
+  if (page.hide) file.hide = true;
+  // A hidden page needs nothing else, but keeps what it has, so showing it again keeps its words.
+  if (!page.hide || page.banner !== null) file.banner = page.banner;
+  if (page.actions.length > 0) file.actions = page.actions;
+  if (page.notice !== "") file.notice = page.notice;
+  return stringify(file);
+}
+
+/** What the banner says until a study rewords it, with `{feature}` for the page's title. */
+export const DEFAULT_PREVIEW_BANNER =
+  "{feature} is new, and we're still building it. Here's an early look.";
+
+/** What pressing a button says until a study rewords it. */
+export const DEFAULT_PREVIEW_NOTICE = "This isn't open yet. We'll let you know when it is.";
+
+/** Puts the page's title where a banner says `{feature}`. */
+export function fillFeatureName(text: string, feature: string): string {
+  // Not replaceAll with a string, which reads `$&` and `$$` in the name as patterns.
+  return text.split("{feature}").join(feature);
+}
+
+const PREVIEW_DEFAULTS: Record<PreviewPageKey, { title: string; actions: string[] }> = {
+  marketplace: { title: "Marketplace", actions: ["Message seller"] },
+  shop: { title: "Shop", actions: ["Buy now", "Add to cart"] },
+  video: { title: "Video", actions: ["Watch"] },
+  reels: { title: "Reels", actions: ["Watch"] },
+  browse: { title: "Browse", actions: ["Watch"] },
+  esports: { title: "Esports", actions: ["Watch"] },
+  music: { title: "Music", actions: ["Listen"] },
+  live: { title: "LIVE", actions: ["Watch"] },
+  shorts: { title: "Shorts", actions: ["Watch"] },
+  events: { title: "Events", actions: ["Interested", "Going"] },
+  lists: { title: "Lists", actions: ["Follow list"] },
+};
+
+/**
+ * The page a preview key has until a study writes its own. Its banner says `{feature}`, which
+ * saving a version fills with the title (`fillFeatureName`), so a saved file reads as shown.
+ */
+export function defaultPreviewPage(key: PreviewPageKey): PreviewPage {
+  const { title, actions } = PREVIEW_DEFAULTS[key];
+  return {
+    title,
+    hide: false,
+    banner: DEFAULT_PREVIEW_BANNER,
+    actions: [...actions],
+    notice: DEFAULT_PREVIEW_NOTICE,
+  };
+}
+
+/** The twelve sample items a preview page has until a study gives it its own. */
+export function defaultPreviewItems(key: PreviewPageKey): DefaultPreviewItem[] {
+  return PREVIEW_DEFAULT_ITEMS[key].map((item) => ({ ...item }));
+}
+
+/**
+ * The preview page a participant in a condition sees for a key, or null where there isn't one.
+ * The same rules as a settings page (resolveSettingsPage): `sitePages` on, the `decor` feature on
+ * in the condition, and a file, the condition's own or else the shared one, that doesn't hide the
+ * page. A key is a preview page only when a control on this kind of site opens it. `{site}` is
+ * filled in the title, banner, notice and button labels, and `{feature}` in the banner. The items
+ * are the page's that show in the condition, in the order the study has them.
+ */
+export function resolvePreviewPage(
+  study: {
+    settings: StudySettings;
+    pages: Record<string, string>;
+    previewItems: PreviewItemDefinition[];
+  },
+  conditionKey: string,
+  key: string,
+): {
+  key: string;
+  title: string;
+  look: "cards" | "thumbnails" | "list";
+  banner: string | null;
+  actions: string[];
+  notice: string;
+  items: PreviewItemDefinition[];
+} | null {
+  const { settings, pages, previewItems } = study;
+  if (!settings.sitePages) return null;
+  if (!featuresFor(settings, conditionKey).decor) return null;
+  const known = previewPagesFor(layoutFor(settings)).find((page) => page === key);
+  if (!known) return null;
+
+  const file = pages[previewPageFile(key, conditionKey)] ?? pages[previewPageFile(key)];
+  if (file === undefined) return null;
+  const result = readPreviewPageFile(file);
+  // A saved version's files were checked when it was saved, so this is for one that somehow wasn't.
+  if ("error" in result) return null;
+  const { page } = result;
+  if (page.hide) return null;
+
+  const fill = (text: string) => fillSiteName(text, settings.site.name);
+  // A saved version has a title written into every page; this is for one that somehow doesn't.
+  const title = fill(page.title ?? defaultPreviewPage(known).title ?? key);
+  return {
+    key,
+    title,
+    look: PREVIEW_LOOK[known],
+    banner: page.banner === null ? null : fillFeatureName(fill(page.banner), title),
+    actions: page.actions.map(fill),
+    notice: fill(page.notice),
+    items: previewItems.filter(
+      (item) =>
+        item.page === key &&
+        (item.conditions.length === 0 || item.conditions.includes(conditionKey)),
+    ),
+  };
+}

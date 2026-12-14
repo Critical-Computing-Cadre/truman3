@@ -27,19 +27,19 @@ export const eventPayloadSchemas = {
     page: z.string().max(200),
   }),
   /**
-   * They opened a site page, a written one such as About (ADR 129) or a settings one such as
-   * Notifications (ADR 130). `from` is the key of the control they pressed, `settings` for the
+   * They opened a site page, a written one such as About (ADR 129), a settings one such as
+   * Notifications (ADR 130), or a preview one such as Marketplace. `from` is the key of the control they pressed, `settings` for the
    * settings page, or `link` for a link on another page.
    */
   "site_page.opened": z.strictObject({
     page: z.string().max(80),
-    kind: z.enum(["written", "settings"]),
+    kind: z.enum(["written", "settings", "preview"]),
     from: z.string().max(80),
   }),
   /** They left a site page, after `ms` on it, having scrolled `scrolled` of the way down. */
   "site_page.left": z.strictObject({
     page: z.string().max(80),
-    kind: z.enum(["written", "settings"]),
+    kind: z.enum(["written", "settings", "preview"]),
     ms: z.number().nonnegative(),
     scrolled: z.number().min(0).max(1),
   }),
@@ -52,6 +52,25 @@ export const eventPayloadSchemas = {
     setting: z.string().max(80),
     from: z.union([z.boolean(), z.string()]),
     to: z.union([z.boolean(), z.string()]),
+  }),
+  /**
+   * They opened an item on a preview page, such as something for sale on Marketplace. `item` is
+   * its ref, and `position` its place in the page's list, from 0.
+   */
+  "site_page.item_opened": z.strictObject({
+    page: z.string().max(80),
+    item: z.string().max(200),
+    position: z.number().int().nonnegative(),
+  }),
+  /**
+   * They pressed a button on a preview page's item, which says it isn't open yet. `action` is
+   * which button, 0 or 1, and `label` the words it showed.
+   */
+  "site_page.action_pressed": z.strictObject({
+    page: z.string().max(80),
+    item: z.string().max(200),
+    action: z.number().int().min(0).max(1),
+    label: z.string().max(80),
   }),
   /**
    * They searched (the `search` feature). `tab` is the tab they were on, and the counts are how
