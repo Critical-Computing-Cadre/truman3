@@ -169,10 +169,39 @@ export interface SettingsSitePageData {
   values: Record<string, boolean | string>;
 }
 
+/**
+ * A preview page, such as Marketplace: a banner, sample items in the page's look, and buttons on an
+ * item's view that say it isn't open yet. An item's `id` is its ref, which events about it name.
+ */
+export interface PreviewSitePageData {
+  kind: "preview";
+  key: string;
+  title: string;
+  look: "cards" | "thumbnails" | "list";
+  banner: string | null;
+  /** One or two button labels on an item's view. */
+  actions: string[];
+  /** What pressing a button says. */
+  notice: string;
+  items: {
+    id: string;
+    title: string;
+    subtitle: string | null;
+    /** The price on a card, the length on a thumbnail, the date on a list line. */
+    badge: string | null;
+    pictureUrl: string | null;
+    /** Shown on a tile without a picture. */
+    emoji: string | null;
+    detail: string | null;
+    /** The seller or creator, or null for no one. */
+    by: { username: string; name: string; pictureUrl: string | null } | null;
+  }[];
+}
+
 /** A page at /site/{page}. Not there (a 404) for a page their condition doesn't have. */
 export const sitePageQuery = (page: string) => ({
   queryKey: ["site-page", page],
-  queryFn: () => get<WrittenPage | SettingsSitePageData>(`/site/${page}`),
+  queryFn: () => get<WrittenPage | SettingsSitePageData | PreviewSitePageData>(`/site/${page}`),
   // A page doesn't change while they're in the study. A settings page's values are kept up to
   // date here as they change them.
   staleTime: Number.POSITIVE_INFINITY,

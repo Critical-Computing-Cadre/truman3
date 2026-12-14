@@ -5,8 +5,8 @@ import path from "node:path";
 import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
-import { importStudyFolder } from "@truman3/study-import";
-import { and, eq } from "drizzle-orm";
+import { importStudyFolder, launchVersion } from "@truman3/study-import";
+import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 
@@ -56,7 +56,7 @@ flow: [{ step: feed, finishAfterMinutes: 0 }, { step: page, page: pages/thanks.m
     "site-pages/marketplace.csv": [
       `${ITEMS}m1,Blue bike,Lightly used,$40,bike.jpg,,Rides well.,bob,`,
       "m2,Red lamp,,$15,,💡,,,treatment",
-      "m3,Old chair,,$5,,🪑,,ann,control",
+      "m3,Old {site} chair,From {site},$5,,🪑,Bought at {site}.,ann,control",
       "",
     ].join("\n"),
     "media/site-pages/bike.jpg": "a bike",
@@ -73,6 +73,59 @@ flow: [{ step: feed, finishAfterMinutes: 0 }, { step: page, page: pages/thanks.m
     throw new Error(imported.issues.map((issue) => issue.message).join("\n"));
   }
   return slug;
+}
+
+/**
+ * Launches a copy of the study's version without the files of one preview page, as a version saved
+ * before preview pages has none. A saved version can't change, so this is a new one, with the
+ * same conditions, assignment counter and cast, saved directly.
+ */
+async function launchWithout(slug: string, key: string) {
+  const db = database.db;
+  const [study] = await db.select().from(schema.studies).where(eq(schema.studies.slug, slug));
+  const [version] = await db
+    .select()
+    .from(schema.studyVersions)
+    .where(eq(schema.studyVersions.id, study?.liveVersionId as string));
+  if (!study || !version) throw new Error("No live version.");
+  const pages = Object.fromEntries(
+    Object.entries(version.pages as Record<string, string>).filter(
+      ([file]) => !file.startsWith(`site-pages/${key}.`),
+    ),
+  );
+  const { id: _id, frozenAt: _frozenAt, ...rest } = version;
+  const [copy] = await db
+    .insert(schema.studyVersions)
+    .values({
+      ...rest,
+      version: version.version + 1,
+      pages,
+      contentHash: `${rest.contentHash}-old`,
+    })
+    .returning();
+  const copyId = copy?.id as string;
+  const conditions = await db
+    .select()
+    .from(schema.conditions)
+    .where(eq(schema.conditions.studyVersionId, version.id));
+  await db
+    .insert(schema.conditions)
+    .values(
+      conditions.map(({ id: _, ...condition }) => ({ ...condition, studyVersionId: copyId })),
+    );
+  await db.insert(schema.assignmentCounters).values({ studyVersionId: copyId });
+  const cast = await db
+    .select()
+    .from(schema.actors)
+    .where(and(eq(schema.actors.studyVersionId, version.id), isNull(schema.actors.worldId)));
+  await db
+    .insert(schema.actors)
+    .values(cast.map(({ id: _, ...actor }) => ({ ...actor, studyVersionId: copyId })));
+  await db
+    .update(schema.studyVersions)
+    .set({ frozenAt: new Date() })
+    .where(eq(schema.studyVersions.id, copyId));
+  await launchVersion(db, study.id, copyId, "test");
 }
 
 const call = (cookie: string, method: string, url: string, body?: object) =>
@@ -176,12 +229,12 @@ describe("preview site pages", () => {
         },
         {
           id: "m3",
-          title: "Old chair",
-          subtitle: null,
+          title: "Old Demo chair",
+          subtitle: "From Demo",
           badge: "$5",
           pictureUrl: null,
           emoji: "🪑",
-          detail: null,
+          detail: "Bought at Demo.",
           by: { username: "ann", name: "Ann", pictureUrl: null },
         },
       ],
@@ -218,6 +271,22 @@ describe("preview site pages", () => {
     expect(flow.site.pages?.map(({ key }) => key)).not.toContain("marketplace");
     expect(flow.site.pages?.map(({ key }) => key)).toContain("events");
     expect(flow.site.hiddenPages).toEqual(["marketplace"]);
+  });
+
+  it("a version with no file for a page has it neither shown nor hidden", async () => {
+    const slug = await study();
+    await launchWithout(slug, "marketplace");
+    const { control, treatment } = await oneInEach(slug);
+
+    for (const cookie of [control, treatment]) {
+      expect((await call(cookie, "GET", "/site/marketplace")).status).toBe(404);
+      const flow = await flowOf(cookie);
+      const keys = flow.site.pages?.map(({ key }) => key);
+      expect(keys).not.toContain("marketplace");
+      // Other preview pages are as they were.
+      expect(keys).toContain("events");
+      expect(flow.site.hiddenPages).toEqual([]);
+    }
   });
 
   it("records opening an item and pressing its buttons", async () => {

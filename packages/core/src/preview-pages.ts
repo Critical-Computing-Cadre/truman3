@@ -202,8 +202,9 @@ export function defaultPreviewItems(key: PreviewPageKey): DefaultPreviewItem[] {
  * The same rules as a settings page (resolveSettingsPage): `sitePages` on, the `decor` feature on
  * in the condition, and a file, the condition's own or else the shared one, that doesn't hide the
  * page. A key is a preview page only when a control on this kind of site opens it. `{site}` is
- * filled in the title, banner, notice and button labels, and `{feature}` in the banner. The items
- * are the page's that show in the condition, in the order the study has them.
+ * filled in the title, banner, notice and button labels, and in each item's words, and `{feature}`
+ * in the banner. The items are the page's that show in the condition, in the order the study has
+ * them.
  */
 export function resolvePreviewPage(
   study: {
@@ -246,11 +247,19 @@ export function resolvePreviewPage(
     banner: page.banner === null ? null : fillFeatureName(fill(page.banner), title),
     actions: page.actions.map(fill),
     notice: fill(page.notice),
-    items: previewItems.filter(
-      (item) =>
-        item.page === key &&
-        (item.conditions.length === 0 || item.conditions.includes(conditionKey)),
-    ),
+    items: previewItems
+      .filter(
+        (item) =>
+          item.page === key &&
+          (item.conditions.length === 0 || item.conditions.includes(conditionKey)),
+      )
+      .map((item) => ({
+        ...item,
+        title: fill(item.title),
+        subtitle: item.subtitle === null ? null : fill(item.subtitle),
+        badge: item.badge === null ? null : fill(item.badge),
+        detail: item.detail === null ? null : fill(item.detail),
+      })),
   };
 }
 

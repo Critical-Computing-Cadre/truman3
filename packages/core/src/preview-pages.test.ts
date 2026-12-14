@@ -304,6 +304,28 @@ describe("resolvePreviewPage", () => {
     });
   });
 
+  it("fills in the site's name in an item's words", () => {
+    const named = {
+      ...study(),
+      previewItems: [
+        item({
+          ref: "m1",
+          title: "{site} mug",
+          subtitle: "From {site}",
+          badge: "{site} price",
+          detail: "Says {site} on it.",
+        }),
+      ],
+    };
+    expect(resolvePreviewPage(named, "control", "marketplace")?.items[0]).toMatchObject({
+      ref: "m1",
+      title: "Demo mug",
+      subtitle: "From Demo",
+      badge: "Demo price",
+      detail: "Says Demo on it.",
+    });
+  });
+
   it("gives a condition its own file, and items for it", () => {
     const page = resolvePreviewPage(study(), "treatment", "marketplace");
     expect(page?.title).toBe("Treatment market");

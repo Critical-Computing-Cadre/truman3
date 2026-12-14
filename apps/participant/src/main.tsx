@@ -13,7 +13,8 @@ import {
 import { usePlatform } from "@truman3/ui";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { sitePageQuery } from "./api.ts";
+import { type PreviewSitePageData, sitePageQuery } from "./api.ts";
+import { BackBar } from "./components/BackBar.tsx";
 import "./index.css";
 import { ChannelPage } from "./pages/ChannelPage.tsx";
 import { CommunityPage } from "./pages/CommunityPage.tsx";
@@ -151,10 +152,39 @@ function SitePageRoute() {
   }
   // A new opening for each page, so each one is recorded on its own.
   const key = `${page} ${from}`;
-  return opened.data?.kind === "settings" ? (
-    <SettingsSitePage key={key} page={page} settings={opened.data} from={from} />
-  ) : (
-    <WrittenSitePage key={key} page={page} written={opened.data ?? null} from={from} />
+  const data = opened.data;
+  if (!data) {
+    return <WrittenSitePage key={key} page={page} written={null} from={from} />;
+  }
+  switch (data.kind) {
+    case "written":
+      return <WrittenSitePage key={key} page={page} written={data} from={from} />;
+    case "settings":
+      return <SettingsSitePage key={key} page={page} settings={data} from={from} />;
+    case "preview":
+      return <PreviewPlaceholder preview={data} />;
+    default: {
+      // A kind of page the app doesn't draw yet fails typecheck here.
+      const unhandled: never = data;
+      return unhandled;
+    }
+  }
+}
+
+/**
+ * Until the app draws preview pages: the page's name and its banner, with nothing recorded.
+ * PreviewSitePage replaces it.
+ */
+function PreviewPlaceholder({ preview }: { preview: PreviewSitePageData }) {
+  return (
+    <div className="mx-auto max-w-xl">
+      <BackBar title={preview.title} />
+      {preview.banner ? (
+        <p className="bg-white p-6 sm:rounded-lg sm:shadow-sm" data-testid="site-page">
+          {preview.banner}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
