@@ -78,6 +78,8 @@ export interface PrerollAd {
   label: string;
   link: string | null;
   seconds: number | null;
+  /** The ad's own "Why am I seeing this ad?" text, or null to use the page's. */
+  why: string | null;
 }
 
 export interface FlowState {

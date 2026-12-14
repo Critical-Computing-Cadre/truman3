@@ -7,6 +7,8 @@ import {
   debriefFor,
   debriefPlace,
   eventPayloadSchemas,
+  featureOn,
+  fillAdWhy,
   fillLinkTemplate,
   hiddenPreviewPagesFor,
   LAYOUT_KEYS,
@@ -285,6 +287,12 @@ const reportedEventSchema = z.discriminatedUnion("type", [
     payload: eventPayloadSchemas["content.viewed"],
     targetContentId: z.uuid(),
   }),
+  // For a post, it targets the ad's content; for a pre-roll, the payload names the ad.
+  actionMetaSchema.extend({
+    type: z.literal("ad.why_opened"),
+    payload: eventPayloadSchemas["ad.why_opened"],
+    targetContentId: z.uuid().optional(),
+  }),
   actionMetaSchema.extend({
     type: z.literal("preroll.watched"),
     payload: eventPayloadSchemas["preroll.watched"],
@@ -526,6 +534,7 @@ export function createFlowRoutes({
                   label: ad.label,
                   link: ad.link ?? null,
                   seconds: ad.videoDetails?.seconds ?? null,
+                  why: ad.why ? fillAdWhy(ad.why, site.name) : null,
                 })),
               }
             : null;
@@ -689,6 +698,30 @@ export function createFlowRoutes({
             );
           }
           return result;
+        });
+        recorded += stored ? 1 : 0;
+      } else if (event.type === "ad.why_opened") {
+        // Only an ad they could see. A post's ref comes from the post, not from the browser.
+        let payload = event.payload;
+        if (event.payload.kind === "post") {
+          const visible = event.targetContentId
+            ? await findVisibleContent(db, context, event.targetContentId, now)
+            : null;
+          if (!visible?.adLabel || !featureOn(context.settings, context.conditionKey, "ads")) {
+            continue;
+          }
+          payload = { ...event.payload, ad: visible.sourceRef ?? event.payload.ad };
+        } else {
+          const ads = prerollsFor(context.settings, context.conditionKey)?.ads ?? [];
+          if (event.targetContentId || !ads.some(({ id }) => id === event.payload.ad)) {
+            continue;
+          }
+        }
+        const stored = await recordEvent(db, {
+          ...meta,
+          type: event.type,
+          payload,
+          ...(event.targetContentId ? { targetContentId: event.targetContentId } : {}),
         });
         recorded += stored ? 1 : 0;
       } else if (event.type === "page.viewed") {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setUpTeam } from "@truman3/accounts";
 import type { FeedPost, FeedResponse } from "@truman3/core";
-import { recordEvent, schema } from "@truman3/db";
+import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { freezeDraft, loadDraft, openDraft, updateItem } from "@truman3/drafts";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
@@ -697,7 +697,7 @@ ad2,Buy that,ann,Promoted,-4:00
   });
 
   it("exports an ad's own why text, and the codebook explains it and ad.why_opened", async () => {
-    const { slug, versionId } = await study({
+    const { slug } = await study({
       posts:
         "id,body,actor,ad,adWhy,time\nad1,Buy this,ann,yes,Zephyr paid {site} to show this.,-5:00\nad2,Buy that,ann,Promoted,,-4:00\n",
     });
@@ -705,21 +705,17 @@ ad2,Buy that,ann,Promoted,-4:00
     const cookie = await join(slug);
     const ad = (await list(cookie)).find((post) => post.ad);
     expect(ad).toBeDefined();
-    // The event is recorded by the API's own route; here it's written the way that route will.
-    const [entry] = await database.db
-      .select()
-      .from(schema.events)
-      .where(eq(schema.events.studyVersionId, versionId));
-    await recordEvent(database.db, {
-      type: "ad.why_opened",
-      payload: { ad: "ad2", kind: "post" },
-      worldId: entry?.worldId as string,
-      studyVersionId: versionId,
-      source: "participant",
-      occurredAt: new Date(),
-      participantId: entry?.participantId ?? null,
-      targetContentId: ad?.id ?? null,
+    const sent = await call(cookie, "POST", "/events", {
+      events: [
+        {
+          ...meta(),
+          type: "ad.why_opened",
+          payload: { ad: "ad1", kind: "post" },
+          targetContentId: ad?.id,
+        },
+      ],
     });
+    expect(await sent.json()).toEqual({ recorded: 1 });
     const folder = mkdtempSync(path.join(tmpdir(), "truman-ad-why-export-"));
     dirs.push(folder);
     await exportStudy(database.db, slug, folder);

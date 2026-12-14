@@ -228,6 +228,7 @@ export async function previewContent(
   const posts = await shapeFeedPosts({
     loadAuthors: authors,
     mediaPublicUrl,
+    siteName: version.settings.site.name,
     conditionKey,
     feed,
     rows,
