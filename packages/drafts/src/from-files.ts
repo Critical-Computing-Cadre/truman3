@@ -114,6 +114,7 @@ export type FileTables = Pick<
   | "watched"
   | "labels"
   | "stories"
+  | "previewItems"
   | "chat"
   | "contextNotes"
   | "autoRules"
@@ -222,6 +223,19 @@ export function itemsFromTables(
       kind: "story" as const,
       provenanceKey: null,
       data: { ...withoutSource(story), actorId: actorId(actor) },
+    })),
+    ...tables.previewItems.map(({ actor, subtitle, badge, picture, emoji, detail, ...item }) => ({
+      kind: "previewItem" as const,
+      provenanceKey: null,
+      data: {
+        ...withoutSource(item),
+        ...(subtitle ? { subtitle } : {}),
+        ...(badge ? { badge } : {}),
+        ...(picture ? { picture } : {}),
+        ...(emoji ? { emoji } : {}),
+        ...(detail ? { detail } : {}),
+        ...(actor ? { actorId: actorId(actor) } : {}),
+      },
     })),
     ...tables.watched.map(({ actor, on, id, ...item }) => ({
       kind: "watched" as const,

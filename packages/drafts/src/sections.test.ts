@@ -62,6 +62,23 @@ describe("pageValueSchema", () => {
     expect(notifications.safeParse(null).success).toBe(true);
   });
 
+  it("reads a preview page's file with the preview page's schema, by its key", () => {
+    const marketplace = pageValueSchema("site-pages/marketplace.yaml");
+    expect(
+      marketplace.safeParse("title: Swap shop\nbanner: null\nactions: [Ask]\nnotice: Not yet.\n")
+        .success,
+    ).toBe(true);
+    expect(marketplace.safeParse("hide: true\n").success).toBe(true);
+    expect(marketplace.safeParse(null).success).toBe(true);
+    const noActions = marketplace.safeParse("title: Swap shop\nnotice: Not yet.\n");
+    expect(noActions.success).toBe(false);
+    expect(noActions.error?.issues[0]?.message).toContain("actions");
+    // A settings page's file isn't a preview page's.
+    expect(pageValueSchema("site-pages/events.b.yaml").safeParse("groups: []\n").success).toBe(
+      false,
+    );
+  });
+
   it("reads the debrief as a written page", () => {
     const debrief = pageValueSchema("site-pages/debrief.md");
     expect(debrief.safeParse("Those settings were part of the study.").success).toBe(true);

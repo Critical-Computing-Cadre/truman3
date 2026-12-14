@@ -4,8 +4,13 @@ import path from "node:path";
 import {
   DEBRIEF_FILE,
   DEFAULT_DEBRIEF,
+  defaultPreviewItems,
+  defaultPreviewPage,
   defaultSettingsPage,
   defaultWrittenPage,
+  previewPageFile,
+  previewPagesFor,
+  readPreviewPageFile,
   readSettingsPageFile,
   settingsPageFile,
   settingsPagesFor,
@@ -394,6 +399,14 @@ function readSettingsPage(file: string) {
   return read.page;
 }
 
+const previewItemsOf = async (studyVersionId: string) => {
+  const [version] = await database.db
+    .select({ previewItems: schema.studyVersions.previewItems })
+    .from(schema.studyVersions)
+    .where(eq(schema.studyVersions.id, studyVersionId));
+  return version?.previewItems as Record<string, unknown>[];
+};
+
 describe("written site pages", () => {
   const pagesOf = async (studyVersionId: string) => {
     const [version] = await database.db
@@ -551,6 +564,7 @@ describe("written site pages", () => {
     );
     const pages = await pagesOf(result.studyVersionId);
     expect(Object.keys(pages).filter((file) => file.startsWith("site-pages/"))).toEqual([]);
+    expect(await previewItemsOf(result.studyVersionId)).toEqual([]);
   });
 
   it("saving the same study twice gives one version", async () => {
@@ -561,5 +575,106 @@ describe("written site pages", () => {
 
     expect(first.status).toBe("imported");
     expect(second).toMatchObject({ status: "unchanged", studyVersionId: first.studyVersionId });
+  });
+
+  describe("preview pages", () => {
+    const ITEMS = "id,title,subtitle,badge,picture,emoji,detail,actor,condition\n";
+
+    it("copies every preview page of the layout into the version, with {feature} filled", async () => {
+      const result = await imported(folder(withSitePages(uniqueSlug())));
+      const pages = await pagesOf(result.studyVersionId);
+
+      for (const key of previewPagesFor("classic")) {
+        const read = readPreviewPageFile(pages[previewPageFile(key)] ?? "");
+        const { title } = defaultPreviewPage(key);
+        expect(read).toEqual({
+          page: {
+            ...defaultPreviewPage(key),
+            banner: `${title} is new, and we're still building it. Here's an early look.`,
+          },
+        });
+      }
+    });
+
+    it("gives a page with no items of its own twelve default items, by the cast in turn", async () => {
+      const result = await imported(folder(withSitePages(uniqueSlug())));
+      const items = await previewItemsOf(result.studyVersionId);
+
+      const marketplace = items.filter((item) => item.page === "marketplace");
+      expect(marketplace).toHaveLength(12);
+      expect(marketplace.map((item) => item.ref)).toEqual(
+        Array.from({ length: 12 }, (_, index) => `default-${index + 1}`),
+      );
+      expect(marketplace.map((item) => item.actor)).toEqual(
+        Array.from({ length: 12 }, (_, index) => (index % 2 === 0 ? "ann" : "bob")),
+      );
+      const [first] = defaultPreviewItems("marketplace");
+      expect(marketplace[0]).toEqual({
+        page: "marketplace",
+        ref: "default-1",
+        title: first?.title,
+        subtitle: first?.subtitle,
+        badge: first?.badge,
+        picture: null,
+        emoji: first?.emoji,
+        detail: first?.detail,
+        actor: "ann",
+        conditions: [],
+      });
+      for (const key of previewPagesFor("classic")) {
+        expect(items.filter((item) => item.page === key)).toHaveLength(12);
+      }
+    });
+
+    it("a page with its own items gets no defaults", async () => {
+      const result = await imported(
+        folder({
+          ...withSitePages(uniqueSlug()),
+          "site-pages/marketplace.csv": `${ITEMS}m1,Blue bike,Lightly used,$40,bike.jpg,,Rides well.,bob,b\n`,
+          "media/site-pages/bike.jpg": "a bike",
+        }),
+      );
+      const items = await previewItemsOf(result.studyVersionId);
+
+      const marketplace = items.filter((item) => item.page === "marketplace");
+      expect(marketplace).toEqual([
+        {
+          page: "marketplace",
+          ref: "m1",
+          title: "Blue bike",
+          subtitle: "Lightly used",
+          badge: "$40",
+          picture: expect.stringMatching(/^media\/[0-9a-f]{64}\.jpg$/),
+          emoji: null,
+          detail: "Rides well.",
+          actor: "bob",
+          conditions: ["b"],
+        },
+      ]);
+      expect(await storage.exists(marketplace[0]?.picture as string)).toBe(true);
+      // Every other page keeps its defaults.
+      expect(items.filter((item) => item.page === "events")).toHaveLength(12);
+    });
+
+    it("a study with no cast gives default items no one", () => {
+      const study = freezeSitePages({
+        settings: studySettingsSchema.parse({
+          schemaVersion: 1,
+          slug: "x",
+          title: "X",
+          site: { name: "X" },
+          length: { days: 1 },
+          entry: { idParam: "PID", idLabel: "ID", source: "x" },
+          conditions: { assignment: { method: "uniform" }, arms: [{ key: "a" }] },
+          flow: [{ step: "feed" }, { step: "exit" }],
+          sitePages: true,
+        }),
+        pages: {},
+        actors: [],
+        previewItems: [],
+      } as never);
+      expect(study.previewItems.length).toBeGreaterThan(0);
+      expect(study.previewItems.every((item) => item.actor === null)).toBe(true);
+    });
   });
 });

@@ -22,6 +22,7 @@ import type {
   FlagAnswerData,
   LabelData,
   PostData,
+  PreviewItemData,
   Provenance,
   ReactionData,
   RemovalData,
@@ -68,6 +69,7 @@ export function draftToDefinition(
   const bans = ofKind<BanData>("ban");
   const contextNotes = ofKind<ContextNoteData>("contextNote");
   const stories = ofKind<StoryData>("story");
+  const previewItems = ofKind<PreviewItemData>("previewItem");
   const chat = ofKind<ChatData>("chat");
   const autoRules = ofKind<AutoRuleData>("autoRule");
   const appealAnswers = ofKind<AppealAnswerData>("appealAnswer");
@@ -114,6 +116,11 @@ export function draftToDefinition(
   for (const { data } of stories) {
     if (data.picture) {
       mediaKeys.set(path.join(MEDIA_FOLDERS.posts, data.picture), data.picture);
+    }
+  }
+  for (const { data } of previewItems) {
+    if (data.picture) {
+      mediaKeys.set(path.join(MEDIA_FOLDERS.sitePages, data.picture), data.picture);
     }
   }
   for (const { item, data } of comments) {
@@ -263,6 +270,11 @@ export function draftToDefinition(
       ...story,
       picture: picture ?? "",
       actor: usernameOf(actorId),
+    })),
+    // Each page's items in the order the builder has them.
+    previewItems: previewItems.map(({ data: { actorId, ...item } }) => ({
+      ...item,
+      actor: actorId ? usernameOf(actorId) : null,
     })),
     watched: watched.map(({ data: { ref, actorId, targetId, ...item } }) => ({
       ...item,

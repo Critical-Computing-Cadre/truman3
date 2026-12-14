@@ -3,6 +3,7 @@ import {
   DEFAULT_TEMPLATE,
   hasErrors,
   MAX_CHAT_LINES,
+  type PreviewItemDefinition,
   type StudyIssue,
   type StudySettings,
   validateStudy,
@@ -122,6 +123,11 @@ async function itemsOfVersion(
     .select()
     .from(schema.scriptedContextNotes)
     .where(eq(schema.scriptedContextNotes.studyVersionId, versionId));
+  const [version] = await tx
+    .select({ previewItems: schema.studyVersions.previewItems })
+    .from(schema.studyVersions)
+    .where(eq(schema.studyVersions.id, versionId));
+  const previewItems = (version?.previewItems ?? []) as PreviewItemDefinition[];
   const contentKinds = new Map(content.map(({ id, kind }) => [id, kind]));
 
   // New IDs up front, since items point at each other.
@@ -360,6 +366,28 @@ async function itemsOfVersion(
           ...optional("class", story.class),
         },
       })),
+    // Saved with the version, actors by username, pictures by their stored keys.
+    ...previewItems.map((item, position) => {
+      const actor = item.actor ? actors.find(({ username }) => username === item.actor) : undefined;
+      return {
+        draftId: draftId,
+        kind: "previewItem",
+        position,
+        provenance: fromFile,
+        data: {
+          page: item.page,
+          ref: item.ref,
+          title: item.title,
+          ...optional("subtitle", item.subtitle),
+          ...optional("badge", item.badge),
+          ...optional("picture", item.picture),
+          ...optional("emoji", item.emoji),
+          ...optional("detail", item.detail),
+          ...(actor ? { actorId: asId(actor.id) } : {}),
+          conditions: item.conditions,
+        },
+      };
+    }),
     ...watched.map((item, position) => ({
       draftId: draftId,
       kind: "watched",
@@ -888,6 +916,7 @@ export async function createItem(
     | "appealAnswer"
     | "contextNote"
     | "story"
+    | "previewItem"
     | "chat",
   fields: Record<string, unknown>,
   /** Where it came from. An agent's is generated, with which token it used (ADR 64). */
@@ -941,6 +970,9 @@ export async function createItem(
       }
       if (kind === "story") {
         return { ...fields, ref: newRef("story", id) };
+      }
+      if (kind === "previewItem") {
+        return { ...fields, ref: newRef("item", id) };
       }
       if (kind === "chat") {
         return { ...fields, ref: newRef("chat", id) };

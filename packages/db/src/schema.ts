@@ -223,6 +223,12 @@ export const studyVersions = pgTable(
     settings: jsonb().notNull(),
     /** Page text, keyed by the name the flow uses. */
     pages: jsonb().notNull().default({}),
+    /**
+     * The sample items on its preview pages, as the study definition has them (`previewItems`),
+     * with each picture as its stored key. A study's own items, and the defaults saving a version
+     * copied in for a page that had none.
+     */
+    previewItems: jsonb("preview_items").notNull().default([]),
     /** Identifies this exact content, so importing it twice doesn't create a new version. */
     contentHash: text("content_hash").notNull(),
     /** Seeds everything random about the version, like like counts and assignment blocks. */
@@ -1888,6 +1894,7 @@ export const draftItems = pgTable(
         "contextNote",
         "chat",
         "story",
+        "previewItem",
         "setting",
         "space",
       ]),

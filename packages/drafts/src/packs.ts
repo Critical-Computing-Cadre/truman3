@@ -515,6 +515,8 @@ export async function startStudy(
         watched: [],
         labels,
         stories,
+        // Packs carry no preview items: a study's pages keep their own, or the defaults.
+        previewItems: [],
         chat,
         contextNotes,
         autoRules,

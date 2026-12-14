@@ -198,6 +198,24 @@ export const itemDataSchemas = {
     closeFriends: z.boolean().optional(),
     ...targeting,
   }),
+  /**
+   * One sample item on a preview page (`previewItems` in a study definition): something for sale,
+   * a stream, an event. Its seller or creator is by item ID, like everything else.
+   */
+  previewItem: z.strictObject({
+    /** The preview page's key, such as marketplace. */
+    page: z.string().min(1),
+    ref: z.string().min(1).max(200),
+    title: z.string().min(1).max(80),
+    subtitle: z.string().max(40).optional(),
+    badge: z.string().max(40).optional(),
+    /** A stored image. Without one, `emoji` is shown on a tile. */
+    picture: z.string().optional(),
+    emoji: z.string().min(1).optional(),
+    detail: z.string().max(600).optional(),
+    actorId: z.uuid().optional(),
+    conditions: z.array(z.string()).default([]),
+  }),
   contextNote: z.strictObject({
     ref: z.string().min(1),
     targetId: z.uuid(),
@@ -260,6 +278,7 @@ export type FlagAnswerData = z.infer<typeof itemDataSchemas.flagAnswer>;
 export type BanData = z.infer<typeof itemDataSchemas.ban>;
 export type ContextNoteData = z.infer<typeof itemDataSchemas.contextNote>;
 export type StoryData = z.infer<typeof itemDataSchemas.story>;
+export type PreviewItemData = z.infer<typeof itemDataSchemas.previewItem>;
 export type ChatData = z.infer<typeof itemDataSchemas.chat>;
 export type AutoRuleData = z.infer<typeof itemDataSchemas.autoRule>;
 export type AppealAnswerData = z.infer<typeof itemDataSchemas.appealAnswer>;

@@ -6,15 +6,23 @@ import {
   createRandom,
   DEBRIEF_FILE,
   DEFAULT_DEBRIEF,
+  defaultPreviewItems,
+  defaultPreviewPage,
   defaultSettingsPage,
   defaultWrittenPage,
   featuresFor,
+  fillFeatureName,
   freezePlatform,
   hasErrors,
+  isPreviewPageKey,
   layoutFor,
   PARTICIPANT_TAG,
+  type PreviewItemDefinition,
   parseSitePageFile,
   pickFrom,
+  previewPageFile,
+  previewPagesFor,
+  readPreviewPageFile,
   readSettingsPageFile,
   readSitePageFile,
   readVideoInfo,
@@ -26,6 +34,7 @@ import {
   videoLimitProblem,
   WRITTEN_PAGE_KEYS,
   type WrittenPageKey,
+  writePreviewPageFile,
   writeSettingsPageFile,
   writeSitePageFile,
   writtenPagesFor,
@@ -100,6 +109,8 @@ function hashStudy(study: StudyDefinition, mediaKeys: Map<string, string>): stri
     ...(study.contextNotes.length > 0 ? { contextNotes: withoutSource(study.contextNotes) } : {}),
     ...(study.stories.length > 0 ? { stories: withoutSource(study.stories) } : {}),
     ...(study.chat.length > 0 ? { chat: withoutSource(study.chat) } : {}),
+    // After freezeSitePages, so the default items a version was given are part of what it is.
+    ...(study.previewItems.length > 0 ? { previewItems: withoutSource(study.previewItems) } : {}),
     media: [...mediaKeys.entries()].sort(([a], [b]) => a.localeCompare(b)),
   };
   return createHash("sha256").update(stableStringify(identity)).digest("hex");
@@ -153,6 +164,11 @@ export async function storeMedia(
   }
   for (const story of study.stories) {
     files.set(path.join(MEDIA_FOLDERS.posts, story.picture), story.picture);
+  }
+  for (const item of study.previewItems) {
+    if (item.picture) {
+      files.set(path.join(MEDIA_FOLDERS.sitePages, item.picture), item.picture);
+    }
   }
   // Pre-roll ads' videos live with posts' (ADR 97).
   for (const ad of study.settings.platform.prerolls?.ads ?? []) {
@@ -353,11 +369,15 @@ function attachmentsOf(
 /**
  * Copies the catalog's default site pages into a study that has them on (`sitePages`), so a saved
  * version holds every page it shows and never reads wording from code: the written pages, the
- * settings pages, and the debrief paragraph that says the settings were part of the study. A
- * page the study wrote itself, written or settings, is kept, with the default title written in where
- * it has none; its own debrief is kept as it is. Where the study sets `site.terms` or
- * `site.privacy`, that file is the page, and no default is copied for it. A study without
- * `sitePages`, or with the `decor` feature off in every condition, comes back as it was.
+ * settings pages, the preview pages, and the debrief paragraph that says the settings were part of
+ * the study. A page the study wrote itself, written, settings or preview, is kept, with the default
+ * title written in where it has none; its own debrief is kept as it is. A copied preview page's
+ * banner names the page, in place of `{feature}`. A preview page the study gave no items of its own
+ * gets its twelve sample items, refs `default-1` to `default-12`, each by the next person in the
+ * cast who's in every condition and isn't a moderator, or by no one if there's no such person.
+ * Where the study sets `site.terms` or `site.privacy`, that file is the page, and no default is
+ * copied for it. A study without `sitePages`, or with the `decor` feature off in every condition,
+ * comes back as it was.
  */
 export function freezeSitePages(study: StudyDefinition): StudyDefinition {
   const { settings } = study;
@@ -381,6 +401,15 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
     const parsed = parseSitePageFile(file);
     // The debrief has no title.
     if (!parsed || parsed.key === "debrief") {
+      continue;
+    }
+    if (parsed.ext === "yaml" && isPreviewPageKey(parsed.key)) {
+      // The same for a preview page: its default title, written in where the study has none.
+      const read = readPreviewPageFile(text);
+      if ("page" in read && read.page.title === null) {
+        const { title } = defaultPreviewPage(parsed.key);
+        pages[file] = writePreviewPageFile({ ...read.page, title });
+      }
       continue;
     }
     if (parsed.ext === "yaml") {
@@ -414,7 +443,39 @@ export function freezeSitePages(study: StudyDefinition): StudyDefinition {
     pages[file] ??= writeSettingsPageFile(defaultSettingsPage(layout, key));
   }
   pages[DEBRIEF_FILE] ??= DEFAULT_DEBRIEF;
-  return { ...study, pages };
+
+  // Preview pages: each one's words, with the banner saying the page's title, and for a page the
+  // study gave no items of its own, its sample items, each by someone in the cast in turn.
+  const sellers = study.actors
+    .filter((actor) => actor.conditions.length === 0 && !actor.moderator)
+    .map(({ username }) => username);
+  const previewItems: PreviewItemDefinition[] = [...study.previewItems];
+  for (const key of previewPagesFor(layout)) {
+    const file = previewPageFile(key);
+    if (pages[file] === undefined) {
+      const page = defaultPreviewPage(key);
+      const banner = page.banner === null ? null : fillFeatureName(page.banner, page.title ?? key);
+      pages[file] = writePreviewPageFile({ ...page, banner });
+    }
+    if (study.previewItems.some((item) => item.page === key)) {
+      continue;
+    }
+    defaultPreviewItems(key).forEach((item, index) => {
+      previewItems.push({
+        page: key,
+        ref: `default-${index + 1}`,
+        title: item.title,
+        subtitle: item.subtitle ?? null,
+        badge: item.badge ?? null,
+        picture: null,
+        emoji: item.emoji,
+        detail: item.detail ?? null,
+        actor: sellers.length > 0 ? (sellers[index % sellers.length] as string) : null,
+        conditions: [],
+      });
+    });
+  }
+  return { ...study, pages, previewItems };
 }
 
 export interface FreezeOptions {
@@ -503,6 +564,12 @@ export async function freezeStudy(
         version: versionNumber,
         settings: { ...settings, site },
         pages: study.pages,
+        previewItems: withoutSource(study.previewItems).map((item) => ({
+          ...item,
+          picture: item.picture
+            ? (mediaKeys.get(path.join(MEDIA_FOLDERS.sitePages, item.picture)) ?? item.picture)
+            : null,
+        })),
         contentHash,
         seed,
       })

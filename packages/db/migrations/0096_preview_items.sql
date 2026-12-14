@@ -1,0 +1,1 @@
+ALTER TABLE "study_versions" ADD COLUMN "preview_items" jsonb DEFAULT '[]'::jsonb NOT NULL;

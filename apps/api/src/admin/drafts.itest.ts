@@ -415,6 +415,74 @@ describe("adding and removing", () => {
   });
 });
 
+describe("a preview page's items", () => {
+  it("adds, changes, removes and saves them, with the seller by item ID", async () => {
+    const team = await lab();
+    const { draftId } = await open(team);
+    const before = await preview(team, draftId);
+    const actorId = before.items[findPost(before.posts, "only a").id]?.actorId;
+    const itemsOf = async () => {
+      const response = await call(team.cookie, "GET", `/admin/drafts/${draftId}`);
+      return ((await response.json()) as { previewItems: Record<string, unknown>[] }).previewItems;
+    };
+
+    const added = await call(team.cookie, "POST", `/admin/drafts/${draftId}/items`, {
+      kind: "previewItem",
+      fields: { page: "marketplace", title: "Blue bike", emoji: "🚲", actorId, conditions: ["b"] },
+    });
+    expect(added.status).toBe(200);
+    const { id } = (await added.json()) as { id: string };
+    expect(await itemsOf()).toEqual([
+      {
+        id,
+        page: "marketplace",
+        ref: expect.stringMatching(/^item-/),
+        title: "Blue bike",
+        subtitle: null,
+        badge: null,
+        picture: null,
+        pictureUrl: null,
+        emoji: "🚲",
+        detail: null,
+        actorId,
+        conditions: ["b"],
+      },
+    ]);
+
+    expect((await edit(team, draftId, id, { subtitle: "Lightly used", badge: "$40" })).status).toBe(
+      200,
+    );
+    expect((await edit(team, draftId, id, { badge: null })).status).toBe(200);
+    expect(await itemsOf()).toEqual([
+      expect.objectContaining({ subtitle: "Lightly used", badge: null }),
+    ]);
+    // An item with no title isn't one.
+    expect((await edit(team, draftId, id, { title: null })).status).toBe(400);
+
+    const lamp = await call(team.cookie, "POST", `/admin/drafts/${draftId}/items`, {
+      kind: "previewItem",
+      fields: { page: "marketplace", title: "Lamp", emoji: "💡" },
+    });
+    const { id: lampId } = (await lamp.json()) as { id: string };
+    const removed = await call(team.cookie, "DELETE", `/admin/drafts/${draftId}/items/${lampId}`);
+    expect(await removed.json()).toEqual({ deleted: 1 });
+
+    const saved = await call(team.cookie, "POST", `/admin/drafts/${draftId}/freeze`);
+    expect(saved.status).toBe(200);
+    const [frozen] = await database.db
+      .select({ previewItems: schema.studyVersions.previewItems })
+      .from(schema.studyDrafts)
+      .innerJoin(
+        schema.studyVersions,
+        eq(schema.studyVersions.id, schema.studyDrafts.frozenVersionId),
+      )
+      .where(eq(schema.studyDrafts.id, draftId));
+    expect(frozen?.previewItems).toEqual([
+      expect.objectContaining({ page: "marketplace", title: "Blue bike", actor: "bob" }),
+    ]);
+  });
+});
+
 describe("saving a new version", () => {
   it("makes a new version that participants don't get until it's launched", async () => {
     const team = await lab();

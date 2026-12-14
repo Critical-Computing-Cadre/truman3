@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { addResearcherToTeam, setUpTeam } from "@truman3/accounts";
@@ -311,6 +311,84 @@ flow: [{ step: feed }, { step: exit }]
       { ref: "v01", body: "A rude comment", title: null, on: "p1", actor: "bob" },
       { ref: "v02", body: "A rude post", title: "Rude", on: null, actor: "ann" },
     ]);
+  });
+
+  it("carries preview pages' items and their pictures, which come back the same once saved", async () => {
+    const first = await lab();
+    const dir = mkdtempSync(path.join(tmpdir(), "truman-preview-bundle-"));
+    const slug = `preview-${randomUUID().slice(0, 8)}`;
+    const files: Record<string, string> = {
+      "study.yaml": `
+schemaVersion: 1
+slug: ${slug}
+title: Preview
+site: { name: Commons }
+length: { days: 1 }
+entry: { idParam: PID, idLabel: ID, source: test }
+conditions:
+  assignment: { method: uniform }
+  arms: [{ key: a }, { key: b }]
+flow: [{ step: feed }, { step: exit }]
+sitePages: true
+`,
+      "actors.csv": "username,name\nann,Ann\nbob,Bob\n",
+      "posts.csv": "id,body,actor,time,condition\np1,hello,ann,-1:00,a|b\n",
+      "site-pages/marketplace.csv":
+        "id,title,subtitle,badge,picture,emoji,detail,actor,condition\n" +
+        "m1,Blue bike,Lightly used,$40,bike.png,,Rides well.,bob,b\n" +
+        "m2,Desk lamp,,$12,,💡,,,\n",
+    };
+    mkdirSync(path.join(dir, "site-pages"));
+    mkdirSync(path.join(dir, "media/site-pages"), { recursive: true });
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(path.join(dir, name), text);
+    }
+    writeFileSync(
+      path.join(dir, "media/site-pages/bike.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    const imported = await importStudyFolder(database.db, storage, dir, { teamId: first.teamId });
+    rmSync(dir, { recursive: true, force: true });
+    if (imported.status === "failed") {
+      throw new Error(imported.issues.map(({ message }) => message).join("\n"));
+    }
+    const itemsOf = async (versionId: string) => {
+      const [version] = await database.db
+        .select({ previewItems: schema.studyVersions.previewItems })
+        .from(schema.studyVersions)
+        .where(eq(schema.studyVersions.id, versionId));
+      return version?.previewItems as { page: string; ref: string; picture: string | null }[];
+    };
+    const before = await itemsOf(imported.studyVersionId as string);
+    const bike = before.find(({ ref }) => ref === "m1");
+    expect(bike?.picture).toMatch(/^media\/[0-9a-f]{64}\.png$/);
+
+    const original = await bundleOf(first.cookie, imported.studyVersionId as string);
+    const bundled = original.study.items.filter(({ kind }) => kind === "previewItem");
+    expect(bundled).toHaveLength(before.length);
+    expect(original.files[bike?.picture as string]).toBeDefined();
+
+    const second = await lab();
+    const loaded = await load(second.cookie, second.teamId, original.zip);
+    expect(loaded.status).toBe(200);
+    const { draftId } = (await loaded.json()) as { draftId: string };
+    const frozen = await app.request(`/admin/drafts/${draftId}/freeze`, {
+      method: "POST",
+      headers: { cookie: second.cookie },
+    });
+    expect(frozen.status).toBe(200);
+    const [draft] = await database.db
+      .select()
+      .from(schema.studyDrafts)
+      .where(eq(schema.studyDrafts.id, draftId));
+    const [version] = await database.db
+      .select({ id: schema.studyVersions.id })
+      .from(schema.studyVersions)
+      .where(eq(schema.studyVersions.studyId, draft?.studyId as string));
+    expect(await itemsOf(version?.id as string)).toEqual(before);
   });
 
   it("can be loaded twice, as two studies", async () => {
