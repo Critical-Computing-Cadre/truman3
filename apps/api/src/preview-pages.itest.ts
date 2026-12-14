@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
+import { exportStudy } from "@truman3/study-export";
 import { importStudyFolder, launchVersion } from "@truman3/study-import";
+import { parse } from "csv-parse/sync";
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
@@ -319,5 +321,56 @@ describe("preview site pages", () => {
     });
     expect(badPosition.status).toBe(400);
     expect(await recorded(slug, "site_page.action_pressed")).toEqual([pressed]);
+  });
+
+  it("exports what each item was, for each version, so an event's item can be looked up", async () => {
+    const slug = await study();
+    const { control } = await oneInEach(slug);
+    await call(control, "POST", "/events", {
+      events: [
+        {
+          ...meta(),
+          type: "site_page.item_opened",
+          payload: { page: "marketplace", item: "m1", position: 0 },
+        },
+      ],
+    });
+    const folder = path.join(mkdtempSync(path.join(tmpdir(), "truman-preview-export-")), "out");
+    dirs.push(path.dirname(folder));
+
+    const result = await exportStudy(database.db, slug, folder);
+
+    expect(result.status).toBe("exported");
+    const rows = parse(readFileSync(path.join(folder, "preview_items.csv"), "utf8"), {
+      columns: true,
+    }) as Record<string, string>[];
+    expect(rows.filter((row) => row.page === "marketplace")).toEqual([
+      {
+        study_version: "1",
+        page: "marketplace",
+        item: "m1",
+        title: "Blue bike",
+        subtitle: "Lightly used",
+        badge: "$40",
+        detail: "Rides well.",
+        actor: "bob",
+        conditions: "",
+      },
+      expect.objectContaining({
+        item: "m2",
+        title: "Red lamp",
+        actor: "",
+        conditions: "treatment",
+      }),
+      // As the study wrote it: {site} is filled in when a participant sees it.
+      expect.objectContaining({ item: "m3", title: "Old {site} chair", conditions: "control" }),
+    ]);
+    // The defaults saving copied in are there too, by their refs.
+    expect(rows.filter((row) => row.page === "events").map(({ item }) => item)).toEqual(
+      Array.from({ length: 12 }, (_, index) => `default-${index + 1}`),
+    );
+    const codebook = readFileSync(path.join(folder, "codebook.md"), "utf8");
+    expect(codebook).toContain("### preview_items.csv");
+    expect(codebook).toContain("its `item` in preview_items.csv");
   });
 });
