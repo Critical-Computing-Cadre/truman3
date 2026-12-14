@@ -80,6 +80,12 @@ export function checkSheets(
   check(definition.posts, sheets.posts, ({ ref }) => ref, "The post ID");
   check(definition.comments, sheets.comments, ({ ref }) => ref, "The comment ID");
   check(definition.stories, sheets.stories, ({ ref }) => ref, "The story ID");
+  check(
+    definition.previewItems,
+    sheets.previewItems,
+    ({ page, ref }) => `${page}/${ref}`,
+    "The preview item",
+  );
   check(definition.contextNotes, sheets.contextNotes, ({ ref }) => ref, "The note ID");
   check(definition.autoRules, sheets.autoRules, ({ ref }) => ref, "The rule ID");
   check(definition.watched, sheets.watched, ({ id }) => id, "The watched item ID");
@@ -155,6 +161,10 @@ export async function addSheets(
       stories: sheets.stories.map((story) => ({
         ...story,
         picture: stored(MEDIA_FOLDERS.posts, story.picture),
+      })),
+      previewItems: sheets.previewItems.map((item) => ({
+        ...item,
+        picture: item.picture ? stored(MEDIA_FOLDERS.sitePages, item.picture) : null,
       })),
     };
 

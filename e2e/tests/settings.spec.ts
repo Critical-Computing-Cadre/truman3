@@ -166,10 +166,12 @@ test("a researcher changes settings, and a new participant gets them", async ({
   // The menu has what the study added and not what it hid. Pressing something for show says so.
   const menu = participant.getByRole("navigation", { name: "More places" });
   await expect(menu.getByRole("button", { name: "Coupons" })).toBeVisible();
-  await expect(menu.getByRole("button", { name: "Events" })).toHaveCount(0);
-  await menu.getByRole("button", { name: "Marketplace" }).click();
+  await expect(menu.getByText("Events")).toHaveCount(0);
+  // Marketplace opens its preview page now; Memories is still only for show.
+  await expect(menu.getByRole("link", { name: "Marketplace" })).toBeVisible();
+  await menu.getByRole("button", { name: "Memories" }).click();
   await expect(participant.getByRole("status")).toHaveText(
-    "Marketplace isn't available right now. Please try again later.",
+    "Memories isn't available right now. Please try again later.",
   );
   await post.getByRole("button", { name: "Reply" }).click();
   await expect(post.getByLabel("Write a comment")).toBeFocused();

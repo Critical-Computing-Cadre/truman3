@@ -60,7 +60,8 @@ const downloadRoute = createRoute({
 const uploadRoute = createRoute({
   method: "post",
   path: "/admin/drafts/{draftId}/sheets",
-  summary: "Add what a zip of sheets and pictures describes to this draft",
+  summary:
+    "Add what a zip of sheets and pictures, or one sheet on its own, describes to this draft",
   request: {
     params: draftParams,
     body: {
@@ -69,6 +70,11 @@ const uploadRoute = createRoute({
         "multipart/form-data": {
           schema: z.object({
             file: z.instanceof(File).openapi({ type: "string", format: "binary" }),
+            /**
+             * For one CSV on its own, rather than a zip: which sheet it is, such as
+             * site-pages/marketplace.csv. It can't bring pictures.
+             */
+            sheet: z.string().optional(),
           }),
         },
       },
@@ -115,7 +121,8 @@ there when they arrive. 0:30 appears half an hour after they join. "after" is ho
 participant does something.
 
 Pictures go in this zip too: people's pictures in ${MEDIA_FOLDERS.actors}/, posts' and stories' in
-${MEDIA_FOLDERS.posts}/, and communities' in ${MEDIA_FOLDERS.spaces}/. A sheet names them by file
+${MEDIA_FOLDERS.posts}/, communities' in ${MEDIA_FOLDERS.spaces}/, and preview page items' in
+${MEDIA_FOLDERS.sitePages}/. A sheet names them by file
 name, like lake.jpg. A post can have several, separated by |.
 
 To add them, zip the sheets and pictures together, and upload the zip with "Add from sheets" on
@@ -179,8 +186,13 @@ const asStudyFiles = (files: ReadonlyMap<string, Uint8Array>): StudyFiles => {
 };
 
 /** The pictures these sheets name, by their path in the zip. */
-function picturesIn({ actors, posts, spaces, stories }: Sheets) {
+function picturesIn({ actors, posts, spaces, stories, previewItems }: Sheets) {
   const pictures = new Set<string>();
+  for (const item of previewItems) {
+    if (item.picture) {
+      pictures.add(path.posix.join(MEDIA_FOLDERS.sitePages, item.picture));
+    }
+  }
   for (const space of spaces) {
     for (const name of [space.picture, space.banner]) {
       if (name) {
@@ -244,6 +256,9 @@ export function createSheetRoutes({ db, storage }: ParticipantRouteDependencies)
     if (platform.features.spaces) {
       files[`${MEDIA_FOLDERS.spaces}/`] = new Uint8Array(0);
     }
+    if (platform.sitePages) {
+      files[`${MEDIA_FOLDERS.sitePages}/`] = new Uint8Array(0);
+    }
     const zipped = zipSync(files);
     return c.body(zipped.slice().buffer, 200, {
       "content-type": "application/zip",
@@ -269,15 +284,24 @@ export function createSheetRoutes({ db, storage }: ParticipantRouteDependencies)
     const problems = (error: string, issues: StudyIssue[] = []) =>
       c.json({ error, issues: issues.map(issueFields) }, 400);
 
-    const upload = c.req.valid("form").file;
+    const { file: upload, sheet } = c.req.valid("form");
     if (upload.size > MAX_SHEETS_ZIP_BYTES) {
       return problems(`That's more than ${MAX_SHEETS_ZIP_BYTES / 1024 / 1024} MB.`);
     }
-    const unzipped = zipFiles(new Uint8Array(await upload.arrayBuffer()));
-    if ("error" in unzipped) {
-      return problems(unzipped.error);
+    let files: Map<string, Uint8Array>;
+    if (sheet !== undefined) {
+      // One sheet on its own, as a preview page's items are uploaded from its page in the builder.
+      if (!(UPLOAD_SHEETS as readonly string[]).includes(sheet)) {
+        return problems(`"${sheet}" isn't a sheet that can be uploaded.`);
+      }
+      files = new Map([[sheet, new Uint8Array(await upload.arrayBuffer())]]);
+    } else {
+      const unzipped = zipFiles(new Uint8Array(await upload.arrayBuffer()));
+      if ("error" in unzipped) {
+        return problems(unzipped.error);
+      }
+      files = unzipped.files;
     }
-    const { files } = unzipped;
     if (!UPLOAD_SHEETS.some((sheet) => files.has(sheet))) {
       return problems(`There's no ${UPLOAD_SHEETS.join(", ")} in that zip.`);
     }

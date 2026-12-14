@@ -200,7 +200,7 @@ Press **Save changes** on the card when you're done.
 
 A real site has more on the page than posts: a search box, a long menu, a place for messages in the corner, and small print such as About and Help. Each kind of site draws these the way that kind of platform does, so the study looks like a site people have been using.
 
-Most of it is only for show. Pressing one shows a short note that it isn't available right now, as a real site does when part of it is down. The press is recorded as a `decor.pressed` event, with what was pressed and the page they were on. See [Your data](/guide/data). With [site pages](#site-pages) on, About, Help and the other controls that name a written page open it instead.
+Most of it is only for show. Pressing one shows a short note that it isn't available right now, as a real site does when part of it is down. The press is recorded as a `decor.pressed` event, with what was pressed and the page they were on. See [Your data](/guide/data). With [site pages](#site-pages) on, About, Help and the other controls that name a written page open it instead, and Marketplace, Video, Events and nine others open a [preview page](#preview-pages).
 
 Some become real when your study has the page for them. Then they open it, and aren't for show any more.
 
@@ -337,7 +337,33 @@ In the builder, they're under **Settings** on the **Site pages** page. You can c
 
 **The debrief.** A participant who turned a setting off should learn that it did nothing. So Truman adds a paragraph: "Some settings on {site}, such as {settings}, were part of the study and didn't change anything on the site, for you or anyone else." `{settings}` is the names of the settings pages they had. It's shown at the end of the last page of text after the feed, or else in the exit message. An exit that sends people to your survey doesn't show a message, so then you need a page after the feed, or to say where your survey tells them, in **Where your survey tells them instead** under **Debrief**. Until then, the draft can't be saved as a version. You can reword the paragraph, for every condition or one, but not hide it. See [Consent, surveys, and debriefing](/guide/flow#debriefing).
 
-If you write studies as files, the pages are files in a `site-pages/` folder. How to write them is in [the templates README](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/templates/README.md#written-site-pages), with settings pages and the debrief under [Settings pages](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/templates/README.md#settings-pages).
+#### Preview pages
+
+With site pages on, Marketplace, Video, Events and the other controls that are only for show open a page that looks like the real feature, instead of the note. It has a banner ("Marketplace is new, and we're still building it. Here's an early look."), sample items, and, when a participant presses an item, a view of it with buttons such as **Message seller**. A button only says that it isn't open yet. Nothing on a preview page works: Marketplace never sells anything and Video never becomes a second feed.
+
+| Page        | Kind of site and control          | Look       | Buttons              |
+| ----------- | --------------------------------- | ---------- | -------------------- |
+| Marketplace | Classic: the top bar and the menu | Cards      | Message seller       |
+| Video       | Classic                           | Thumbnails | Watch                |
+| Events      | Classic                           | List       | Interested, Going    |
+| Reels       | Photo                             | Thumbnails | Watch                |
+| Lists       | Short posts                       | List       | Follow list          |
+| Browse      | Live stream                       | Thumbnails | Watch                |
+| Esports     | Live stream                       | Thumbnails | Watch                |
+| Music       | Live stream                       | Thumbnails | Listen               |
+| LIVE        | Short video                       | Thumbnails | Watch                |
+| Shop        | Short video                       | Cards      | Buy now, Add to cart |
+| Shorts      | Video platform                    | Thumbnails | Watch                |
+
+**Each page's look comes with it.** You change the words, the items and the buttons, not whether it's cards, thumbnails or a list. Memories and History keep their note, because made-up items there would claim to be the participant's own past, and so do the other controls that only look like something, such as Forum's Answers and All.
+
+**Items.** Each page starts with twelve default items: generic, plainly made up, and each a large emoji on a colored tile, since there are no photos. They're "by" people from your cast. Under **Preview pages** on the **Site pages** page you can add items of your own, with a picture, for every condition or one, and change the banner, button labels and note, or hide the page. A condition that has none of your own items gets the defaults, so to have a condition see nothing, hide the page there. The builder lists only your own items, not the unchanged defaults. With a Claude key, **Draft items from the cover story** has an agent write twelve items from your About page, consent page and site name. It opens the draft's **Agent** page, and what it adds is for you to read and edit before you save a version.
+
+A version saved before this has no preview pages, so its controls still show the note. Hiding a page in a condition takes away every control that opens it there. A participant opening a page, each item, and each button is recorded (`site_page.opened`, `site_page.item_opened`, `site_page.action_pressed`). See [Your data](/guide/data).
+
+**Known gap.** On a phone, the Classic look has no Marketplace tab or side menu, so Marketplace, Video and Events can't be reached there. It was already like this.
+
+If you write studies as files, the pages are files in a `site-pages/` folder. How to write them is in [the templates README](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/templates/README.md#written-site-pages), with settings pages and the debrief under [Settings pages](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/templates/README.md#settings-pages), and preview pages and their items under [Preview pages](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/templates/README.md#preview-pages).
 
 ## A few features worth knowing about
 

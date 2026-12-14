@@ -764,6 +764,30 @@ export const storyDefinitionSchema = z.object({
   ...targetingFields,
 });
 
+/**
+ * One sample item on a preview page (preview-pages.ts), from `site-pages/<key>.csv`: something
+ * for sale, an event, a stream or a clip. Pressing it opens its detail view, whose buttons say it
+ * isn't open yet. `badge` is the price on a card, the length on a thumbnail, the date on a list line.
+ */
+export const previewItemDefinitionSchema = z.object({
+  /** The preview page's key, such as marketplace. */
+  page: z.string().min(1),
+  /** What records call it, and its ID in the API. As long as an event's `item` can be. */
+  ref: z.string().min(1).max(200),
+  title: z.string().min(1).max(80),
+  subtitle: z.string().max(40).nullable().default(null),
+  badge: z.string().max(40).nullable().default(null),
+  /** In media/site-pages. Without one, `emoji` is shown on a tile. */
+  picture: z.string().nullable().default(null),
+  emoji: z.string().max(32).nullable().default(null),
+  detail: z.string().max(600).nullable().default(null),
+  /** The seller or creator, by username. */
+  actor: z.string().nullable().default(null),
+  /** The condition keys it shows in. Empty means all conditions. */
+  conditions: z.array(z.string()).default([]),
+  source: sourceSchema,
+});
+
 /** A note on a post, as if readers had added context, from a set time. Only the first due one shows. */
 export const contextNoteDefinitionSchema = z.object({
   /** What records call it. */
@@ -803,6 +827,8 @@ export const studyDefinitionSchema = z.object({
   appealAnswers: z.array(appealAnswerDefinitionSchema).default([]),
   contextNotes: z.array(contextNoteDefinitionSchema).default([]),
   stories: z.array(storyDefinitionSchema).default([]),
+  /** Sample items on preview pages, from site-pages/<key>.csv. */
+  previewItems: z.array(previewItemDefinitionSchema).default([]),
   /** Scripted chat for streams, from chat.csv (ADR 113). */
   chat: z.array(chatLineDefinitionSchema).default([]),
   /** What Christof makes happen, read from beats.yaml, which is kept among the pages as written. */
@@ -859,3 +885,4 @@ export type AutoRuleDefinition = z.infer<typeof autoRuleDefinitionSchema>;
 export type AppealAnswerDefinition = z.infer<typeof appealAnswerDefinitionSchema>;
 export type ContextNoteDefinition = z.infer<typeof contextNoteDefinitionSchema>;
 export type StoryDefinition = z.infer<typeof storyDefinitionSchema>;
+export type PreviewItemDefinition = z.infer<typeof previewItemDefinitionSchema>;

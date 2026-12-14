@@ -1,9 +1,10 @@
-import { LineCounter, parseDocument, stringify } from "yaml";
+import { stringify } from "yaml";
 import { z } from "zod";
 import type { LayoutKey } from "./features/templates.ts";
 import { fillSiteName, readSitePageFile, sitePageFile } from "./site-pages.ts";
 import { keySchema, type StudySettings } from "./study/definition.ts";
 import { featuresFor, layoutFor } from "./study/platform.ts";
+import { readYamlPage } from "./yaml-page.ts";
 
 /**
  * Settings site pages: the pages a site's settings page opens, such as Notifications or Display,
@@ -28,6 +29,14 @@ export const SETTINGS_PAGE_KEYS = [
 ] as const;
 
 export type SettingsPageKey = (typeof SETTINGS_PAGE_KEYS)[number];
+
+/**
+ * Whether a key is a settings page's. A `.yaml` file in `site-pages/` is a settings page only when
+ * it is: a preview page (preview-pages.ts) is a `.yaml` file too, with its own keys and schema.
+ */
+export function isSettingsPageKey(key: string): key is SettingsPageKey {
+  return (SETTINGS_PAGE_KEYS as readonly string[]).includes(key);
+}
 
 export type Setting = { key: string; label: string; hint: string | null } & (
   | { kind: "switch"; default: boolean }
@@ -215,29 +224,7 @@ export const settingsPageSchema = z
  * `hide: true` is a hidden page.
  */
 export function readSettingsPageFile(file: string): { page: SettingsPage } | { error: string } {
-  const lineCounter = new LineCounter();
-  const doc = parseDocument(file, { lineCounter, prettyErrors: false });
-  const yamlError = doc.errors[0];
-  if (yamlError) {
-    const { line } = lineCounter.linePos(yamlError.pos[0]);
-    return { error: `Line ${line}: ${yamlError.message}` };
-  }
-  const result = settingsPageSchema.safeParse(doc.toJS() ?? {});
-  if (result.success) return { page: result.data };
-
-  const issue = result.error.issues[0];
-  if (!issue) return { error: "This isn't a settings page." };
-  // The line of the deepest part of the path the file has.
-  const path = issue.path.map((part) => (typeof part === "symbol" ? String(part) : part));
-  let line: number | null = null;
-  for (let depth = path.length; depth >= 0 && line === null; depth -= 1) {
-    const node = doc.getIn(path.slice(0, depth), true);
-    if (node && typeof node === "object" && "range" in node && Array.isArray(node.range)) {
-      line = lineCounter.linePos(node.range[0]).line;
-    }
-  }
-  const where = path.length > 0 ? ` (${path.join(".")})` : "";
-  return { error: `${line === null ? "" : `Line ${line}`}${where}: ${issue.message}`.trim() };
+  return readYamlPage(file, settingsPageSchema, "settings page");
 }
 
 /** The file for a settings page, the reverse of `readSettingsPageFile`. */

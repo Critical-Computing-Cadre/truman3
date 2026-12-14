@@ -172,7 +172,8 @@ describe("settings page files", () => {
 
 describe("the settings catalog", () => {
   it("is part of the decor feature, whose version went to 4 when it gained settings pages", () => {
-    expect(FEATURES.decor.version).toBe(4);
+    // 5 since it gained preview pages (preview-pages.test.ts).
+    expect(FEATURES.decor.version).toBeGreaterThanOrEqual(4);
     expect(FEATURES.decor.description).toContain("settings pages");
     expect(FEATURES.decor.events).toContain("site_page.setting_changed");
   });

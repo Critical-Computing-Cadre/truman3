@@ -197,9 +197,16 @@ export const FEATURES = {
   decor: {
     name: "Menus and small print for show",
     description:
-      "What a real site has around its posts: a search box, a longer menu, a place for messages, and small print such as Help and About. Most of it is only for show and does nothing when pressed (the search box too, unless Search is on), which makes the site look used and not built yesterday. With site pages on, one that names a written page, such as Help or About, opens it, and the settings page's lines open the site's settings pages, such as Notifications, whose switches and choices are remembered and change nothing else; pressing any other says it isn't available right now. All of it is recorded.",
-    version: 4,
-    events: ["decor.pressed", "site_page.opened", "site_page.left", "site_page.setting_changed"],
+      "What a real site has around its posts: a search box, a longer menu, a place for messages, and small print such as Help and About. Most of it is only for show and does nothing when pressed (the search box too, unless Search is on), which makes the site look used and not built yesterday. With site pages on, one that names a written page, such as Help or About, opens it, and the settings page's lines open the site's settings pages, such as Notifications, whose switches and choices are remembered and change nothing else, and the features a site only shows for look, such as Marketplace or Video, open preview pages of made-up items whose buttons say they aren't open yet. Pressing any other says it isn't available right now. All of it is recorded.",
+    version: 5,
+    events: [
+      "decor.pressed",
+      "site_page.opened",
+      "site_page.left",
+      "site_page.setting_changed",
+      "site_page.item_opened",
+      "site_page.action_pressed",
+    ],
   },
   search: {
     name: "Search",

@@ -15,6 +15,7 @@ import {
   type Flair,
   featuresFor,
   hasErrors,
+  isPreviewPageKey,
   type LabelDefinition,
   layoutFor,
   MAX_LABEL_LENGTH,
@@ -23,11 +24,16 @@ import {
   PIN_PLACES,
   POST_TAGS,
   type PostDefinition,
+  PREVIEW_PAGE_KEYS,
+  type PreviewItemDefinition,
   parseSitePageFile,
   parseStudyTime,
+  previewItemsFile,
+  previewPagesFor,
   type ReactionDefinition,
   type RemovalDefinition,
   type ReportAnswerDefinition,
+  readPreviewPageFile,
   readSettingsPageFile,
   readSitePageFile,
   SCENARIOS_FILE,
@@ -176,6 +182,11 @@ export const STORIES: CsvSpec = {
   required: ["id", "actor", "picture", "time"],
   optional: ["caption", "lastsHours", "highlight", "closeFriends", "condition", "class"],
 };
+/** A preview page's items, in site-pages/<key>.csv. */
+export const PREVIEW_ITEMS: CsvSpec = {
+  required: ["id", "title"],
+  optional: ["subtitle", "badge", "picture", "emoji", "detail", "actor", "condition"],
+};
 export const CONTEXT_NOTES: CsvSpec = {
   required: ["id", "postID", "body", "time"],
   optional: ["helpful", "notHelpful", "condition", "class"],
@@ -198,6 +209,8 @@ export const MEDIA_FOLDERS = {
   actors: "media/actors",
   posts: "media/posts",
   spaces: "media/spaces",
+  /** Pictures for preview pages' items. */
+  sitePages: "media/site-pages",
 } as const;
 
 export interface LoadedStudy {
@@ -952,9 +965,47 @@ export function readStudyTables(
   }
 
   // Site pages in site-pages/: written pages (About, Help and the rest) and the debrief, each a
-  // markdown file, and settings pages, each a YAML file.
+  // markdown file, settings and preview pages, each a YAML file, and preview pages' items, each a
+  // CSV file.
+  const previewItems: PreviewItemDefinition[] = [];
   if (!only) {
     readSitePages(source, settings, pages, issues);
+  }
+  for (const key of PREVIEW_PAGE_KEYS) {
+    const file = previewItemsFile(key);
+    for (const { row, cells } of readTable(file, PREVIEW_ITEMS, false)) {
+      const tooLong = (column: string, most: number) => {
+        if ((cells[column] ?? "").length > most) {
+          rowError(file, row, `${column} can be up to ${most} characters.`);
+        }
+      };
+      tooLong("title", 80);
+      tooLong("subtitle", 40);
+      tooLong("badge", 40);
+      tooLong("detail", 600);
+      tooLong("emoji", 32);
+      tooLong("id", 200);
+      if (!cells.id) {
+        rowError(file, row, "This item has no id.");
+      }
+      if (!cells.title) {
+        rowError(file, row, "This item has no title.");
+      }
+      const { conditions, source: from } = targeting(cells, file, row);
+      previewItems.push({
+        page: key,
+        ref: cells.id || `(row ${row})`,
+        title: cells.title || `(row ${row})`,
+        subtitle: cells.subtitle || null,
+        badge: cells.badge || null,
+        picture: cells.picture || null,
+        emoji: cells.emoji || null,
+        detail: cells.detail || null,
+        actor: cells.actor || null,
+        conditions,
+        source: from,
+      });
+    }
   }
 
   // Beats are written by hand in YAML, so the file is kept as written, among the pages, and read
@@ -1038,6 +1089,9 @@ export function readStudyTables(
     for (const story of stories) {
       checkMedia(MEDIA_FOLDERS.posts, story.picture, story.source);
     }
+    for (const item of previewItems) {
+      checkMedia(MEDIA_FOLDERS.sitePages, item.picture ?? undefined, item.source);
+    }
     for (const image of [settings.site.logo, settings.site.favicon]) {
       if (!only && image && !source.has(image)) {
         issues.push({
@@ -1067,6 +1121,7 @@ export function readStudyTables(
       appealAnswers,
       contextNotes,
       stories,
+      previewItems,
       chat,
       beats,
       ...(christof ? { christof } : {}),
@@ -1098,6 +1153,7 @@ function readSitePages(
     }
   }
   const knownSettings = new Set<string>(settingsPagesFor(layoutFor(settings)));
+  const knownPreview = new Set<string>(previewPagesFor(layoutFor(settings)));
   const conditions = settings.conditions.arms.map(({ key }) => key);
   const warn = (file: string, message: string) =>
     issues.push({ severity: "warning", file, message });
@@ -1106,6 +1162,19 @@ function readSitePages(
   for (const file of source.list("site-pages/")) {
     if (file.slice("site-pages/".length).includes("/")) {
       warn(file, "Pages can't be in folders inside site-pages/, so this file isn't read.");
+      continue;
+    }
+    if (file.endsWith(".csv")) {
+      // A preview page's items, which readStudyTables reads, and checks with the rest of the study.
+      const key = file.slice("site-pages/".length, -".csv".length);
+      if (isPreviewPageKey(key)) {
+        read += 1;
+      } else {
+        warn(
+          file,
+          `"${key}" isn't a preview page, so this file isn't read. Items go in a preview page's file, like marketplace.csv. The preview pages this kind of site has are ${[...knownPreview].join(", ") || "none"}.`,
+        );
+      }
       continue;
     }
     if (!file.endsWith(".md") && !file.endsWith(".yaml")) {
@@ -1127,11 +1196,18 @@ function readSitePages(
     read += 1;
 
     const { key, condition, ext } = parsed;
-    if (ext === "yaml") {
+    if (ext === "yaml" && isPreviewPageKey(key)) {
+      if (!knownPreview.has(key)) {
+        warn(
+          file,
+          `"${key}" isn't a preview page this kind of site has, so nothing opens it. The preview pages it has are ${[...knownPreview].join(", ") || "none"}.`,
+        );
+      }
+    } else if (ext === "yaml") {
       if (!knownSettings.has(key)) {
         warn(
           file,
-          `"${key}" isn't a settings page this kind of site has, so nothing opens it. The settings pages it has are ${[...knownSettings].join(", ")}.`,
+          `"${key}" isn't a settings page this kind of site has, so nothing opens it. The settings pages it has are ${[...knownSettings].join(", ")}, and the preview pages ${[...knownPreview].join(", ") || "none"}.`,
         );
       }
     } else if (key === "debrief") {
@@ -1148,6 +1224,13 @@ function readSitePages(
         file,
         `"${condition}" isn't a condition in this study, so no one sees this page. The conditions are ${conditions.join(", ")}.`,
       );
+    }
+    if (ext === "yaml" && isPreviewPageKey(key)) {
+      const result = readPreviewPageFile(text);
+      if ("error" in result) {
+        issues.push({ severity: "error", file, message: result.error });
+      }
+      continue;
     }
     if (ext === "yaml") {
       const result = readSettingsPageFile(text);

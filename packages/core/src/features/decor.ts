@@ -1,4 +1,4 @@
-import type { WrittenPageKey } from "../site-pages.ts";
+import type { SitePageKey, WrittenPageKey } from "../site-pages.ts";
 import type { LayoutKey } from "./templates.ts";
 
 /**
@@ -30,8 +30,11 @@ export interface DecorItem {
     | "Settings page";
   /** The real page it opens where the study has one. Without one, pressing it says it isn't available. */
   opens?: DecorTarget;
-  /** The written page it opens, which a study can replace or hide. See site-pages.ts. */
-  page?: WrittenPageKey;
+  /**
+   * The site page it opens, which a study can replace or hide: a written page (site-pages.ts) or a
+   * preview page (preview-pages.ts).
+   */
+  page?: SitePageKey;
 }
 
 /** When each target is real, in words, for the builder. */
@@ -105,15 +108,15 @@ export const SETTINGS_DECOR: readonly DecorItem[] = [
 export const DECOR_ITEMS: Record<LayoutKey, readonly DecorItem[]> = {
   classic: [
     { key: "search", label: "Search box", where: "Top bar" },
-    { key: "video", label: "Video", where: "Top bar" },
-    { key: "marketplace-tab", label: "Marketplace", where: "Top bar" },
+    { key: "video", label: "Video", where: "Top bar", page: "video" },
+    { key: "marketplace-tab", label: "Marketplace", where: "Top bar", page: "marketplace" },
     { key: "menu", label: "Menu", where: "Top bar" },
     { key: "friends", label: "Friends", where: "Menu", opens: "explore" },
     { key: "groups", label: "Groups", where: "Menu", opens: "spaces" },
     { key: "saved", label: "Saved", where: "Menu", opens: "saved" },
     { key: "memories", label: "Memories", where: "Menu" },
-    { key: "events", label: "Events", where: "Menu" },
-    { key: "marketplace", label: "Marketplace", where: "Menu" },
+    { key: "events", label: "Events", where: "Menu", page: "events" },
+    { key: "marketplace", label: "Marketplace", where: "Menu", page: "marketplace" },
     { key: "see-more", label: "See more", where: "Menu" },
     { key: "live-video", label: "Live video", where: "Post box" },
     { key: "feeling", label: "Feeling", where: "Post box" },
@@ -130,7 +133,7 @@ export const DECOR_ITEMS: Record<LayoutKey, readonly DecorItem[]> = {
     ]),
   ],
   photo: [
-    { key: "reels", label: "Reels", where: "Menu" },
+    { key: "reels", label: "Reels", where: "Menu", page: "reels" },
     { key: "more", label: "More", where: "Menu", opens: "settings" },
     { key: "also", label: "Also from us", where: "Menu" },
     { key: "corner", label: "Messages", where: "Corner" },
@@ -149,7 +152,7 @@ export const DECOR_ITEMS: Record<LayoutKey, readonly DecorItem[]> = {
   ],
   "short-posts": [
     { key: "search", label: "Search box", where: "Beside the feed" },
-    { key: "lists", label: "Lists", where: "Menu" },
+    { key: "lists", label: "Lists", where: "Menu", page: "lists" },
     { key: "bookmarks", label: "Bookmarks", where: "Menu", opens: "saved" },
     { key: "settings", label: "Settings", where: "Menu", opens: "settings" },
     { key: "corner", label: "Chat", where: "Corner" },
@@ -185,9 +188,9 @@ export const DECOR_ITEMS: Record<LayoutKey, readonly DecorItem[]> = {
   ],
   live: [
     { key: "search", label: "Search box", where: "Top bar" },
-    { key: "browse", label: "Browse", where: "Menu" },
-    { key: "esports", label: "Esports", where: "Menu" },
-    { key: "music", label: "Music", where: "Menu" },
+    { key: "browse", label: "Browse", where: "Menu", page: "browse" },
+    { key: "esports", label: "Esports", where: "Menu", page: "esports" },
+    { key: "music", label: "Music", where: "Menu", page: "music" },
     ...SETTINGS_DECOR,
     ...print([
       "About",
@@ -198,16 +201,16 @@ export const DECOR_ITEMS: Record<LayoutKey, readonly DecorItem[]> = {
     ]),
   ],
   "short-video": [
-    { key: "live", label: "LIVE", where: "Top bar" },
+    { key: "live", label: "LIVE", where: "Top bar", page: "live" },
     { key: "friends", label: "Friends", where: "Menu", opens: "explore" },
-    { key: "shop", label: "Shop", where: "Menu" },
+    { key: "shop", label: "Shop", where: "Menu", page: "shop" },
     { key: "more", label: "More", where: "Menu", opens: "settings" },
     ...SETTINGS_DECOR,
     ...print(["Company", "Programs", ["Terms", "terms"], ["Privacy", "privacy"], "Help", "Safety"]),
   ],
   video: [
     { key: "search", label: "Search box", where: "Top bar" },
-    { key: "shorts", label: "Shorts", where: "Menu" },
+    { key: "shorts", label: "Shorts", where: "Menu", page: "shorts" },
     { key: "subscriptions", label: "Subscriptions", where: "Menu", opens: "explore" },
     { key: "history", label: "History", where: "Menu" },
     { key: "watch-later", label: "Watch later", where: "Menu", opens: "saved" },

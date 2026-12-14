@@ -45,6 +45,7 @@ export {
   itemDataSchemas,
   type LabelData,
   type PostData,
+  type PreviewItemData,
   type Provenance,
   type ReactionData,
   type RemovalData,

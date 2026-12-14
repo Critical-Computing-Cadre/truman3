@@ -1,6 +1,14 @@
 import { ruleTerms } from "../auto-rules.ts";
 import { DEFAULT_TEMPLATE, TEMPLATES } from "../features/templates.ts";
 import { MAX_ATTACHMENTS } from "../feed.ts";
+import {
+  defaultPreviewPage,
+  isPreviewPageKey,
+  isUnchangedDefaultItem,
+  MAX_PREVIEW_ITEMS,
+  previewItemsFile,
+  previewPagesFor,
+} from "../preview-pages.ts";
 import { needsDebrief } from "../settings-pages.ts";
 import { BEATS_FILE, type DecisionDefinition, TIMEOUT_PARTICIPANT } from "./beats.ts";
 import { hasPlaceholderConsent } from "./consent.ts";
@@ -15,7 +23,7 @@ import {
 } from "./definition.ts";
 import { LINK_PLACEHOLDERS } from "./links.ts";
 import { PERSONAS_FILE } from "./personas.ts";
-import { featuresFor } from "./platform.ts";
+import { featuresFor, layoutFor } from "./platform.ts";
 import { SCENARIOS_FILE, type ScenarioTarget } from "./scenarios.ts";
 import { HOUR_MS } from "./time.ts";
 
@@ -1011,6 +1019,8 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
       error(`${label} has no photo yet.`, story.source);
     }
   }
+  issues.push(...checkPreviewItems(study, usernames, armKeys));
+
   for (const post of study.posts) {
     if (post.likedBy) {
       checkActor(post.likedBy, `Post "${post.ref}"'s likedBy`, post.source);
@@ -1776,4 +1786,75 @@ function checkScenarios(
       }
     });
   }
+}
+
+/**
+ * A study's preview page items (preview-pages.ts): each by someone in the cast, if anyone, each
+ * with its own id on its page, and each with a picture or an emoji, since without either its tile
+ * is blank. A misspelled condition only means no one sees the item, so it's a warning.
+ */
+function checkPreviewItems(
+  study: StudyDefinition,
+  usernames: ReadonlySet<string>,
+  armKeys: ReadonlySet<string>,
+): StudyIssue[] {
+  const issues: StudyIssue[] = [];
+  const error = (message: string, source?: Source) =>
+    issues.push({ severity: "error", message, file: source?.file, row: source?.row });
+  const warning = (message: string, source?: Source) =>
+    issues.push({ severity: "warning", message, file: source?.file, row: source?.row });
+  const known = new Set<string>(previewPagesFor(layoutFor(study.settings)));
+  const refs = new Map<string, Set<string>>();
+  const unknownPages = new Set<string>();
+  for (const item of study.previewItems) {
+    const title = isPreviewPageKey(item.page) ? defaultPreviewPage(item.page).title : item.page;
+    const label = `The ${title} item "${item.ref}"`;
+    if (!known.has(item.page) && !unknownPages.has(item.page)) {
+      unknownPages.add(item.page);
+      issues.push({
+        severity: "warning",
+        file: item.source?.file,
+        message: `"${item.page}" isn't a preview page this kind of site has, so its items aren't shown. The preview pages it has are ${[...known].join(", ") || "none"}.`,
+      });
+    }
+    const onPage = refs.get(item.page) ?? new Set<string>();
+    refs.set(item.page, onPage);
+    if (onPage.has(item.ref)) {
+      error(`${label} has the same id as another item on its page.`, item.source);
+    }
+    onPage.add(item.ref);
+    if (item.actor !== null && !usernames.has(item.actor)) {
+      error(`${label} is by "${item.actor}", who isn't in the list of actors.`, item.source);
+    }
+    for (const condition of item.conditions) {
+      if (!armKeys.has(condition)) {
+        warning(
+          `"${condition}" isn't a condition in this study, so no one sees the ${title} item "${item.ref}" there. The conditions are ${[...armKeys].join(", ")}.`,
+          item.source,
+        );
+      }
+    }
+    if (!item.picture && !item.emoji) {
+      warning(
+        `${label} has no picture or emoji, so its tile is blank. Give it one or the other.`,
+        item.source,
+      );
+    }
+  }
+  // Unchanged copies of the defaults, as a draft opened from a version holds, aren't counted:
+  // saving works them out again (R15), and they're never more than the defaults.
+  for (const page of refs.keys()) {
+    const count = study.previewItems.filter(
+      (item) => item.page === page && !isUnchangedDefaultItem(item),
+    ).length;
+    if (count > MAX_PREVIEW_ITEMS) {
+      const title = isPreviewPageKey(page) ? defaultPreviewPage(page).title : page;
+      issues.push({
+        severity: "error",
+        file: previewItemsFile(page),
+        message: `The ${title} page has ${count} items. A preview page can have up to ${MAX_PREVIEW_ITEMS}.`,
+      });
+    }
+  }
+  return issues;
 }

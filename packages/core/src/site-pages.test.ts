@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DECOR_ITEMS } from "./features/decor.ts";
 import { LAYOUT_KEYS } from "./features/templates.ts";
+import { isPreviewPageKey } from "./preview-pages.ts";
 import {
   defaultWrittenPage,
   fillSiteName,
@@ -106,7 +107,7 @@ describe("the catalog", () => {
     (layout) => {
       const offered = writtenPagesFor(layout);
       for (const item of DECOR_ITEMS[layout]) {
-        if (item.page) expect(offered).toContain(item.page);
+        if (item.page && !isPreviewPageKey(item.page)) expect(offered).toContain(item.page);
       }
       for (const key of ["about", "help", "terms", "privacy"] as const) {
         expect(offered).toContain(key);

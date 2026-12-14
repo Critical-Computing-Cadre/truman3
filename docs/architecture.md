@@ -295,17 +295,17 @@ The Monitor page shows counts, never IDs. It also has Christof's latest decision
 
 `pnpm study export <slug> <folder>`, or the download on the Monitor page, writes a folder of CSVs and `codebook.md` (`packages/study-export`).
 
-| File                                                                                       | What it has                                                                     |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `participants.csv`, `summary.csv`                                                          | Each participant, their condition, and a summary of what they did               |
-| `events.csv`                                                                               | The event log                                                                   |
-| `impressions.csv`                                                                          | What each person was shown, in what order, including removals and labels then   |
-| `content.csv`                                                                              | The study's content and what participants wrote                                 |
-| `beat_runs.csv`                                                                            | Christof's decisions, and how each line was written                             |
-| `assignments.csv`                                                                          | Every assignment in order, when a decision point moved anyone                   |
-| `spaces.csv`, `removals.csv`, `labels.csv`, `context_notes.csv`, and the moderation sheets | What the frozen version scripted                                                |
-| `recruitment_ids.csv`                                                                      | Only when asked for, and in the app only by a team's owner                      |
-| `codebook.md`                                                                              | Each version's settings, features by condition, events, launches, and deletions |
+| File                                                                                                            | What it has                                                                     |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `participants.csv`, `summary.csv`                                                                               | Each participant, their condition, and a summary of what they did               |
+| `events.csv`                                                                                                    | The event log                                                                   |
+| `impressions.csv`                                                                                               | What each person was shown, in what order, including removals and labels then   |
+| `content.csv`                                                                                                   | The study's content and what participants wrote                                 |
+| `beat_runs.csv`                                                                                                 | Christof's decisions, and how each line was written                             |
+| `assignments.csv`                                                                                               | Every assignment in order, when a decision point moved anyone                   |
+| `spaces.csv`, `removals.csv`, `labels.csv`, `context_notes.csv`, `preview_items.csv`, and the moderation sheets | What the frozen version scripted                                                |
+| `recruitment_ids.csv`                                                                                           | Only when asked for, and in the app only by a team's owner                      |
+| `codebook.md`                                                                                                   | Each version's settings, features by condition, events, launches, and deletions |
 
 - **Test participants are left out.**
 - **Downloads in the app are limited and recorded** ([ADR 16](adr/0016-downloading-data-is-recorded.md)). Viewers can't download. The command line isn't limited, since someone there has the database already.

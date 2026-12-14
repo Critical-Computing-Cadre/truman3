@@ -119,4 +119,53 @@ describe("draftToDefinition", () => {
       "site-pages/help.a.md": "Ask us.",
     });
   });
+
+  it("turns a preview item's actor ID into a username, and keys its picture as stored", () => {
+    const { definition, mediaKeys } = draftToDefinition(settings, {}, [
+      ...ITEMS,
+      item(crypto.randomUUID(), "previewItem", {
+        page: "marketplace",
+        ref: "m1",
+        title: "Blue bike",
+        badge: "$40",
+        picture: "media/bike.jpg",
+        actorId: ANN,
+        conditions: [],
+      }),
+      item(
+        crypto.randomUUID(),
+        "previewItem",
+        { page: "marketplace", ref: "m2", title: "Lamp", emoji: "💡", conditions: ["a"] },
+        1,
+      ),
+    ]);
+
+    expect(definition.previewItems).toEqual([
+      {
+        page: "marketplace",
+        ref: "m1",
+        title: "Blue bike",
+        subtitle: null,
+        badge: "$40",
+        picture: "media/bike.jpg",
+        emoji: null,
+        detail: null,
+        actor: "ann",
+        conditions: [],
+      },
+      {
+        page: "marketplace",
+        ref: "m2",
+        title: "Lamp",
+        subtitle: null,
+        badge: null,
+        picture: null,
+        emoji: "💡",
+        detail: null,
+        actor: null,
+        conditions: ["a"],
+      },
+    ]);
+    expect(mediaKeys.get("media/site-pages/media/bike.jpg")).toBe("media/bike.jpg");
+  });
 });

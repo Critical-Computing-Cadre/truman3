@@ -254,6 +254,7 @@ describe("what makes each kind of site look like itself", () => {
     });
     const sitePage: NonNullable<Chrome["sitePage"]> = {
       keys: new Set(["help", "about", "notifications"]),
+      hidden: new Set(),
       render: (key, from, className, children) => (
         <a href={`/site/${key}?from=${from}`} className={className}>
           {children}

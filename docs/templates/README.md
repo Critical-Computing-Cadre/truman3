@@ -80,3 +80,44 @@ debriefInSurvey: Qualtrics, last page
 ```
 
 Then Truman leaves its paragraph out. A study with settings to change, no page step after the feed, an exit that redirects, and no `debriefInSurvey` can't be saved as a version: `pnpm study validate` reports it as an error.
+
+## Preview pages
+
+With `sitePages: true`, Marketplace, Video, Reels, Events, Shop and the other controls a site only shows for look open a preview page instead of a notice (ADR 131): a banner, sample items, and an item view with buttons that say it isn't open yet. Nothing on one works. There are eleven: `marketplace`, `shop`, `video`, `reels`, `browse`, `esports`, `music`, `live`, `shorts`, `events` and `lists`. Which a kind of site has depends on the controls it draws; ADR 131 has the table. Each page's look is fixed: Marketplace and Shop are cards, Events and Lists a list, the rest thumbnails. You change the words, the items and the buttons, not the look.
+
+A page's words are `site-pages/<key>.yaml`, or `site-pages/<key>.<condition>.yaml` for one condition. Without a file, a page has the default, copied into the version when you save it.
+
+```yaml
+title: Marketplace
+hide: true # optional; hides the page, and every control that opens it, in this file's condition
+banner: "{feature} is new, and we're still building it. Here's an early look." # or null for none
+actions: [Message seller] # one or two button labels, up to 24 characters each
+notice: This isn't open yet. We'll let you know when it is. # up to 200 characters
+```
+
+`{feature}` is filled in with the page's title, and `{site}` with the site's name. A file with only `hide: true` hides the page.
+
+The items are `site-pages/<key>.csv`, with pictures in `media/site-pages/`:
+
+```csv
+id,title,subtitle,badge,picture,emoji,detail,actor,condition
+m1,Blue bike,Lightly used,$40,bike.jpg,,"Rides well. New tires in May.",maya_r,
+m2,Desk lamp,,$12,,💡,Works fine.,,treatment
+```
+
+- **`id`** is used once on a page. **`title`** is up to 80 characters, **`subtitle`** and **`badge`** up to 40, **`emoji`** up to 32, **`detail`** up to 600. At most 60 of your own items a page.
+- **`badge`** is the price on a card, the length on a thumbnail, and the date on a list line.
+- **`picture`** is a file in `media/site-pages/`. Without one, **`emoji`** is shown, large, on a tile in the site's color.
+- **`actor`** is the username of the seller or creator, from the cast. Leave it empty for none.
+- **`condition`** is empty for every condition, or a `|`-separated list, as in `posts.csv`.
+- A missing picture or an unknown actor is an error naming the file and row. A condition that isn't in the study makes a warning, since no one would see the item.
+
+**Default items.** Each page has twelve generic, plainly made up default items, with an emoji and no picture. Saving a version copies all twelve into every condition in which the page shows none of your own items, "by" members of the cast who are in every condition and aren't moderators, in turn. If every condition has items of its own, none are copied. To have a condition see nothing, hide the page there.
+
+- Unchanged default copies (refs `default-1` to `default-12`) are worked out again at each save. An item you edit counts as your own. A change to only a default's seller or conditions isn't an edit and is undone at the next save, so change its ref or its words to keep it.
+- If a later release changes a default's wording, copies saved earlier become your own, as they were saved.
+- The export's `preview_items.csv` lists every version's items, so the `item` in `site_page.item_opened` and `site_page.action_pressed` can be looked up.
+
+A version saved before preview pages existed has no preview files, so its controls keep their old notice. A bundle (`pnpm study bundle`) carries a version's items in `study.json`, and not as CSVs.
+
+In the builder, the Site pages section lists each page as Default or Changed, and edits its words and items for all conditions or one. Items are added one at a time or uploaded as the CSV. The builder lists only your own items, not the unchanged defaults, and **Use the default items** removes yours, after asking. The items sheet you download is only a header, so uploading it untouched keeps the defaults. With a Claude key, **Draft items from the cover story** has an agent write twelve items, to read and edit before saving.

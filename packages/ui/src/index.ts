@@ -72,6 +72,13 @@ export {
   usePlatform,
 } from "./platform.tsx";
 export type { FeedPostViewProps, PostActions } from "./post-props.ts";
+export {
+  type OpenItem,
+  type PreviewItem,
+  PreviewItemView,
+  type PreviewLook,
+  PreviewPageBody,
+} from "./preview-looks.tsx";
 export { SettingsList, type SettingsRow, type SettingsSection } from "./SettingsList.tsx";
 export { ChoiceRow, SwitchRow } from "./settings-controls.tsx";
 export { shortTime } from "./time.ts";

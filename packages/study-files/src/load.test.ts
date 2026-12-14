@@ -988,3 +988,161 @@ describe("site pages", () => {
     });
   });
 });
+
+describe("preview pages", () => {
+  const withArms = YAML.replace(
+    "arms: [{ key: a }, { key: b, feed: { ranker: shuffle } }]",
+    "arms: [{ key: control }, { key: treatment, feed: { ranker: shuffle } }]",
+  ).replace('media: { baseUrl: "https://cdn.example.com/study/" }\n', "");
+  const study = {
+    ...base,
+    "study.yaml": `${withArms.replace("flow: [{ step: feed }]", "flow: [{ step: feed }, { step: exit }]")}sitePages: true\n`,
+    "posts.csv": "id,body,actor,time,condition\n1,hello,ann,0:00,control|treatment\n",
+  };
+  const HEADER = "id,title,subtitle,badge,picture,emoji,detail,actor,condition\n";
+
+  it("reads site-pages/marketplace.csv into previewItems", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/marketplace.csv": `${HEADER}m1,Blue bike,Lightly used,$40,bike.jpg,,"Rides well.",ann,\nm2,Desk lamp,,$12,,💡,Works fine.,,treatment\n`,
+        "media/site-pages/bike.jpg": "jpg",
+      }),
+    );
+
+    expect(issues).toEqual([]);
+    expect(definition?.previewItems).toEqual([
+      {
+        page: "marketplace",
+        ref: "m1",
+        title: "Blue bike",
+        subtitle: "Lightly used",
+        badge: "$40",
+        picture: "bike.jpg",
+        emoji: null,
+        detail: "Rides well.",
+        actor: "ann",
+        conditions: [],
+        source: { file: "site-pages/marketplace.csv", row: 2 },
+      },
+      {
+        page: "marketplace",
+        ref: "m2",
+        title: "Desk lamp",
+        subtitle: null,
+        badge: "$12",
+        picture: null,
+        emoji: "💡",
+        detail: "Works fine.",
+        actor: null,
+        conditions: ["treatment"],
+        source: { file: "site-pages/marketplace.csv", row: 3 },
+      },
+    ]);
+  });
+
+  it("an item's missing picture is an error", () => {
+    expect(
+      messagesFor({
+        ...study,
+        "site-pages/marketplace.csv": `${HEADER}m1,Blue bike,,,bike.jpg,,,,\n`,
+      }),
+    ).toEqual(['site-pages/marketplace.csv:2 The image "bike.jpg" isn\'t in media/site-pages.']);
+  });
+
+  it("an unknown actor is an error, and so is an id used twice on a page", () => {
+    const messages = messagesFor({
+      ...study,
+      "site-pages/marketplace.csv": `${HEADER}m1,Bike,,,,🚲,,zed,\nm1,Lamp,,,,💡,,,\n`,
+    });
+    expect(messages).toContain(
+      'site-pages/marketplace.csv:2 The Marketplace item "m1" is by "zed", who isn\'t in the list of actors.',
+    );
+    expect(messages).toContain(
+      'site-pages/marketplace.csv:3 The Marketplace item "m1" has the same id as another item on its page.',
+    );
+  });
+
+  it("a condition that isn't in the study is a warning", () => {
+    const { issues } = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/marketplace.csv": `${HEADER}m1,Bike,,,,🚲,,,treatmnet\n`,
+      }),
+    );
+    expect(issues).toEqual([
+      {
+        severity: "warning",
+        file: "site-pages/marketplace.csv",
+        row: 2,
+        message: expect.stringContaining('"treatmnet" isn\'t a condition in this study'),
+      },
+    ]);
+  });
+
+  it("an item with neither a picture nor an emoji is a warning", () => {
+    const { issues } = loadStudyFolder(
+      folder({ ...study, "site-pages/marketplace.csv": `${HEADER}m1,Bike,,,,,,,\n` }),
+    );
+    expect(issues).toEqual([
+      {
+        severity: "warning",
+        file: "site-pages/marketplace.csv",
+        row: 2,
+        message: expect.stringContaining("no picture or emoji"),
+      },
+    ]);
+  });
+
+  it("a .csv for a key that isn't a preview page of this kind of site is a warning", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder({ ...study, "site-pages/reels.csv": `${HEADER}r1,Clip,,,,🎬,,,\n` }),
+    );
+    expect(issues).toEqual([
+      {
+        severity: "warning",
+        file: "site-pages/reels.csv",
+        message: expect.stringContaining('"reels" isn\'t a preview page this kind of site has'),
+      },
+    ]);
+    expect(definition?.previewItems).toHaveLength(1);
+
+    expect(
+      messagesFor({ ...study, "site-pages/marketplce.csv": `${HEADER}m1,Bike,,,,🚲,,,\n` }),
+    ).toEqual([
+      expect.stringContaining('site-pages/marketplce.csv "marketplce" isn\'t a preview page'),
+    ]);
+  });
+
+  it("checks the limits on a row", () => {
+    const messages = messagesFor({
+      ...study,
+      "site-pages/marketplace.csv": `${HEADER}m1,${"x".repeat(81)},,,,🚲,,,\n`,
+    });
+    expect(messages.join("\n")).toContain("site-pages/marketplace.csv:2");
+    // An emoji is as long as the builder takes, too.
+    expect(
+      messagesFor({
+        ...study,
+        "site-pages/marketplace.csv": `${HEADER}m1,Bike,,,,${"x".repeat(33)},,,\n`,
+      }),
+    ).toContain("site-pages/marketplace.csv:2 emoji can be up to 32 characters.");
+  });
+
+  it("reads a preview page's .yaml with its own schema", () => {
+    const { definition, issues } = loadStudyFolder(
+      folder({
+        ...study,
+        "site-pages/marketplace.yaml":
+          "title: Swap shop\nbanner: null\nactions: [Ask]\nnotice: Not yet.\n",
+        "site-pages/events.treatment.yaml": "hide: true\n",
+      }),
+    );
+    expect(issues).toEqual([]);
+    expect(definition?.pages["site-pages/marketplace.yaml"]).toContain("Swap shop");
+
+    expect(
+      messagesFor({ ...study, "site-pages/marketplace.yaml": "title: Shop\nactions: []\n" }),
+    ).toEqual([expect.stringMatching(/^site-pages\/marketplace\.yaml Line 2 \(actions\)/)]);
+  });
+});

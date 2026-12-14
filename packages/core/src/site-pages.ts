@@ -1,5 +1,6 @@
 import { DECOR_ITEMS } from "./features/decor.ts";
 import type { LayoutKey } from "./features/templates.ts";
+import { type PreviewPageKey, previewPagesFor, resolvePreviewPage } from "./preview-pages.ts";
 import { resolveSettingsPage, settingsPagesFor } from "./settings-pages.ts";
 import type { StudySettings } from "./study/definition.ts";
 import { featuresFor, layoutFor } from "./study/platform.ts";
@@ -28,6 +29,9 @@ export const WRITTEN_PAGE_KEYS = [
 
 export type WrittenPageKey = (typeof WRITTEN_PAGE_KEYS)[number];
 
+/** A page a control in `DECOR_ITEMS` can open: a written page, or a preview page. */
+export type SitePageKey = WrittenPageKey | PreviewPageKey;
+
 export interface SitePageFile {
   title: string | null;
   hide: boolean;
@@ -39,7 +43,7 @@ const EVERY_LAYOUT: readonly WrittenPageKey[] = ["about", "help", "terms", "priv
 
 /** Every page a control in this kind of site opens, plus the ones every site has. */
 export function writtenPagesFor(layout: LayoutKey): WrittenPageKey[] {
-  const named = new Set<WrittenPageKey>(EVERY_LAYOUT);
+  const named = new Set<string>(EVERY_LAYOUT);
   for (const item of DECOR_ITEMS[layout]) {
     if (item.page) named.add(item.page);
   }
@@ -154,7 +158,8 @@ export function sitePageFile(key: string, condition?: string): string {
 /**
  * The page and condition a file in `site-pages/` is for, the reverse of `sitePageFile` and
  * `settingsPageFile`: the page is the name before the first dot, and the condition what's between
- * it and `.md` (a written page) or `.yaml` (a settings page). Null for anything else, including a
+ * it and `.md` (a written page) or `.yaml` (a settings or preview page, told apart by the key:
+ * `isSettingsPageKey`, `isPreviewPageKey`). Null for anything else, including a
  * file in a folder inside `site-pages/`, which no page can be.
  */
 export function parseSitePageFile(
@@ -287,14 +292,14 @@ function addedPages(settings: StudySettings): { label: string; page: string }[] 
 /**
  * Every page a participant in a condition can open, by key, title and kind: the written pages this
  * kind of site has, those the study's own menu items open, and its own terms and privacy pages, then
- * its settings pages. Null when the study doesn't have site pages on (`sitePages`), where only
+ * its settings pages, then its preview pages. Null when the study doesn't have site pages on (`sitePages`), where only
  * `site.terms` and `site.privacy` show.
  */
 export function sitePagesFor(
   settings: StudySettings,
   pages: Record<string, string>,
   conditionKey: string,
-): { key: string; title: string; kind: "written" | "settings" }[] | null {
+): { key: string; title: string; kind: "written" | "settings" | "preview" }[] | null {
   if (!settings.sitePages) return null;
   const layout = layoutFor(settings);
   const keys = new Set<string>(writtenPagesFor(layout));
@@ -307,5 +312,10 @@ export function sitePagesFor(
     const page = resolveSettingsPage(settings, pages, conditionKey, key);
     return page ? [{ key: page.key, title: page.title, kind: "settings" as const }] : [];
   });
-  return [...written, ...settingsPages];
+  // Items don't change a page's title, so none are needed to list it.
+  const previewPages = previewPagesFor(layout).flatMap((key) => {
+    const page = resolvePreviewPage({ settings, pages, previewItems: [] }, conditionKey, key);
+    return page ? [{ key: page.key, title: page.title, kind: "preview" as const }] : [];
+  });
+  return [...written, ...settingsPages, ...previewPages];
 }

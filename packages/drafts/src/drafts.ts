@@ -2,7 +2,9 @@ import {
   type Attachment,
   DEFAULT_TEMPLATE,
   hasErrors,
+  isUnchangedDefaultItem,
   MAX_CHAT_LINES,
+  type PreviewItemDefinition,
   type StudyIssue,
   type StudySettings,
   validateStudy,
@@ -11,7 +13,13 @@ import { type Database, schema, type Transaction } from "@truman3/db";
 import { freezeStudy } from "@truman3/study-import";
 import { and, asc, count, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import { draftToDefinition } from "./definition.ts";
-import { type DraftItem, type ItemKind, itemDataSchemas, type Provenance } from "./items.ts";
+import {
+  type DraftItem,
+  type ItemKind,
+  itemDataSchemas,
+  type PreviewItemData,
+  type Provenance,
+} from "./items.ts";
 import {
   applySections,
   isSectionName,
@@ -122,6 +130,11 @@ async function itemsOfVersion(
     .select()
     .from(schema.scriptedContextNotes)
     .where(eq(schema.scriptedContextNotes.studyVersionId, versionId));
+  const [version] = await tx
+    .select({ previewItems: schema.studyVersions.previewItems })
+    .from(schema.studyVersions)
+    .where(eq(schema.studyVersions.id, versionId));
+  const previewItems = (version?.previewItems ?? []) as PreviewItemDefinition[];
   const contentKinds = new Map(content.map(({ id, kind }) => [id, kind]));
 
   // New IDs up front, since items point at each other.
@@ -360,6 +373,28 @@ async function itemsOfVersion(
           ...optional("class", story.class),
         },
       })),
+    // Saved with the version, actors by username, pictures by their stored keys.
+    ...previewItems.map((item, position) => {
+      const actor = item.actor ? actors.find(({ username }) => username === item.actor) : undefined;
+      return {
+        draftId: draftId,
+        kind: "previewItem",
+        position,
+        provenance: fromFile,
+        data: {
+          page: item.page,
+          ref: item.ref,
+          title: item.title,
+          ...optional("subtitle", item.subtitle),
+          ...optional("badge", item.badge),
+          ...optional("picture", item.picture),
+          ...optional("emoji", item.emoji),
+          ...optional("detail", item.detail),
+          ...(actor ? { actorId: asId(actor.id) } : {}),
+          conditions: item.conditions,
+        },
+      };
+    }),
     ...watched.map((item, position) => ({
       draftId: draftId,
       kind: "watched",
@@ -888,6 +923,7 @@ export async function createItem(
     | "appealAnswer"
     | "contextNote"
     | "story"
+    | "previewItem"
     | "chat",
   fields: Record<string, unknown>,
   /** Where it came from. An agent's is generated, with which token it used (ADR 64). */
@@ -941,6 +977,9 @@ export async function createItem(
       }
       if (kind === "story") {
         return { ...fields, ref: newRef("story", id) };
+      }
+      if (kind === "previewItem") {
+        return { ...fields, ref: newRef("item", id) };
       }
       if (kind === "chat") {
         return { ...fields, ref: newRef("chat", id) };
@@ -1491,11 +1530,18 @@ export async function deleteItem(
     if (item.kind === "post" && rows.some((row) => points(row, "crosspostOfId"))) {
       return { problem: "in-use" as const, message: "Another post is a crosspost of this one." };
     }
+    // An unchanged copy of a default preview item, as a draft opened from a version holds, isn't
+    // the study's own: saving a version gives the defaults to the cast afresh (R15). So it doesn't
+    // keep someone in the cast, and goes with them below, leaving nothing by no one.
+    const copiedDefault = (row: ItemRow) =>
+      row.kind === "previewItem" && isUnchangedDefaultItem(row.data as PreviewItemData);
     if (
       item.kind === "actor" &&
       rows.some(
         (row) =>
-          points(row, "actorId") || points(row, "bannedActorId") || points(row, "reportedActorId"),
+          (points(row, "actorId") && !copiedDefault(row)) ||
+          points(row, "bannedActorId") ||
+          points(row, "reportedActorId"),
       )
     ) {
       return {
@@ -1504,10 +1550,16 @@ export async function deleteItem(
       };
     }
 
-    // Replies go with what they reply to, however far down, and a stream's chat with its stream.
+    // Replies go with what they reply to, however far down, a stream's chat with its stream, and
+    // default items copied to someone with them.
     const removing = [
       item,
-      ...rows.filter((row) => points(row, "postId") || points(row, "streamId")),
+      ...rows.filter(
+        (row) =>
+          points(row, "postId") ||
+          points(row, "streamId") ||
+          (item.kind === "actor" && points(row, "actorId") && copiedDefault(row)),
+      ),
     ];
     const removingIds = new Set(removing.map(({ id }) => id));
     for (let i = 0; i < removing.length; i++) {

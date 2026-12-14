@@ -1,4 +1,10 @@
-import { addedDecorKey, DECOR_ITEMS, type DecorItem, type DecorTarget } from "@truman3/core";
+import {
+  addedDecorKey,
+  DECOR_ITEMS,
+  type DecorItem,
+  type DecorTarget,
+  isPreviewPageKey,
+} from "@truman3/core";
 import {
   cloneElement,
   createContext,
@@ -46,14 +52,19 @@ export interface Chrome {
    */
   go: Partial<Record<DecorTarget, (className: string, children: ReactNode) => ReactNode>>;
   /**
-   * The written pages they can open, such as About and Help (ADR 129), where the study has site
-   * pages on. A control that names a page opens it when `keys` has it, and isn't drawn when it
-   * doesn't, so nothing leads to a page that's hidden. Without this, controls work as they did
-   * before site pages: for show, or a real page from `go`. `from` is the control's key, recorded.
+   * The site pages they can open, such as About, Notifications and Marketplace, where the study has
+   * site pages on. A control that names a page opens it when `keys` has it, and isn't drawn when
+   * the page is hidden, so nothing leads to a page that's hidden. A written or settings page not in
+   * `keys` is hidden; a preview page is hidden only when `hidden` has it, and one in neither is a
+   * page the version has no file for (saved before preview pages), whose control stays as it was.
+   * Without this, controls work as they did before site pages: for show, or a real page from `go`.
+   * `from` is the control's key, recorded.
    */
   sitePage?:
     | {
         keys: ReadonlySet<string>;
+        /** The preview pages the version has that their condition hides. */
+        hidden: ReadonlySet<string>;
         render: (key: string, from: string, className: string, children: ReactNode) => ReactNode;
       }
     | undefined;
@@ -150,8 +161,22 @@ export function useDecorShown(id: string) {
 }
 
 /**
+ * Whether a control that names a site page opens it (`shown`), isn't drawn (`hidden`), or stays as
+ * it was before site pages (`absent`): a preview page the version has no file for, as in a version
+ * saved before preview pages, keeps its notice (or its real page from `go`).
+ */
+function pageState(
+  sitePage: NonNullable<Chrome["sitePage"]>,
+  page: string,
+): "shown" | "hidden" | "absent" {
+  if (sitePage.keys.has(page)) return "shown";
+  if (isPreviewPageKey(page) && !sitePage.hidden.has(page)) return "absent";
+  return "hidden";
+}
+
+/**
  * What a control from `DECOR_ITEMS` opens: a link drawn by `render`, nothing at all (`hidden`) for
- * a written page this condition doesn't have, or null where it's for show.
+ * a page this condition hides, or null where it's for show.
  */
 function openerFor(
   chrome: Chrome | null,
@@ -160,9 +185,13 @@ function openerFor(
   const sitePage = chrome?.sitePage;
   if (sitePage && item?.page) {
     const { key, page } = item;
-    return sitePage.keys.has(page)
-      ? (className, children) => sitePage.render(page, key, className, children)
-      : "hidden";
+    const state = pageState(sitePage, page);
+    if (state === "shown") {
+      return (className, children) => sitePage.render(page, key, className, children);
+    }
+    if (state === "hidden") {
+      return "hidden";
+    }
   }
   return (item?.opens && chrome?.go[item.opens]) || null;
 }
@@ -179,7 +208,7 @@ function usePress() {
 
 /**
  * Something a real site of this kind would have here, from the list in `DECOR_ITEMS`. Where the
- * study has a real page for it, it's a link to that page, and where it names a written page this
+ * study has a real page for it, it's a link to that page, and where it names a site page this
  * condition hides, it isn't drawn. Otherwise pressing it says it isn't available right now, as a
  * real site would of a part that's down, and the press is recorded. A study can hide any of them.
  * One that's only for show is marked `data-decor`, so tests can tell.
@@ -233,7 +262,7 @@ export function Decor({
 }
 
 /**
- * What a study added of its own, for a layout's menu. One that names a written page opens it,
+ * What a study added of its own, for a layout's menu. One that names a site page opens it,
  * and isn't drawn where this condition doesn't have that page. The rest do what the others do: say
  * they aren't available, and are recorded. A layout says how to draw one, since a rail of icons has no room for words.
  */
@@ -254,11 +283,12 @@ export function AddedDecor({
   }
   return added.map((label) => {
     const page = platformDecor?.pages?.[label];
+    const state = sitePage && page ? pageState(sitePage, page) : "absent";
     // A page hidden in this condition takes its control with it, as for the site's own controls.
-    if (sitePage && page && !sitePage.keys.has(page)) {
+    if (state === "hidden") {
       return null;
     }
-    if (sitePage && page) {
+    if (sitePage && page && state === "shown") {
       const link = sitePage.render(page, addedDecorKey(label), className, render(label));
       // Named by its label, as the button below is, since a rail of icons draws only its mark.
       return isValidElement(link) ? (

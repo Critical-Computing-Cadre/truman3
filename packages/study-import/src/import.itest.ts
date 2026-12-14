@@ -4,8 +4,13 @@ import path from "node:path";
 import {
   DEBRIEF_FILE,
   DEFAULT_DEBRIEF,
+  defaultPreviewItems,
+  defaultPreviewPage,
   defaultSettingsPage,
   defaultWrittenPage,
+  previewPageFile,
+  previewPagesFor,
+  readPreviewPageFile,
   readSettingsPageFile,
   settingsPageFile,
   settingsPagesFor,
@@ -394,6 +399,14 @@ function readSettingsPage(file: string) {
   return read.page;
 }
 
+const previewItemsOf = async (studyVersionId: string) => {
+  const [version] = await database.db
+    .select({ previewItems: schema.studyVersions.previewItems })
+    .from(schema.studyVersions)
+    .where(eq(schema.studyVersions.id, studyVersionId));
+  return version?.previewItems as Record<string, unknown>[];
+};
+
 describe("written site pages", () => {
   const pagesOf = async (studyVersionId: string) => {
     const [version] = await database.db
@@ -551,6 +564,7 @@ describe("written site pages", () => {
     );
     const pages = await pagesOf(result.studyVersionId);
     expect(Object.keys(pages).filter((file) => file.startsWith("site-pages/"))).toEqual([]);
+    expect(await previewItemsOf(result.studyVersionId)).toEqual([]);
   });
 
   it("saving the same study twice gives one version", async () => {
@@ -561,5 +575,195 @@ describe("written site pages", () => {
 
     expect(first.status).toBe("imported");
     expect(second).toMatchObject({ status: "unchanged", studyVersionId: first.studyVersionId });
+  });
+
+  describe("preview pages", () => {
+    const ITEMS = "id,title,subtitle,badge,picture,emoji,detail,actor,condition\n";
+
+    it("copies every preview page of the layout into the version, with {feature} filled", async () => {
+      const result = await imported(folder(withSitePages(uniqueSlug())));
+      const pages = await pagesOf(result.studyVersionId);
+
+      for (const key of previewPagesFor("classic")) {
+        const read = readPreviewPageFile(pages[previewPageFile(key)] ?? "");
+        const { title } = defaultPreviewPage(key);
+        expect(read).toEqual({
+          page: {
+            ...defaultPreviewPage(key),
+            banner: `${title} is new, and we're still building it. Here's an early look.`,
+          },
+        });
+      }
+    });
+
+    it("gives a page with no items of its own twelve default items, by the cast in turn", async () => {
+      const result = await imported(folder(withSitePages(uniqueSlug())));
+      const items = await previewItemsOf(result.studyVersionId);
+
+      const marketplace = items.filter((item) => item.page === "marketplace");
+      expect(marketplace).toHaveLength(12);
+      expect(marketplace.map((item) => item.ref)).toEqual(
+        Array.from({ length: 12 }, (_, index) => `default-${index + 1}`),
+      );
+      expect(marketplace.map((item) => item.actor)).toEqual(
+        Array.from({ length: 12 }, (_, index) => (index % 2 === 0 ? "ann" : "bob")),
+      );
+      const [first] = defaultPreviewItems("marketplace");
+      expect(marketplace[0]).toEqual({
+        page: "marketplace",
+        ref: "default-1",
+        title: first?.title,
+        subtitle: first?.subtitle,
+        badge: first?.badge,
+        picture: null,
+        emoji: first?.emoji,
+        detail: first?.detail,
+        actor: "ann",
+        conditions: [],
+      });
+      for (const key of previewPagesFor("classic")) {
+        expect(items.filter((item) => item.page === key)).toHaveLength(12);
+      }
+    });
+
+    it("a condition that sees items of the study's own gets no defaults; the others do", async () => {
+      const result = await imported(
+        folder({
+          ...withSitePages(uniqueSlug()),
+          "site-pages/marketplace.csv": `${ITEMS}m1,Blue bike,Lightly used,$40,bike.jpg,,Rides well.,bob,b\n`,
+          "media/site-pages/bike.jpg": "a bike",
+        }),
+      );
+      const items = await previewItemsOf(result.studyVersionId);
+
+      const marketplace = items.filter((item) => item.page === "marketplace");
+      expect(marketplace).toEqual([
+        {
+          page: "marketplace",
+          ref: "m1",
+          title: "Blue bike",
+          subtitle: "Lightly used",
+          badge: "$40",
+          picture: expect.stringMatching(/^media\/[0-9a-f]{64}\.jpg$/),
+          emoji: null,
+          detail: "Rides well.",
+          actor: "bob",
+          conditions: ["b"],
+        },
+        // Condition a sees none of the study's own, so it gets the defaults, once.
+        ...defaultPreviewItems("marketplace").map((item, index) =>
+          expect.objectContaining({
+            ref: `default-${index + 1}`,
+            title: item.title,
+            conditions: ["a"],
+          }),
+        ),
+      ]);
+      expect(await storage.exists(marketplace[0]?.picture as string)).toBe(true);
+      // Every other page keeps its defaults.
+      expect(items.filter((item) => item.page === "events")).toHaveLength(12);
+    });
+
+    // A study as freezeSitePages takes it, in two conditions with two people in the cast.
+    const twoConditions = (previewItems: object[]) =>
+      ({
+        settings: studySettingsSchema.parse({
+          schemaVersion: 1,
+          slug: "x",
+          title: "X",
+          site: { name: "X" },
+          length: { days: 1 },
+          entry: { idParam: "PID", idLabel: "ID", source: "x" },
+          conditions: { assignment: { method: "uniform" }, arms: [{ key: "a" }, { key: "b" }] },
+          flow: [{ step: "feed" }, { step: "exit" }],
+          sitePages: true,
+        }),
+        pages: {},
+        actors: [
+          { username: "ann", conditions: [], moderator: false },
+          { username: "bob", conditions: [], moderator: false },
+        ],
+        previewItems,
+      }) as never;
+    const own = (ref: string, conditions: string[]) => ({
+      page: "marketplace",
+      ref,
+      title: `Own ${ref}`,
+      subtitle: null,
+      badge: null,
+      picture: null,
+      emoji: "🚲",
+      detail: null,
+      actor: null,
+      conditions,
+    });
+    const marketplaceOf = (study: { previewItems: { page: string }[] }) =>
+      study.previewItems.filter((item) => item.page === "marketplace") as ReturnType<typeof own>[];
+
+    it("a page whose every condition sees items of its own gets no defaults", () => {
+      const study = freezeSitePages(twoConditions([own("m1", ["a"]), own("m2", ["b"])]));
+      expect(marketplaceOf(study).map(({ ref }) => ref)).toEqual(["m1", "m2"]);
+      // An item for every condition covers them all.
+      const shared = freezeSitePages(twoConditions([own("m1", [])]));
+      expect(marketplaceOf(shared).map(({ ref }) => ref)).toEqual(["m1"]);
+    });
+
+    it("works the defaults out again from a version's unchanged copies, without doubling them", () => {
+      const first = freezeSitePages(twoConditions([own("m1", ["b"])]));
+      const copied = marketplaceOf(first);
+      expect(copied).toHaveLength(13);
+      // A draft opened from that version holds the copies; saving it again gives the same items.
+      const again = freezeSitePages(twoConditions(first.previewItems));
+      expect(marketplaceOf(again)).toEqual(copied);
+      // Once b's own item is gone, the defaults are for every condition again.
+      const without = freezeSitePages(
+        twoConditions(first.previewItems.filter((item) => item.ref !== "m1")),
+      );
+      expect(marketplaceOf(without)).toHaveLength(12);
+      expect(marketplaceOf(without).every((item) => item.conditions.length === 0)).toBe(true);
+    });
+
+    it("keeps a default item a researcher edited as the study's own", () => {
+      const first = freezeSitePages(twoConditions([]));
+      const edited = first.previewItems.map((item) =>
+        item.page === "marketplace" && item.ref === "default-3"
+          ? { ...item, title: "A better bike", conditions: ["a"] }
+          : item,
+      );
+      const study = freezeSitePages(twoConditions(edited));
+      const marketplace = marketplaceOf(study);
+      expect(marketplace[0]).toMatchObject({ ref: "default-3", title: "A better bike" });
+      // Only b sees none of the study's own now, so b gets all twelve defaults. The edited item
+      // has kept default-3, and a page's refs are its items' ids, so b's third is default-3-2.
+      expect(marketplace.slice(1).map(({ ref }) => ref)).toEqual(
+        [1, 2, "3-2", 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `default-${n}`),
+      );
+      expect(marketplace.slice(1).every((item) => item.conditions.join() === "b")).toBe(true);
+      // Saving it again, as a draft opened from that version would, gives the same items.
+      expect(marketplaceOf(freezeSitePages(twoConditions(study.previewItems)))).toEqual(
+        marketplace,
+      );
+    });
+
+    it("a study with no cast gives default items no one", () => {
+      const study = freezeSitePages({
+        settings: studySettingsSchema.parse({
+          schemaVersion: 1,
+          slug: "x",
+          title: "X",
+          site: { name: "X" },
+          length: { days: 1 },
+          entry: { idParam: "PID", idLabel: "ID", source: "x" },
+          conditions: { assignment: { method: "uniform" }, arms: [{ key: "a" }] },
+          flow: [{ step: "feed" }, { step: "exit" }],
+          sitePages: true,
+        }),
+        pages: {},
+        actors: [],
+        previewItems: [],
+      } as never);
+      expect(study.previewItems.length).toBeGreaterThan(0);
+      expect(study.previewItems.every((item) => item.actor === null)).toBe(true);
+    });
   });
 });

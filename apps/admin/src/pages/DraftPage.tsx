@@ -122,6 +122,7 @@ export function useDraftEdits(
           | "appealAnswer"
           | "contextNote"
           | "story"
+          | "previewItem"
           | "chat";
         fields: object;
       }) => send("POST", base, body),

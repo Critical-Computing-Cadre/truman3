@@ -26,7 +26,11 @@ async function signIn(email: string, password: string) {
   return (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 }
 
-async function lab() {
+/**
+ * A team with a launched study. With `sitePages`, the study has site pages on, a thank-you step
+ * after the feed for the debrief, and Cy in the cast, who has nothing of their own.
+ */
+async function lab({ sitePages = false } = {}) {
   const id = randomUUID().slice(0, 8);
   const slug = `lab-${id}`;
   const { teamId, password } = await setUpTeam(database.db, {
@@ -50,9 +54,9 @@ conditions:
   assignment: { method: blocked, blockSize: 2 }
   arms: [{ key: a }, { key: b }]
 media: { baseUrl: "https://cdn.example.com/m" }
-flow: [{ step: feed }]
+${sitePages ? "sitePages: true\nflow: [{ step: feed }, { step: exit }]" : "flow: [{ step: feed }]"}
 `,
-    "actors.csv": "username,name,bio,pictures\nann,Ann,Ann's bio,b=ann-b.jpg\nbob,Bob,,\n",
+    "actors.csv": `username,name,bio,pictures\nann,Ann,Ann's bio,b=ann-b.jpg\nbob,Bob,,\n${sitePages ? "cy,Cy,,\n" : ""}`,
     "labels.csv": [
       "on,target,actor,time,label,by,ask",
       'post,for-a,ann,-0:20,Flagged,hidden,"Do you agree with this flag?"',
@@ -412,6 +416,120 @@ describe("adding and removing", () => {
     const response = await call(team.cookie, "DELETE", `/admin/drafts/${draftId}/items/${actorId}`);
 
     expect(response.status).toBe(409);
+  });
+});
+
+describe("a preview page's items", () => {
+  it("adds, changes, removes and saves them, with the seller by item ID", async () => {
+    const team = await lab();
+    const { draftId } = await open(team);
+    const before = await preview(team, draftId);
+    const actorId = before.items[findPost(before.posts, "only a").id]?.actorId;
+    const itemsOf = async () => {
+      const response = await call(team.cookie, "GET", `/admin/drafts/${draftId}`);
+      return ((await response.json()) as { previewItems: Record<string, unknown>[] }).previewItems;
+    };
+
+    const added = await call(team.cookie, "POST", `/admin/drafts/${draftId}/items`, {
+      kind: "previewItem",
+      fields: { page: "marketplace", title: "Blue bike", emoji: "🚲", actorId, conditions: ["b"] },
+    });
+    expect(added.status).toBe(200);
+    const { id } = (await added.json()) as { id: string };
+    expect(await itemsOf()).toEqual([
+      {
+        id,
+        page: "marketplace",
+        ref: expect.stringMatching(/^item-/),
+        title: "Blue bike",
+        subtitle: null,
+        badge: null,
+        picture: null,
+        pictureUrl: null,
+        emoji: "🚲",
+        detail: null,
+        actorId,
+        conditions: ["b"],
+      },
+    ]);
+
+    expect((await edit(team, draftId, id, { subtitle: "Lightly used", badge: "$40" })).status).toBe(
+      200,
+    );
+    expect((await edit(team, draftId, id, { badge: null })).status).toBe(200);
+    expect(await itemsOf()).toEqual([
+      expect.objectContaining({ subtitle: "Lightly used", badge: null }),
+    ]);
+    // An item with no title isn't one.
+    expect((await edit(team, draftId, id, { title: null })).status).toBe(400);
+
+    const lamp = await call(team.cookie, "POST", `/admin/drafts/${draftId}/items`, {
+      kind: "previewItem",
+      fields: { page: "marketplace", title: "Lamp", emoji: "💡" },
+    });
+    const { id: lampId } = (await lamp.json()) as { id: string };
+    const removed = await call(team.cookie, "DELETE", `/admin/drafts/${draftId}/items/${lampId}`);
+    expect(await removed.json()).toEqual({ deleted: 1 });
+
+    const saved = await call(team.cookie, "POST", `/admin/drafts/${draftId}/freeze`);
+    expect(saved.status).toBe(200);
+    const [frozen] = await database.db
+      .select({ previewItems: schema.studyVersions.previewItems })
+      .from(schema.studyDrafts)
+      .innerJoin(
+        schema.studyVersions,
+        eq(schema.studyVersions.id, schema.studyDrafts.frozenVersionId),
+      )
+      .where(eq(schema.studyDrafts.id, draftId));
+    expect(frozen?.previewItems).toEqual([
+      expect.objectContaining({ page: "marketplace", title: "Blue bike", actor: "bob" }),
+    ]);
+  });
+});
+
+describe("a draft from a version with site pages on", () => {
+  const frozenItems = async (draftId: string) => {
+    const [frozen] = await database.db
+      .select({ previewItems: schema.studyVersions.previewItems })
+      .from(schema.studyDrafts)
+      .innerJoin(
+        schema.studyVersions,
+        eq(schema.studyVersions.id, schema.studyDrafts.frozenVersionId),
+      )
+      .where(eq(schema.studyDrafts.id, draftId));
+    return frozen?.previewItems as { page: string; ref: string; actor: string | null }[];
+  };
+
+  it("removes someone the copied default items are by, who has nothing of their own", async () => {
+    const team = await lab({ sitePages: true });
+    const { draftId } = await open(team);
+    const info = (await (await call(team.cookie, "GET", `/admin/drafts/${draftId}`)).json()) as {
+      actors: { id: string; username: string }[];
+    };
+    const cy = info.actors.find(({ username }) => username === "cy");
+
+    const response = await call(team.cookie, "DELETE", `/admin/drafts/${draftId}/items/${cy?.id}`);
+
+    expect(response.status).toBe(200);
+    const saved = await call(team.cookie, "POST", `/admin/drafts/${draftId}/freeze`);
+    expect(saved.status).toBe(200);
+    // The defaults are worked out again, by the cast as it is now, twelve on each page.
+    const marketplace = (await frozenItems(draftId)).filter((item) => item.page === "marketplace");
+    expect(marketplace.map(({ ref }) => ref)).toEqual(
+      Array.from({ length: 12 }, (_, index) => `default-${index + 1}`),
+    );
+    expect(marketplace.map(({ actor }) => actor)).toEqual(
+      Array.from({ length: 12 }, (_, index) => (index % 2 === 0 ? "ann" : "bob")),
+    );
+  });
+
+  it("saving it with nothing changed gives the same version", async () => {
+    const team = await lab({ sitePages: true });
+    const { draftId } = await open(team);
+
+    const response = await call(team.cookie, "POST", `/admin/drafts/${draftId}/freeze`);
+
+    expect(await response.json()).toEqual({ status: "unchanged", version: 1 });
   });
 });
 

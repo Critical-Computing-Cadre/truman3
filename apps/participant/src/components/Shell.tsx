@@ -431,6 +431,7 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
     sitePage: flow.site.pages
       ? {
           keys: new Set(flow.site.pages.map(({ key }) => key)),
+          hidden: new Set(flow.site.hiddenPages),
           render: (page, from, className, children) => (
             <Link to="/site/$page" params={{ page }} search={{ from }} className={className}>
               {children}

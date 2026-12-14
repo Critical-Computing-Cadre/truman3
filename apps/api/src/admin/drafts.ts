@@ -41,6 +41,7 @@ import {
   moveItem,
   openDraft,
   type PostData,
+  type PreviewItemData,
   type Provenance,
   pageKeyOf,
   pageSection,
@@ -395,6 +396,15 @@ const fieldsSchema = z.strictObject({
   accent: z.string().regex(ACCENT_PATTERN).nullable().optional(),
   /** Part of a space's address. */
   key: z.string().trim().min(1).max(100).optional(),
+  // For a preview page's item, as well as title, badge, picture, actorId and conditions above.
+  /** The preview page it's on, such as marketplace. */
+  page: z.string().trim().min(1).max(100).optional(),
+  /** The line under its title. Null takes it away. */
+  subtitle: z.string().trim().min(1).max(40).nullable().optional(),
+  /** Shown on its tile when it has no picture. Null takes it away. */
+  emoji: z.string().trim().min(1).max(32).nullable().optional(),
+  /** What its own view says. Null takes it away. */
+  detail: z.string().trim().min(1).max(600).nullable().optional(),
 });
 
 const uploadRoute = createRoute({
@@ -542,6 +552,7 @@ const createItemRoute = createRoute({
           "appealAnswer",
           "contextNote",
           "story",
+          "previewItem",
           "chat",
         ]),
         fields: fieldsSchema,
@@ -963,6 +974,25 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
               reason: data.reason ?? "",
               showsWho: data.showsWho,
               ask: data.ask ?? "",
+              conditions: data.conditions,
+            };
+          }),
+        previewItems: items
+          .filter((item) => item.kind === "previewItem")
+          .map((item) => {
+            const data = item.data as PreviewItemData;
+            return {
+              id: item.id,
+              page: data.page,
+              ref: data.ref,
+              title: data.title,
+              subtitle: data.subtitle ?? null,
+              badge: data.badge ?? null,
+              picture: data.picture ?? null,
+              pictureUrl: data.picture ? mediaUrl(data.picture, mediaPublicUrl) : null,
+              emoji: data.emoji ?? null,
+              detail: data.detail ?? null,
+              actorId: data.actorId ?? null,
               conditions: data.conditions,
             };
           }),

@@ -1,5 +1,7 @@
 import {
+  isPreviewPageKey,
   parseSitePageFile,
+  readPreviewPageFile,
   readSettingsPageFile,
   readSitePageFile,
   type StudySettings,
@@ -67,6 +69,14 @@ const settingsPageTextSchema = pageTextSchema.superRefine((text, context) => {
   }
 });
 
+/** A preview page is a YAML file too, read with its own schema. */
+const previewPageTextSchema = pageTextSchema.superRefine((text, context) => {
+  const result = readPreviewPageFile(text);
+  if ("error" in result) {
+    context.addIssue({ code: "custom", message: result.error });
+  }
+});
+
 /**
  * A site page can also be saved as null, which takes it out of the draft, so the catalog's
  * default is copied in again at the next save. Other pages can't: a flow step may need one.
@@ -74,6 +84,10 @@ const settingsPageTextSchema = pageTextSchema.superRefine((text, context) => {
 export const pageValueSchema = (key: string) => {
   if (!key.startsWith("site-pages/")) return pageTextSchema;
   const parsed = parseSitePageFile(key);
+  // Which kind a `.yaml` is comes from its key.
+  if (parsed?.ext === "yaml" && isPreviewPageKey(parsed.key)) {
+    return previewPageTextSchema.nullable();
+  }
   if (parsed?.ext === "yaml") return settingsPageTextSchema.nullable();
   if (parsed?.key === "debrief") return debriefTextSchema.nullable();
   return sitePageTextSchema.nullable();
