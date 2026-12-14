@@ -1,6 +1,7 @@
 import type { FeedPost } from "@truman3/core";
 import { type ReactNode, useContext, useState } from "react";
 import { Avatar } from "../Avatar.tsx";
+import { SitePagesAdLabel } from "../features/ad-why.tsx";
 import { ReplyButton } from "../features/comments.tsx";
 import { FlaggedPostCover, PostFlagButton } from "../features/flagging.tsx";
 import { PostLikeButton } from "../features/likes.tsx";
@@ -123,6 +124,7 @@ function VideoCard({
           <p className="text-sm text-stone-600">
             <Seen post={post} />
           </p>
+          <SitePagesAdLabel post={post} />
           {renderBody && <div className="mt-1 text-sm">{renderBody(post.id, post.body)}</div>}
           <RemovedNote item={post} actions={actions} className="mt-1" />
           {renderNote && <div className="pt-1 empty:hidden">{renderNote(post.id)}</div>}
@@ -216,6 +218,7 @@ function WatchPage({
           </div>
         )}
         <RemovedNote item={post} actions={actions} />
+        <SitePagesAdLabel post={post} />
         <section aria-label="Description" className="rounded-xl bg-stone-100 p-3 text-sm">
           <p className="font-semibold">
             <Seen post={post} />

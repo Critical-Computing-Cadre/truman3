@@ -16,6 +16,13 @@ export {
 } from "./chrome.tsx";
 export { FeedPostView } from "./FeedPostView.tsx";
 export {
+  AdLabel,
+  type AdWhy,
+  AdWhyContext,
+  AdWhySheet,
+  type AdWhyTarget,
+} from "./features/ad-why.tsx";
+export {
   type CommunityVote,
   CommunityVotes,
   Mandate,

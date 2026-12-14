@@ -25,6 +25,7 @@ import { type FlowState, get, meQuery, post } from "../api.ts";
 import { newId } from "../ids.ts";
 import { useLive } from "../live.ts";
 import { flushTracking, track } from "../tracking.ts";
+import { AdWhyProvider } from "./AdWhyProvider.tsx";
 import { NewPostDialog } from "./NewPostDialog.tsx";
 
 const POLL_EVERY_MS = 30_000;
@@ -493,9 +494,11 @@ export function Shell({ flow, onAdvanced }: { flow: FlowState; onAdvanced: () =>
                   <WarningNotice warning={warning} onAcknowledge={(id) => acknowledge.mutate(id)} />
                 </div>
               ))}
-              <TextLinksContext.Provider value={TEXT_LINKS}>
-                <Outlet />
-              </TextLinksContext.Provider>
+              <AdWhyProvider flow={flow}>
+                <TextLinksContext.Provider value={TEXT_LINKS}>
+                  <Outlet />
+                </TextLinksContext.Provider>
+              </AdWhyProvider>
               {canPost && (
                 <NewPostDialog
                   style={flow.platformStyle}

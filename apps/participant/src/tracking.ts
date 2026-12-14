@@ -7,6 +7,12 @@ const MAX_BATCH = 200;
 
 type ReportedEvent =
   | { type: "page.viewed"; payload: { page: string } }
+  | {
+      type: "ad.why_opened";
+      /** For a post, the content its ad is on. */
+      targetContentId?: string;
+      payload: { ad: string; kind: "post" | "preroll" };
+    }
   | { type: "decor.pressed"; payload: { key: string; label: string; page: string } }
   | PageVisitEvent
   | {

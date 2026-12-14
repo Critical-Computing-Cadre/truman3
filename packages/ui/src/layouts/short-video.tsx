@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Avatar } from "../Avatar.tsx";
+import { SitePagesAdLabel } from "../features/ad-why.tsx";
 import { FlaggedPostCover, PostFlagButton } from "../features/flagging.tsx";
 import { PostLikeButton } from "../features/likes.tsx";
 import { HideButton, SaveButton, ShareButton } from "../features/post-extras.tsx";
@@ -68,6 +69,9 @@ export function ShortVideoPost({
         <p className="pointer-events-auto font-semibold drop-shadow">
           {author("", `@${post.author.username}`)}
         </p>
+        <div className="pointer-events-auto mt-1 empty:hidden">
+          <SitePagesAdLabel post={post} />
+        </div>
         <RemovedNote item={post} actions={actions} className="pointer-events-auto mt-1" />
         {(first || renderBody) && (
           <div className="pointer-events-auto mt-1 text-sm break-words whitespace-pre-wrap drop-shadow">
