@@ -131,6 +131,24 @@ test("a researcher renames a setting for one condition and hides a page", async 
   await expect(comments.getByLabel("Label")).toHaveValue("Comments");
   await expect(comments.getByLabel("Key")).toBeDisabled();
   await comments.getByLabel("Label").fill("Replies to your posts");
+
+  // A new setting, a choice from a list, moved up one; Birthdays removed; and the second group
+  // moved first.
+  const hearAbout = treatmentTab.getByRole("group", { name: "Group What you hear about" });
+  await hearAbout.getByRole("button", { name: "Add a setting to What you hear about" }).click();
+  const added = hearAbout.getByRole("group", { name: /^Setting / }).last();
+  await expect(added.getByLabel("Key")).toBeEnabled();
+  await added.getByLabel("Label").fill("Weekly digest");
+  await added.getByLabel("Kind").selectOption("choice");
+  await expect(added.getByLabel("Starts on")).toBeDisabled();
+  await added.getByLabel("Choices, one on each line").fill("Daily\nWeekly\nNever");
+  await added.getByLabel("Starts on").selectOption("Weekly");
+  await hearAbout.getByRole("button", { name: "Up Weekly digest" }).click();
+  await hearAbout.getByRole("button", { name: "Remove Birthdays" }).click();
+  await treatmentTab.getByRole("button", { name: "Up How you hear about it", exact: true }).click();
+  const groups = treatmentTab.getByRole("group", { name: /^Group / });
+  await expect(groups.first()).toHaveAccessibleName("Group How you hear about it");
+  await expect(groups.nth(1)).toHaveAccessibleName("Group What you hear about");
   await treatmentTab.getByRole("button", { name: "Save changes" }).click();
   await expect(treatmentTab.getByRole("button", { name: "Save changes" })).toHaveCount(0);
   await expect(treatmentTab.getByText("Different in this condition.")).toBeVisible();
@@ -187,6 +205,15 @@ test("a researcher renames a setting for one condition and hides a page", async 
     .getByRole("link", { name: "Notifications" })
     .click();
   await expect(treated.getByRole("switch", { name: "Replies to your posts" })).toBeVisible();
+  await expect(treated.getByRole("heading", { level: 2 })).toHaveText([
+    "How you hear about it",
+    "What you hear about",
+  ]);
+  await expect(treated.getByRole("combobox", { name: "Weekly digest" })).toHaveValue("Weekly");
+  await expect(treated.getByRole("switch", { name: "Birthdays" })).toHaveCount(0);
+  await expect(treated.locator("main")).toContainText(
+    /Friend requests[\s\S]*Weekly digest[\s\S]*Posts in your groups/,
+  );
   await treated.close();
 
   // Someone in control has the old name, and no Display line.
