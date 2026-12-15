@@ -77,8 +77,8 @@ test("a researcher writes why a post's ad is shown, and only an ad has the field
   const ad = page.locator("article").filter({ hasText: "Sweet corn is in" }).first();
   await ad.getByText("Details").first().click();
   const why = ad.getByLabel("Why this ad");
-  await expect(why).toHaveValue(/Aldercreek Market paid/);
-  await why.fill("Aldercreek Market chose to show this to people in your area.");
+  await expect(why).toHaveValue(/Alder Creek Market paid/);
+  await why.fill("Alder Creek Market chose to show this to people in your area.");
   await why.blur();
   await expect(why).toHaveValue(/chose to show this/);
   await page.screenshot({ path: testInfo.outputPath("builder-post.png"), fullPage: true });
@@ -93,7 +93,7 @@ test("a researcher writes why a post's ad is shown, and only an ad has the field
   await expect(ad.getByLabel("Why this ad")).toHaveValue("");
   await ad
     .getByLabel("Why this ad")
-    .fill("Aldercreek Market chose to show this to people in your area.");
+    .fill("Alder Creek Market chose to show this to people in your area.");
   await ad.getByLabel("Why this ad").blur();
 
   const participant = await saveAndTry(page, title);
@@ -101,7 +101,9 @@ test("a researcher writes why a post's ad is shown, and only an ad has the field
   await sponsored.scrollIntoViewIfNeeded();
   await participant.getByRole("button", { name: "Sponsored" }).first().click();
   const sheet = participant.getByRole("dialog", { name: "Why am I seeing this ad?" });
-  await expect(sheet).toContainText("Aldercreek Market chose to show this to people in your area.");
+  await expect(sheet).toContainText(
+    "Alder Creek Market chose to show this to people in your area.",
+  );
   await participant.close();
 });
 
