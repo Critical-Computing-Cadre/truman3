@@ -73,11 +73,11 @@ A platform is built from features that a study turns on or off, for everyone or 
 | Captions on videos, as WebVTT files                                                                                                              | Production | 101                |
 | Captions on pre-roll ads                                                                                                                         | Production | 101                |
 | Comments folded below a score the study sets, with a Show button                                                                                 | Production | 119                |
-| Search: the box finds posts, people, and communities a participant could already see, and each search is recorded                                | Staging    | 128                |
-| Written site pages: About, Help and the like open a page the study writes, per condition, or hides                                               | Staging    | 129                |
-| Settings pages like each kind of site's: switches and choices that are remembered and recorded and change nothing, with a debrief                | Staging    | 130                |
-| Preview pages: Marketplace, Video, Events and the like open sample items and an item view with buttons that say they aren't open yet             | Staging    | 131                |
-| Why am I seeing this ad: an ad's label opens a sheet, with the study's words or a default, and Ad preferences, a settings page of topic switches | Staging    | 132                |
+| Search: the box finds posts, people, and communities a participant could already see, and each search is recorded                                | Production | 128                |
+| Written site pages: About, Help and the like open a page the study writes, per condition, or hides                                               | Production | 129                |
+| Settings pages like each kind of site's: switches and choices that are remembered and recorded and change nothing, with a debrief                | Production | 130                |
+| Preview pages: Marketplace, Video, Events and the like open sample items and an item view with buttons that say they aren't open yet             | Production | 131                |
+| Why am I seeing this ad: an ad's label opens a sheet, with the study's words or a default, and Ad preferences, a settings page of topic switches | Production | 132                |
 
 ## Building a study
 
