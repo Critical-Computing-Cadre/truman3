@@ -183,6 +183,14 @@ export const eventPayloadSchemas = {
     /** Whether captions were showing when it was reported, for an ad that has them. */
     captionsOn: z.boolean().optional(),
   }),
+  /**
+   * They opened "Why am I seeing this ad?" from an ad's label. For a post, `ad` is its ref (the
+   * event's target is its content id); for a pre-roll, the ad's `id`.
+   */
+  "ad.why_opened": z.strictObject({
+    ad: z.string().max(200),
+    kind: z.enum(["post", "preroll"]),
+  }),
   "video.watched": z.strictObject({
     playedMs: z.number().nonnegative(),
     seconds: z.number().nonnegative(),

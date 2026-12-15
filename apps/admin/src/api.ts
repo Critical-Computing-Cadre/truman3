@@ -544,6 +544,7 @@ export interface DraftItemDetails {
   reposts: number;
   quotes: number;
   ad: string | null;
+  adWhy: string | null;
   hasVideo: boolean;
   /** The post's video, as stored, to change one part of it, such as its captions. */
   video: { key: string; captions?: string; [more: string]: unknown } | null;

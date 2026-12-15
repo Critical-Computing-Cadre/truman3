@@ -290,6 +290,8 @@ const fieldsSchema = z.strictObject({
   quotes: z.number().int().nonnegative().optional(),
   /** Marks it as an ad, with this label. Null makes it an ordinary post. */
   ad: z.string().trim().min(1).max(40).nullable().optional(),
+  /** What an ad's Why am I seeing this ad sheet says, in place of the ad-why page. */
+  adWhy: z.string().trim().min(1).max(500).nullable().optional(),
   /** Whether this video always or never gets a pre-roll ad. Null follows the study (ADR 97). */
   preroll: z.enum(["always", "never"]).nullable().optional(),
   views: z.number().int().nonnegative().optional(),
@@ -741,6 +743,7 @@ function asFeedContent(items: LoadedDraft["items"]): FeedContent[] {
         baseReposts: data.reposts ?? 0,
         baseQuotes: data.quotes ?? 0,
         adLabel: data.ad ?? null,
+        adWhy: data.adWhy ?? null,
         preroll: data.preroll ?? null,
         stream: data.stream ?? null,
         likedByActorId: data.likedById ?? null,
@@ -1294,6 +1297,7 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
         reposts: number;
         quotes: number;
         ad: string | null;
+        adWhy: string | null;
         hasVideo: boolean;
         video: Record<string, unknown> | null;
         preroll: "always" | "never" | null;
@@ -1339,6 +1343,7 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
           reposts: data.reposts ?? 0,
           quotes: data.quotes ?? 0,
           ad: data.ad ?? null,
+          adWhy: data.adWhy ?? null,
           hasVideo: Boolean(data.video),
           video: data.video ?? null,
           preroll: data.preroll ?? null,

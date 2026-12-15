@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { AdLabel, useAdWhy, whyFor } from "./ad-why.tsx";
 import { createWatchMeter, useVideoSound } from "./video.tsx";
 
 /** An ad to play before a video, as the participant app gets it (ADR 97). */
@@ -11,6 +12,8 @@ export interface PrerollAd {
   advertiser: string;
   label: string;
   link: string | null;
+  /** The ad's own "Why am I seeing this ad?" text, with the site's name filled in. */
+  why?: string | null;
 }
 
 /** What happened with one ad, as the `preroll.watched` event records it. */
@@ -57,6 +60,12 @@ export function PrerollPlayer() {
   const [length, setLength] = useState(0);
   const state = useRef({ visited: false, done: false, sent: false });
   const skip = useRef<() => void>(() => {});
+  const adWhy = useAdWhy();
+  // The sheet explaining this ad is open: it waits, and so does its skip countdown.
+  const sheetOpen = Boolean(preroll) && adWhy?.openKey === preroll?.ad.id;
+  // Whether it should be held for the sheet: set while the sheet is open, even before the ad has
+  // started, so an ad that starts while the sheet is open stops straight away.
+  const heldForSheet = useRef(false);
 
   useEffect(() => {
     const element = ref.current;
@@ -83,7 +92,16 @@ export function PrerollPlayer() {
       });
     };
     const listeners: [string, () => void][] = [
-      ["playing", () => meter.playing()],
+      [
+        "playing",
+        () => {
+          if (heldForSheet.current) {
+            element.pause();
+            return;
+          }
+          meter.playing();
+        },
+      ],
       ["pause", () => meter.paused(false)],
       ["timeupdate", () => setAt(element.currentTime)],
       ["loadedmetadata", () => setLength(element.duration)],
@@ -102,7 +120,12 @@ export function PrerollPlayer() {
     }
     meter.sound(!element.muted && element.volume > 0);
     // With sound if the click that opened the page allows it, and without if not.
-    element.play().catch(() => {
+    element.play().catch((error: unknown) => {
+      // Pausing for the sheet while it was still starting is not a reason to try again muted.
+      // Closing the sheet starts it.
+      if (heldForSheet.current && error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
       element.muted = true;
       element.play().catch(() => {});
     });
@@ -129,6 +152,25 @@ export function PrerollPlayer() {
       leave();
     };
   }, [preroll]);
+
+  // Pausing stops the meter too, through the video's own pause event, so playedMs stays true.
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    if (sheetOpen && !state.current.done) {
+      heldForSheet.current = true;
+      if (!element.paused) {
+        element.pause();
+      }
+    } else if (!sheetOpen && heldForSheet.current) {
+      heldForSheet.current = false;
+      if (!state.current.done) {
+        element.play().catch(() => {});
+      }
+    }
+  }, [sheetOpen]);
 
   // Captions follow the participant's choice for every video, since an ad has no controls.
   const shared = useVideoSound();
@@ -176,7 +218,23 @@ export function PrerollPlayer() {
         </button>
       )}
       <p className="absolute top-3 left-3 rounded bg-[#000]/60 px-2 py-1 text-xs font-semibold text-[#fff]">
-        <span className="mr-1 rounded-sm bg-[#facc15] px-1 text-[#000]">{ad.label}</span>
+        <AdLabel
+          label={ad.label}
+          why={whyFor(adWhy, ad.why)}
+          advertiser={ad.advertiser}
+          className="mr-1 rounded-sm bg-[#facc15] px-1 text-[#000]"
+          onOpen={() => {
+            const text = whyFor(adWhy, ad.why);
+            if (text !== null) {
+              adWhy?.open({
+                key: ad.id,
+                kind: "preroll",
+                advertiser: ad.advertiser,
+                text,
+              });
+            }
+          }}
+        />
         {length > 0 && clock(length - at)}
       </p>
       <div className="absolute bottom-3 left-3 flex items-center gap-2">

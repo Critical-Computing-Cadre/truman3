@@ -45,6 +45,9 @@ What goes in it is for you and your board. For a Truman study it usually needs t
 - anything aimed at them personally that wasn't real, such as a warning or a removal
 - whether any of the cast's words were written by an AI
 - how to withdraw their data
+- that the settings they could change, such as Notifications or **Ad preferences**, were part of the study and changed nothing. With [site pages](/guide/kinds-of-site#site-pages) on, Truman adds a paragraph that says so, and Ad preferences is in its list of settings pages
+
+**What the default ad explanation says.** With site pages on, an ad's label opens a sheet saying why the ad is shown. Unless you write your own, it says that businesses pay the site to show ads, and that this helps keep it free. It makes no claim about data: it doesn't say the site uses what a participant did to choose ads. If you write one that does, or one that says anything about collecting or sharing data, your board should read it, and it should be true of your study.
 
 People who leave partway never reach a debriefing page inside Truman, so plan how you'll reach them.
 

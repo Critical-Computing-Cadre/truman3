@@ -169,6 +169,26 @@ export function PrerollAds({
                 />
               </label>
             </div>
+            <label className={field}>
+              Why this ad (optional)
+              <textarea
+                maxLength={500}
+                rows={2}
+                value={ad.why ?? ""}
+                placeholder="Empty means the Why am I seeing this ad? page says it"
+                onChange={(event) => {
+                  const { why: _, ...rest } = ad;
+                  setAd(index, event.target.value ? { ...rest, why: event.target.value } : rest);
+                }}
+                // Trimmed as it's left, as a post's is, so spaces alone mean no words of its own.
+                onBlur={(event) => {
+                  const { why: _, ...rest } = ad;
+                  const why = event.target.value.trim();
+                  setAd(index, why ? { ...rest, why } : rest);
+                }}
+                className={input}
+              />
+            </label>
             {conditions.length > 1 && (
               <p className="flex flex-wrap items-center gap-3 text-sm">
                 Plays in:

@@ -88,6 +88,27 @@ describe("draftToDefinition", () => {
     ]);
   });
 
+  it("keeps an ad's why text and a pre-roll ad's, and the checks catch why text with no ad", () => {
+    const withWhy = (data: object) =>
+      ITEMS.map((each) => (each.id === POST ? item(POST, "post", data) : each));
+    const base = ITEMS[2]?.data as object;
+
+    const kept = draftToDefinition(
+      settings,
+      {},
+      withWhy({ ...base, ad: "Sponsored", adWhy: "Why." }),
+    );
+    expect(kept.definition.posts[0]).toMatchObject({ ad: "Sponsored", adWhy: "Why." });
+    expect(validateStudy(kept.definition).filter((issue) => issue.severity === "error")).toEqual(
+      [],
+    );
+
+    const lone = draftToDefinition(settings, {}, withWhy({ ...base, adWhy: "Why." }));
+    expect(validateStudy(lone.definition).some((issue) => issue.message.includes("adWhy"))).toBe(
+      true,
+    );
+  });
+
   it("keeps each post and comment's provenance", () => {
     const { provenance } = draftToDefinition(settings, {}, ITEMS);
 

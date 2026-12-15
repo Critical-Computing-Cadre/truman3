@@ -47,6 +47,7 @@ export const EVENT_CLASSES: Record<EventType, CommonClass | null> = {
   "content.shared": "react",
   "content.viewed": "look",
   "preroll.watched": "look",
+  "ad.why_opened": null,
   "video.watched": "look",
   "actor.followed": "react",
   "actor.unfollowed": "react",

@@ -44,6 +44,7 @@ async function study({
   template = "shortPosts",
   notes = "",
   actors = ACTORS,
+  sitePages = false,
 }: {
   platform?: string;
   feed?: string;
@@ -53,6 +54,7 @@ async function study({
   template?: string;
   notes?: string;
   actors?: string;
+  sitePages?: boolean;
 } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "truman-short-"));
   dirs.push(dir);
@@ -63,6 +65,7 @@ schemaVersion: 1
 slug: ${slug}
 title: Short
 site: { name: Demo }
+${sitePages ? "sitePages: true" : ""}
 length: { days: 5 }
 entry: { idParam: PID, idLabel: ID, source: test }
 conditions:
@@ -694,6 +697,43 @@ ad2,Buy that,ann,Promoted,-4:00
       columns: true,
     }) as Record<string, string>[];
     expect(content.find(({ source_ref }) => source_ref === "ad2")?.ad).toBe("Promoted");
+  });
+
+  it("exports an ad's own why text, and the codebook explains it and ad.why_opened", async () => {
+    const { slug } = await study({
+      posts:
+        "id,body,actor,ad,adWhy,time\nad1,Buy this,ann,yes,Zephyr paid {site} to show this.,-5:00\nad2,Buy that,ann,Promoted,,-4:00\n",
+      // Sheets open only where the study has site pages, and so the ad-why page, on.
+      sitePages: true,
+    });
+    // The event is in the export, so the codebook explains it.
+    const cookie = await join(slug);
+    const ad = (await list(cookie)).find((post) => post.ad);
+    expect(ad).toBeDefined();
+    const sent = await call(cookie, "POST", "/events", {
+      events: [
+        {
+          ...meta(),
+          type: "ad.why_opened",
+          payload: { ad: "ad1", kind: "post" },
+          targetContentId: ad?.id,
+        },
+      ],
+    });
+    expect(await sent.json()).toEqual({ recorded: 1 });
+    const folder = mkdtempSync(path.join(tmpdir(), "truman-ad-why-export-"));
+    dirs.push(folder);
+    await exportStudy(database.db, slug, folder);
+    const content = parse(readFileSync(path.join(folder, "content.csv"), "utf8"), {
+      columns: true,
+    }) as Record<string, string>[];
+    expect(content.find(({ source_ref }) => source_ref === "ad1")?.ad_why).toBe(
+      "Zephyr paid {site} to show this.",
+    );
+    expect(content.find(({ source_ref }) => source_ref === "ad2")?.ad_why).toBe("");
+    const codebook = readFileSync(path.join(folder, "codebook.md"), "utf8");
+    expect(codebook).toContain("| ad_why |");
+    expect(codebook).toContain("- `ad.why_opened`:");
   });
 });
 

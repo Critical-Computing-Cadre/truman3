@@ -321,21 +321,29 @@ A saved version keeps the pages it was saved with. Participants see them once a 
 
 With site pages on, the participant's settings page is laid out as your kind of site lays out its own, with a line for each of its settings pages. Under the lines that open real pages, such as Edit profile and the rules, come these:
 
-| Kind           | The settings page is called | Its settings pages                                                                    |
-| -------------- | --------------------------- | ------------------------------------------------------------------------------------- |
-| Classic        | Settings & privacy          | Audience, Your activity, Notifications, Display, Language                             |
-| Short posts    | Settings                    | Your account, Privacy and safety, Notifications, Accessibility, display and languages |
-| Photo          | Settings and activity       | Account privacy, Close friends, Hidden words, Notifications                           |
-| Forum          | Settings                    | Your account, Feed preferences, Notifications, Privacy and safety                     |
-| Live stream    | Settings                    | Your account, Notifications, Privacy and safety, Chat                                 |
-| Short video    | Settings and privacy        | Your account, Account privacy, Notifications, Content preferences, Display            |
-| Video platform | Settings                    | Your account, Notifications, Playback, Privacy and safety                             |
+| Kind           | The settings page is called | Its settings pages                                                                                    |
+| -------------- | --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Classic        | Settings & privacy          | Audience, Your activity, Ad preferences, Notifications, Display, Language                             |
+| Short posts    | Settings                    | Your account, Privacy and safety, Notifications, Accessibility, display and languages, Ad preferences |
+| Photo          | Settings and activity       | Account privacy, Close friends, Hidden words, Notifications, Ad preferences                           |
+| Forum          | Settings                    | Your account, Feed preferences, Notifications, Privacy and safety, Ad preferences                     |
+| Live stream    | Settings                    | Your account, Notifications, Privacy and safety, Chat                                                 |
+| Short video    | Settings and privacy        | Your account, Account privacy, Notifications, Content preferences, Display, Ad preferences            |
+| Video platform | Settings                    | Your account, Notifications, Playback, Privacy and safety, Ad preferences                             |
 
 Each has switches and choices, made up and generic, and none says anything about data. **A participant's choice is remembered and shown when they come back, and changes nothing else on the site.** Each change is recorded as `site_page.setting_changed`, and the export's `site_settings.csv` lists every participant's final settings. See [Your data](/guide/data).
 
 In the builder, they're under **Settings** on the **Site pages** page. You can change a page's groups, switches and choices for every condition or one, hide it, or go back to the default. A setting's key can't be changed once it's saved, because choices are remembered by key. With menus and small print for show off in a condition, it has no settings pages.
 
 **The debrief.** A participant who turned a setting off should learn that it did nothing. So Truman adds a paragraph: "Some settings on {site}, such as {settings}, were part of the study and didn't change anything on the site, for you or anyone else." `{settings}` is the names of the settings pages they had. It's shown at the end of the last page of text after the feed, or else in the exit message. An exit that sends people to your survey doesn't show a message, so then you need a page after the feed, or to say where your survey tells them, in **Where your survey tells them instead** under **Debrief**. Until then, the draft can't be saved as a version. You can reword the paragraph, for every condition or one, but not hide it. See [Consent, surveys, and debriefing](/guide/flow#debriefing).
+
+#### Ads: why am I seeing this ad
+
+With site pages on, an ad's label ("Sponsored", or what you called it) is a button with a small ⓘ. It opens a sheet that names who the ad is from, says why it's shown, and links to **Ad preferences**. A pre-roll ad's label does the same, and the ad and its skip countdown wait until the sheet is closed. Every kind of site has it except Live stream, which has no posts or pre-roll ads. Video platform and Short video, which never drew a post's ad label before, draw it now, with site pages on, in a version saved since this came in. A study already running keeps its look until you save a new version.
+
+The default explanation is "Businesses pay {site} to show ads, and that helps keep {site} free. You can choose topics you'd like to see fewer ads about in Ad preferences." It says nothing about data. Rewrite it under **Written pages** on the **Site pages** page, for every condition or one, or hide it in a condition to have no explanation there. An ad can have words of its own: **Why this ad** in a post's details, an `adWhy` column in `posts.csv`, or **Why this ad (optional)** under a pre-roll ad in **Settings**. The ad's words replace the page's, but hiding the page still removes the button.
+
+**Ad preferences** is a settings page with eight switches for topics, such as "Food and drink" and "Travel", all on. It shows in a condition only where ads can: with the **Ads** feature on, or with pre-roll ads. It changes nothing on the site, and is recorded and exported like other settings pages, and listed in the debrief. If you hide Ad preferences in a condition, reword `ad-why` there too, since the default text tells people to go to Ad preferences: the sheet leaves its link out, but the words still name it. Each time the sheet opens, `ad.why_opened` is recorded. See [Your data](/guide/data).
 
 #### Preview pages
 

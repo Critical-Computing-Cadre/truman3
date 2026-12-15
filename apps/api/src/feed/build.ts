@@ -14,6 +14,7 @@ import {
   type Flair,
   featureOn,
   featuresFor,
+  fillAdWhy,
   hasHashtag,
   isFolded,
   layoutFor,
@@ -69,6 +70,7 @@ export type FeedContent = Pick<
   | "baseReposts"
   | "baseQuotes"
   | "adLabel"
+  | "adWhy"
   | "preroll"
   | "likedByActorId"
   | "place"
@@ -866,9 +868,12 @@ export async function shapeFeedPosts({
   contextNotes = new Map(),
   viewedContentIds = new Set(),
   conditionKey,
+  siteName,
 }: {
   loadAuthors: (ids: string[]) => Promise<ReadonlyMap<string, FeedActor>>;
   mediaPublicUrl: string;
+  /** The site's name, for an ad's "Why am I seeing this ad?" text. */
+  siteName: string;
   /** The condition it's shown in, which can change pictures. */
   conditionKey: string;
   feed: AssembledFeed;
@@ -1171,7 +1176,12 @@ export async function shapeFeedPosts({
     const note = contextNotes.get(item.id);
     const passing = {
       ...repostedBy,
-      ...(item.adLabel && features.ads ? { ad: item.adLabel } : {}),
+      ...(item.adLabel && features.ads
+        ? {
+            ad: item.adLabel,
+            ...(item.adWhy ? { adWhy: fillAdWhy(item.adWhy, siteName) } : {}),
+          }
+        : {}),
       ...(item.preroll ? { preroll: item.preroll } : {}),
       ...(item.likedByActorId && features.likes && authorById.has(item.likedByActorId)
         ? {
@@ -1705,6 +1715,7 @@ export async function buildFeedAndCount(
   const shaped = await shapeFeedPosts({
     loadAuthors: (ids) => loadAuthors(db, ids),
     mediaPublicUrl,
+    siteName: context.settings.site.name,
     conditionKey: context.conditionKey,
     feed,
     rows,

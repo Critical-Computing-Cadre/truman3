@@ -614,7 +614,17 @@ function openedFrom(layout: LayoutKey, key: string, hidden: string[]) {
         `${item.label} (${item.where}${hidden.includes(item.key) ? ", which your study hides" : ""})`,
     );
   // Every settings page has a line for the cover story.
-  return key === "about" ? [...from, "the About line (Settings page)"] : from;
+  if (key === "about") {
+    return [...from, "the About line (Settings page)"];
+  }
+  // Nothing in a layout's menu opens these: an ad's label does, and Ad preferences is a setting.
+  if (key === "ad-why") {
+    return [...from, "The label on every ad"];
+  }
+  if (key === "ad-preferences") {
+    return [...from, "Settings, and the label's sheet"];
+  }
+  return from;
 }
 
 export function SitePagesPage() {

@@ -309,6 +309,7 @@ platform:
           label: "Ad",
           link: "https://example.com/c",
           seconds: expect.closeTo(2, 1),
+          why: null,
         },
         expect.objectContaining({
           id: "phone",

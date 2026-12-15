@@ -81,6 +81,32 @@ debriefInSurvey: Qualtrics, last page
 
 Then Truman leaves its paragraph out. A study with settings to change, no page step after the feed, an exit that redirects, and no `debriefInSurvey` can't be saved as a version: `pnpm study validate` reports it as an error.
 
+## Ads: why am I seeing this ad, and Ad preferences
+
+With `sitePages: true`, an ad's label ("Sponsored", or the label you gave it) is a button on every kind of site except Live stream. It opens a sheet that says who the ad is from, why it's shown, and links to Ad preferences (ADR 132). On Video platform, the label of a pre-roll ad does the same, and the ad waits while the sheet is open. Video platform and Short video draw a post's ad label only with `sitePages` on, and only in a version saved since this came in: a study that was already running keeps the look its participants started with until you save a new version.
+
+- **`ad-why`** is a written page, `site-pages/ad-why.md`, with the explanation. Without a file, it reads: "Businesses pay {site} to show ads, and that helps keep {site} free. You can choose topics you'd like to see fewer ads about in Ad preferences." It says nothing about data, and the page is copied into the version when you save it. It follows the rules for written pages above: `site-pages/ad-why.treatment.md` for one condition, and `hide: true` takes the label's button away in that condition, even for an ad with words of its own.
+- **`adWhy`** is a column in `posts.csv`, for a post that has an `ad`, 1 to 500 characters. It's used for that ad in place of the page. A post with an `adWhy` and no `ad` is an error.
+- **`why`** is the same for a pre-roll ad in `study.yaml`, beside `advertiser` and `label`:
+
+```yaml
+platform:
+  prerolls:
+    ads:
+      - id: phone
+        video: ad-phone.mp4
+        advertiser: Zephyr Talk
+        label: Sponsored
+        why: Zephyr Talk paid to show this ad before videos on {site}.
+```
+
+- **`ad-preferences`** is a settings page (see above): one group, "Topics", with eight switches, all on, made up and generic. Edit it as any settings page, or hide it, and the sheet then has no link to it. It's on every kind of site except Live stream, and only in a condition with ads: the `ads` feature on, or pre-roll ads. Its choices change nothing on the site, and are recorded and exported like other settings.
+- **`{site}`** is filled in with the site's name in `ad-why`, `adWhy` and `why`.
+
+In the builder, a post's details have **Why this ad**, shown once the post has an **Ad label**, and each pre-roll ad in Settings has **Why this ad (optional)**. Site pages lists `ad-why` and Ad preferences with the rest. Opening the sheet is recorded as `ad.why_opened`.
+
+If your condition's ads should have no explanation, hide `ad-why` there. If you hide Ad preferences in a condition but keep `ad-why`, reword `ad-why` for it (`site-pages/ad-why.<condition>.md`), since the default text sends people to Ad preferences. If the default doesn't fit your study, write your own, and don't say how ads are chosen unless that's what the study does: your IRB should read it.
+
 ## Preview pages
 
 With `sitePages: true`, Marketplace, Video, Reels, Events, Shop and the other controls a site only shows for look open a preview page instead of a notice (ADR 131): a banner, sample items, and an item view with buttons that say it isn't open yet. Nothing on one works. There are eleven: `marketplace`, `shop`, `video`, `reels`, `browse`, `esports`, `music`, `live`, `shorts`, `events` and `lists`. Which a kind of site has depends on the controls it draws; ADR 131 has the table. Each page's look is fixed: Marketplace and Shop are cards, Events and Lists a list, the rest thumbnails. You change the words, the items and the buttons, not the look.

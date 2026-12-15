@@ -267,6 +267,7 @@ async function itemsOfVersion(
                   ...(item.baseReposts ? { reposts: item.baseReposts } : {}),
                   ...(item.baseQuotes ? { quotes: item.baseQuotes } : {}),
                   ...optional("ad", item.adLabel),
+                  ...optional("adWhy", item.adWhy),
                   ...optional("preroll", item.preroll),
                   ...optional("stream", item.stream),
                   ...(item.likedByActorId ? { likedById: asId(item.likedByActorId) } : {}),

@@ -707,6 +707,8 @@ export const content = pgTable(
     closeFriends: boolean("close_friends").notNull().default(false),
     /** Marks it as an ad, with this label. */
     adLabel: text("ad_label"),
+    /** For an ad, the text its "Why am I seeing this ad?" sheet shows, in place of the ad-why page. */
+    adWhy: text("ad_why"),
     /** Whether this video always or never has a pre-roll ad, whatever the study says (ADR 97). */
     preroll: text().$type<"always" | "never">(),
     /** Makes a post a stream on a live stream site: its visit, where it starts, its viewers (ADR 112). */

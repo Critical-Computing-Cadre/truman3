@@ -90,6 +90,7 @@ export const itemDataSchemas = {
     reposts: z.number().int().nonnegative().optional(),
     quotes: z.number().int().nonnegative().optional(),
     ad: z.string().min(1).max(40).optional(),
+    adWhy: z.string().min(1).max(500).optional(),
     preroll: z.enum(["always", "never"]).optional(),
     /** Makes it a stream on a live stream site (ADR 112). */
     stream: streamSchema.optional(),
