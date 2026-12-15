@@ -1,6 +1,6 @@
 # What Truman 3 does
 
-An inventory of what's in this repository, as of **2026-12-04**, release 3.0.0-beta.3. Each line comes from the code, the decision records in [`docs/adr`](docs/adr), and merged pull requests. Nothing here is planned work described as done.
+An inventory of what's in this repository, as of **2026-12-15**, release 3.0.0-beta.4. Each line comes from the code, the decision records in [`docs/adr`](docs/adr), and merged pull requests. Nothing here is planned work described as done.
 
 **Status** says where it runs today:
 
@@ -50,53 +50,54 @@ Each template has a light and a dark look (ADR 40, 76), and works on phones and 
 
 A platform is built from features that a study turns on or off, for everyone or for one condition (ADR 18). There are 60 today. They include:
 
-| Feature                                                                                                                                          | Status              | ADR                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | ------------------ |
-| Posts with text, pictures, links, and several attachments                                                                                        | Production          | 24                 |
-| Comments and replies, as a tree that can show flat                                                                                               | Production          | 20                 |
-| Likes, and votes up and down beside them                                                                                                         | Production          | 22                 |
-| Spaces (communities), and several feeds: home, following, and a space's own                                                                      | Production          | 26                 |
-| Polls, flair, and crossposting                                                                                                                   | Production          | 30                 |
-| Reposts, quotes, hashtags, trending, and labeled ads in the feed                                                                                 | Production          | 37, 38             |
-| Context notes and labels on posts, such as a misinformation label                                                                                | Production          | 38, 46             |
-| Chat beside a stream: scripted lines at their moment, a participant's own lines, hearts, and viewer counts                                       | Production          | 113                |
-| Moderation in chat: removed lines, timeouts, a pinned line, and slow mode                                                                        | Production          | 114                |
-| On a phone: bars that hide while scrolling, a reply box at the bottom, an inbox tab, and a settings page                                         | Production          | 104, 105, 106, 107 |
-| Stories, highlights, close friends, places, and tagging                                                                                          | Production          | 39, 41, 42, 47     |
-| Profiles with headers, banners, follower counts, and a replies tab                                                                               | Production          | 43, 49             |
-| Following, muting a thread, blocking, and reporting                                                                                              | Production          | 34, 43             |
-| Direct messages between a participant and the cast                                                                                               | Production          | 61                 |
-| Notifications                                                                                                                                    | Production          | 18                 |
-| An "are you sure?" prompt before posting, set off by rules a study writes                                                                        | Production          | 36, 42             |
-| Video on posts: H.264, up to 10 minutes and 200 MB, with a poster                                                                                | Production          | 94                 |
-| Pre-roll ads on videos: how often, when they can be skipped, and which ads                                                                       | Production          | 97                 |
-| Captions on videos, as WebVTT files                                                                                                              | Production          | 101                |
-| Captions on pre-roll ads                                                                                                                         | Production          | 101                |
-| Comments folded below a score the study sets, with a Show button                                                                                 | Production          | 119                |
-| Search: the box finds posts, people, and communities a participant could already see, and each search is recorded                                | Built, not released | 128                |
-| Written site pages: About, Help and the like open a page the study writes, per condition, or hides                                               | Built, not released | 129                |
-| Settings pages like each kind of site's: switches and choices that are remembered and recorded and change nothing, with a debrief                | Built, not released | 130                |
-| Preview pages: Marketplace, Video, Events and the like open sample items and an item view with buttons that say they aren't open yet             | Built, not released | 131                |
-| Why am I seeing this ad: an ad's label opens a sheet, with the study's words or a default, and Ad preferences, a settings page of topic switches | Built, not released | 132                |
+| Feature                                                                                                                                          | Status     | ADR                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------------------ |
+| Posts with text, pictures, links, and several attachments                                                                                        | Production | 24                 |
+| Comments and replies, as a tree that can show flat                                                                                               | Production | 20                 |
+| Likes, and votes up and down beside them                                                                                                         | Production | 22                 |
+| Spaces (communities), and several feeds: home, following, and a space's own                                                                      | Production | 26                 |
+| Polls, flair, and crossposting                                                                                                                   | Production | 30                 |
+| Reposts, quotes, hashtags, trending, and labeled ads in the feed                                                                                 | Production | 37, 38             |
+| Context notes and labels on posts, such as a misinformation label                                                                                | Production | 38, 46             |
+| Chat beside a stream: scripted lines at their moment, a participant's own lines, hearts, and viewer counts                                       | Production | 113                |
+| Moderation in chat: removed lines, timeouts, a pinned line, and slow mode                                                                        | Production | 114                |
+| On a phone: bars that hide while scrolling, a reply box at the bottom, an inbox tab, and a settings page                                         | Production | 104, 105, 106, 107 |
+| Stories, highlights, close friends, places, and tagging                                                                                          | Production | 39, 41, 42, 47     |
+| Profiles with headers, banners, follower counts, and a replies tab                                                                               | Production | 43, 49             |
+| Following, muting a thread, blocking, and reporting                                                                                              | Production | 34, 43             |
+| Direct messages between a participant and the cast                                                                                               | Production | 61                 |
+| Notifications                                                                                                                                    | Production | 18                 |
+| An "are you sure?" prompt before posting, set off by rules a study writes                                                                        | Production | 36, 42             |
+| Video on posts: H.264, up to 10 minutes and 200 MB, with a poster                                                                                | Production | 94                 |
+| Pre-roll ads on videos: how often, when they can be skipped, and which ads                                                                       | Production | 97                 |
+| Captions on videos, as WebVTT files                                                                                                              | Production | 101                |
+| Captions on pre-roll ads                                                                                                                         | Production | 101                |
+| Comments folded below a score the study sets, with a Show button                                                                                 | Production | 119                |
+| Search: the box finds posts, people, and communities a participant could already see, and each search is recorded                                | Staging    | 128                |
+| Written site pages: About, Help and the like open a page the study writes, per condition, or hides                                               | Staging    | 129                |
+| Settings pages like each kind of site's: switches and choices that are remembered and recorded and change nothing, with a debrief                | Staging    | 130                |
+| Preview pages: Marketplace, Video, Events and the like open sample items and an item view with buttons that say they aren't open yet             | Staging    | 131                |
+| Why am I seeing this ad: an ad's label opens a sheet, with the study's words or a default, and Ad preferences, a settings page of topic switches | Staging    | 132                |
 
 ## Building a study
 
-| Feature                                                                              | Status     | ADR    |
-| ------------------------------------------------------------------------------------ | ---------- | ------ |
-| A study is data, not code: files in a folder, or a draft in the builder              | Production | 5, 10  |
-| A builder in the browser, where posts are edited in the feed they'll appear in       | Production | 12, 14 |
-| Several researchers editing one draft, with who else is there shown                  | Production | 12     |
-| Saving a version freezes it. Launching is a separate step                            | Production | 13     |
-| Choosing a template and its features on one page                                     | Production | 44     |
-| Posts, comments, and the cast from spreadsheets                                      | Production | 45, 48 |
-| Content packs: reusable sets of posts and cast, copied into a study                  | Production | 15, 62 |
-| A cast page for the people participants see, with a picture for each condition       | Production | 11     |
-| Persona cards as a form on the cast page                                             | Production | 52     |
-| Consent, instructions, survey links, and debriefing as steps in a flow               | Production | 9      |
-| A preview of the study as a participant in any condition, at any point in study time | Production | —      |
-| Teams own studies, with owners, editors, and viewers                                 | Production | 11     |
-| Archiving a study, and deleting one that never had real participants                 | Production | 58     |
-| Examples to start from when making a study                                           | Production | 81     |
+| Feature                                                                                    | Status     | ADR    |
+| ------------------------------------------------------------------------------------------ | ---------- | ------ |
+| A study is data, not code: files in a folder, or a draft in the builder                    | Production | 5, 10  |
+| A builder in the browser, where posts are edited in the feed they'll appear in             | Production | 12, 14 |
+| Several researchers editing one draft, with who else is there shown                        | Production | 12     |
+| Saving a version freezes it. Launching is a separate step                                  | Production | 13     |
+| Choosing a template and its features on one page                                           | Production | 44     |
+| Posts, comments, and the cast from spreadsheets                                            | Production | 45, 48 |
+| Content packs: reusable sets of posts and cast, copied into a study                        | Production | 15, 62 |
+| A cast page for the people participants see, with a picture for each condition             | Production | 11     |
+| Persona cards as a form on the cast page                                                   | Production | 52     |
+| Consent, instructions, survey links, and debriefing as steps in a flow                     | Production | 9      |
+| A preview of the study as a participant in any condition, at any point in study time       | Production | —      |
+| Every builder page says which study it's in, where you are, and whether your work is saved | Production | 127    |
+| Teams own studies, with owners, editors, and viewers                                       | Production | 11     |
+| Archiving a study, and deleting one that never had real participants                       | Production | 58     |
+| Examples to start from when making a study                                                 | Production | 81     |
 
 ## Study design
 
@@ -109,6 +110,7 @@ A platform is built from features that a study turns on or off, for everyone or 
 | Decision points for adaptive designs, where what someone does decides their next condition   | Production | 55     |
 | Questions in the feed, asked at a moment a study chooses                                     | Production | 89     |
 | Feed ranking a study sets, kept fast under load                                              | Production | 69     |
+| A shuffled feed can keep posts someone has seen where they were, instead of moving them down | Production | 125    |
 
 ## A cast that acts
 
@@ -175,6 +177,7 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 | Feature                                                                                       | Status     | ADR  |
 | --------------------------------------------------------------------------------------------- | ---------- | ---- |
 | Entry links that carry a recruitment ID, and exit links back to a survey or panel             | Production | 9    |
+| A message on the thank-you step, such as what comes after it                                  | Production | —    |
 | Prolific: connect with each researcher's own token, see submissions, approve, and pay bonuses | Production | 17   |
 | Reminders through Prolific's messages                                                         | Production | 90   |
 | Recruiting through CloudResearch Connect, SONA, or any panel that uses links                  | Production | 98   |
@@ -241,14 +244,15 @@ A moderator's decisions are things a study scripts and varies by condition, so m
 
 ## For agents and developers
 
-| Feature                                                                                            | Status     | ADR    |
-| -------------------------------------------------------------------------------------------------- | ---------- | ------ |
-| An HTTP API described with OpenAPI, which is the only path that changes study state                | Production | 3      |
-| Access tokens for a researcher's own tools and agents, limited in what they can reach              | Production | 64     |
-| An MCP server, so an AI agent can build, test, and monitor a study                                 | Production | 64     |
-| A commons grant: a credential for one study, for an outside project that runs its worlds and seats | Production | 110    |
-| A command line: validate, test, simulate, import, launch, convert, export, bundle, and withdraw    | Production | 5      |
-| Run your own with Docker, or on AWS from the CDK code in `infra`                                   | Production | 19, 23 |
+| Feature                                                                                                 | Status     | ADR    |
+| ------------------------------------------------------------------------------------------------------- | ---------- | ------ |
+| An HTTP API described with OpenAPI, which is the only path that changes study state                     | Production | 3      |
+| Access tokens for a researcher's own tools and agents, limited in what they can reach                   | Production | 64     |
+| An MCP server, so an AI agent can build, test, and monitor a study                                      | Production | 64     |
+| A commons grant: a credential for one study, for an outside project that runs its worlds and seats      | Production | 110    |
+| A command line: validate, test, simulate, import, launch, convert, export, bundle, and withdraw         | Production | 5      |
+| Run your own with Docker, or on AWS from the CDK code in `infra`                                        | Production | 19, 23 |
+| A guide for a study that needs what Truman doesn't do: a setting, a contribution, or the lab's own copy | Production | 124    |
 
 ## The phone app
 
@@ -273,7 +277,7 @@ It isn't in the App Store or on Google Play yet. Until it is, participants use a
 | Each release publishes the API's container with a signed statement of where it was built, and a list of every dependency | ADR 109                                                |
 | The API adds copies as people arrive (2 to 4 in production), and alarms watch the database's CPU and connections         | ADR 123                                                |
 | Property tests on logic whose inputs are open-ended, with fast-check                                                     | ADR 118                                                |
-| A decision record for every choice someone might later question: 124 so far                                              | [`docs/adr`](docs/adr)                                 |
+| A decision record for every choice someone might later question: 131 so far                                              | [`docs/adr`](docs/adr)                                 |
 
 ## Not built
 
