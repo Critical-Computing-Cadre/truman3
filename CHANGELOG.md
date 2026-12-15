@@ -2,6 +2,41 @@
 
 What's changed in Truman 3, newest first. Each release's notes are also on [GitHub Releases](https://github.com/Critical-Computing-Cadre/truman3/releases). What Truman 3 does today, in full, is in [FEATURES.md](FEATURES.md).
 
+## 3.0.0-beta.4 (2026-12-15)
+
+Still a beta. Everything merged since 3.0.0-beta.3, pull requests #246 to #265, and the follow-ups to the site pages in #266.
+
+### Site pages: the parts of a site that were only for show
+
+A study turns each of these on with a feature, so a launched study doesn't change.
+
+- **Search** (`search`): the box finds posts, people and communities a participant could already see, in the condition's feed order, with tabs and recent searches. Each search and each result opened is recorded (ADR 128).
+- **Written pages** (`sitePages`): About, Help, Press, Cookies and the like open a page in the site's own look, which a study can rewrite, give a condition its own version of, or hide. Saving a version copies the default pages in. Opening and leaving a page are recorded (ADR 129).
+- **Settings pages** like each kind of site's, such as Notifications, Display and Audience: switches and choices that are remembered and recorded and change nothing else. A debrief says so at the study's end, or the study's survey does (ADR 130).
+- **Preview pages:** Marketplace, Video, Events and other for-show features open sample items and an item view whose buttons say they aren't open yet. The items can differ by condition and are in the export as `preview_items.csv` (ADR 131).
+- **Why am I seeing this ad:** an ad's label, on a post or a pre-roll, opens a sheet with the study's words or a default, which leads to Ad preferences, a settings page of topic switches (ADR 132).
+- The builder has a Site pages section for all of these, with a tab for each condition.
+- A settings switch or choice keeps its focus while it saves, a settings page with decor off draws no empty list, and the browser tests drive more of the builder's settings editor (#266).
+
+### Studies and the builder
+
+- A shuffled feed can keep posts someone has seen where they were (`seenLast: false`), so going back to the feed doesn't move them (ADR 125).
+- The exit step can have a message under the thanks, such as "One last step: a short survey." The join page says "Signing you in…" instead of showing an empty ID box.
+- Every builder page says which study it's in, where you are, and whether your work is saved. A disabled button says why on the page, grey text has more contrast, and the app asks before you leave unsaved changes (ADR 127).
+
+### Contributing
+
+- What to do when a study needs something Truman doesn't: a setting, a contribution to `main`, or the lab's own copy. Hosted Truman runs only `main` (ADR 124, and `docs/guides/beyond-what-truman-does.md`).
+- CONTRIBUTING.md covers working with AI agents, and AGENTS.md points agents other than Claude Code to the rules.
+
+### Running at scale
+
+- The load test times searches against their own target of 500 ms. Three flaky tests were fixed: the commons rate limit now uses the API's clock, and two test files no longer race to make the storage bucket.
+
+### Documentation
+
+- 131 decision records in `docs/adr`.
+
 ## 3.0.0-beta.3 (2026-12-04)
 
 Still a beta. Everything merged since 3.0.0-beta.2, pull requests #229 to #243.

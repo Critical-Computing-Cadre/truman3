@@ -54,7 +54,12 @@ export function SwitchRow({
   onChange: (on: boolean) => void;
   /** What went wrong with the last change, shown under it. */
   error?: string | null;
-  /** True while the last change is saving, so changes can't overtake each other. */
+  /**
+   * True while the last change is saving, so changes can't overtake each other. The switch keeps
+   * its focus and says it's unavailable (`aria-disabled`); a press then does nothing. The
+   * `disabled` attribute would drop focus, so a keyboard or screen-reader user would lose their
+   * place after each change.
+   */
   disabled?: boolean;
 }) {
   const id = useId();
@@ -68,9 +73,11 @@ export function SwitchRow({
           aria-checked={on}
           aria-labelledby={`${id}-label`}
           {...(hint ? { "aria-describedby": `${id}-hint` } : {})}
-          disabled={disabled}
-          onClick={() => onChange(!on)}
-          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-default ${
+          aria-disabled={disabled || undefined}
+          onClick={() => {
+            if (!disabled) onChange(!on);
+          }}
+          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors aria-disabled:cursor-default ${
             on ? "bg-accent-fill" : "bg-stone-300"
           }`}
         >
@@ -103,7 +110,10 @@ export function ChoiceRow({
   value: string;
   onChange: (value: string) => void;
   error?: string | null;
-  /** True while the last change is saving. */
+  /**
+   * True while the last change is saving. As with the switch, the picker keeps its focus and a
+   * choice made then is ignored, so it shows the value being saved.
+   */
   disabled?: boolean;
 }) {
   const id = useId();
@@ -115,9 +125,11 @@ export function ChoiceRow({
           aria-labelledby={`${id}-label`}
           {...(hint ? { "aria-describedby": `${id}-hint` } : {})}
           value={value}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-          className="max-w-[45%] shrink-0 cursor-pointer disabled:cursor-default rounded border border-stone-300 bg-white px-2 py-1.5 text-sm"
+          aria-disabled={disabled || undefined}
+          onChange={(event) => {
+            if (!disabled) onChange(event.target.value);
+          }}
+          className="max-w-[45%] shrink-0 cursor-pointer aria-disabled:cursor-default rounded border border-stone-300 bg-white px-2 py-1.5 text-sm"
         >
           {options.map((option) => (
             <option key={option} value={option}>

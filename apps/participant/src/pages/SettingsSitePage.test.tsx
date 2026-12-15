@@ -28,7 +28,17 @@ const SETTINGS: SettingsSitePageData = {
     },
     {
       title: "Push",
-      settings: [{ key: "sounds", label: "Sounds", hint: null, kind: "switch", default: false }],
+      settings: [
+        { key: "sounds", label: "Sounds", hint: null, kind: "switch", default: false },
+        {
+          key: "emails",
+          label: "Emails",
+          hint: null,
+          kind: "choice",
+          options: ["Daily", "Weekly", "Never"],
+          default: "Daily",
+        },
+      ],
     },
   ],
   values: {},
@@ -73,10 +83,14 @@ describe("a settings page of the site", () => {
   it("waits for a change to save before the setting can change again", async () => {
     draw();
     const likes = screen.getByRole("switch", { name: "Likes" });
+    likes.focus();
     fireEvent.click(likes);
     expect(saves).toHaveLength(1);
     expect(saves[0]?.body).toEqual({ value: false });
-    expect((likes as HTMLButtonElement).disabled).toBe(true);
+    expect(likes.getAttribute("aria-disabled")).toBe("true");
+    // It keeps its focus, so a keyboard or screen-reader user doesn't lose their place.
+    expect((likes as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(likes);
     // It shows the change at once (the query tells the page a moment later).
     await waitFor(() => expect(likes.getAttribute("aria-checked")).toBe("false"));
 
@@ -84,14 +98,35 @@ describe("a settings page of the site", () => {
     fireEvent.click(likes);
     expect(saves).toHaveLength(1);
     // Another setting can still change.
-    expect((screen.getByRole("switch", { name: "Sounds" }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
+    expect(screen.getByRole("switch", { name: "Sounds" }).getAttribute("aria-disabled")).toBeNull();
 
     await act(async () => saves[0]?.finish());
-    expect((likes as HTMLButtonElement).disabled).toBe(false);
+    expect(likes.getAttribute("aria-disabled")).toBeNull();
+    expect(document.activeElement).toBe(likes);
     fireEvent.click(likes);
     expect(saves).toHaveLength(2);
     expect(saves[1]?.body).toEqual({ value: true });
+  });
+
+  it("keeps a picker's focus and its saving value while a choice saves", async () => {
+    draw();
+    const emails = screen.getByRole("combobox", { name: "Emails" }) as HTMLSelectElement;
+    emails.focus();
+    fireEvent.change(emails, { target: { value: "Weekly" } });
+    expect(saves).toHaveLength(1);
+    expect(saves[0]?.body).toEqual({ value: "Weekly" });
+    await waitFor(() => expect(emails.getAttribute("aria-disabled")).toBe("true"));
+    expect(emails.disabled).toBe(false);
+    expect(document.activeElement).toBe(emails);
+
+    // Another choice while it saves sends nothing, and the picker shows the one being saved.
+    fireEvent.change(emails, { target: { value: "Never" } });
+    expect(saves).toHaveLength(1);
+    await waitFor(() => expect(emails.value).toBe("Weekly"));
+
+    await act(async () => saves[0]?.finish());
+    expect(emails.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.change(emails, { target: { value: "Never" } });
+    expect(saves).toHaveLength(2);
   });
 });

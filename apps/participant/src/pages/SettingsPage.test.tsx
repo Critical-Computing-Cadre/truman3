@@ -61,11 +61,11 @@ function pagesFor(layout: LayoutKey, without: SettingsPageKey[] = []): SitePages
 }
 
 /** The settings page as a participant in this kind of site sees it, at /settings. */
-async function draw(layout: LayoutKey, pages: SitePages | null) {
+async function draw(layout: LayoutKey, pages: SitePages | null, { decor = true } = {}) {
   // The features of a template with this kind of site.
   const template = Object.values(TEMPLATES).find((each) => each.layout === layout);
   if (!template) throw new Error(`No template has the ${layout} layout.`);
-  const { features } = template;
+  const features = { ...template.features, decor };
   const flow = {
     layout,
     features,
@@ -176,6 +176,18 @@ describe("the settings page, on each kind of site", () => {
       "About Commons",
     ]);
     expect(more.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("with decor off, leaves out Help, and the last list when nothing is left in it", async () => {
+    await draw("classic", pagesFor("classic"), { decor: false });
+    const more = within(screen.getByRole("list", { name: "More settings" }));
+    expect(more.getAllByRole("link").map((line) => line.textContent)).toEqual(["About Commons"]);
+    cleanup();
+
+    const noAbout = pagesFor("classic").filter(({ key }) => key !== "about");
+    await draw("classic", noAbout, { decor: false });
+    expect(screen.getByRole("link", { name: "Display" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "More settings" })).toBeNull();
   });
 
   it("without site pages, is the page it was: Settings, with the lines for show", async () => {
