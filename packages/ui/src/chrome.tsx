@@ -196,6 +196,18 @@ function openerFor(
   return (item?.opens && chrome?.go[item.opens]) || null;
 }
 
+/**
+ * Whether `Decor` draws anything for this key: it's shown, and it doesn't name a site page this
+ * condition hides. A list holding only such a control can leave itself out when it's false.
+ */
+export function useDecorDrawn(id: string) {
+  const { layout } = usePlatform();
+  const chrome = useChrome();
+  const shown = useDecorShown(id);
+  const item = DECOR_ITEMS[layout].find(({ key }) => key === id);
+  return shown && openerFor(chrome, item) !== "hidden";
+}
+
 /** What pressing something for show does: says it isn't available, and has it recorded. */
 function usePress() {
   const say = useContext(NoticeContext);

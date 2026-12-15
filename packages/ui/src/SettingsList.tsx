@@ -1,7 +1,7 @@
 import { SETTINGS_DECOR } from "@truman3/core";
 import type { ReactNode } from "react";
 import { Avatar } from "./Avatar.tsx";
-import { Decor, SmallPrint, useChrome, useDecor } from "./chrome.tsx";
+import { Decor, SmallPrint, useChrome, useDecor, useDecorDrawn } from "./chrome.tsx";
 
 /** One line on the settings page that opens a real page of this study's. */
 export interface SettingsRow {
@@ -104,7 +104,7 @@ const SECTION = "border-t border-stone-200";
  *
  * Where the condition has settings pages, `sections` takes the place of what's for show: each
  * kind of site's sections, with a line for each settings page, and then Help and the `end` lines,
- * such as About. A section with no lines isn't drawn.
+ * such as About. A section with no lines isn't drawn, nor is that last list when it would be empty.
  */
 export function SettingsList({
   rows,
@@ -117,6 +117,7 @@ export function SettingsList({
 }) {
   const viewer = useChrome()?.viewer;
   const decor = useDecor();
+  const help = useDecorDrawn("settings-help");
   return (
     <div className="bg-white sm:rounded-lg sm:shadow-sm">
       {viewer && (
@@ -147,16 +148,20 @@ export function SettingsList({
                 </ul>
               </section>
             ))}
-          <ul aria-label="More settings" className={SECTION}>
-            <li className="empty:hidden">
-              <Decor id="settings-help" className={LINE}>
-                <Line icon="settings-help">Help</Line>
-              </Decor>
-            </li>
-            {end.map(({ key, label, render }) => (
-              <li key={key}>{render(LINE, <Line icon={key}>{label}</Line>)}</li>
-            ))}
-          </ul>
+          {(help || end.length > 0) && (
+            <ul aria-label="More settings" className={SECTION}>
+              {help && (
+                <li>
+                  <Decor id="settings-help" className={LINE}>
+                    <Line icon="settings-help">Help</Line>
+                  </Decor>
+                </li>
+              )}
+              {end.map(({ key, label, render }) => (
+                <li key={key}>{render(LINE, <Line icon={key}>{label}</Line>)}</li>
+              ))}
+            </ul>
+          )}
         </>
       ) : (
         decor && (
