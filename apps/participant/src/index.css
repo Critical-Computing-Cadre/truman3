@@ -60,6 +60,12 @@ body {
   @apply mb-3 list-disc pl-5;
 }
 
+/* A link on a study's page, such as one to a participant information sheet on the consent page,
+   has to look like one: without this it was the same as the text around it. */
+.prose-page a {
+  @apply text-accent underline underline-offset-2;
+}
+
 /* A story's bar fills over the time it shows. The viewer moves on when it's full. */
 @keyframes story-fill {
   from {
