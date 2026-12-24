@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type DraftInfo, get, type Researcher } from "../api.ts";
 import { guideFor } from "../guide-links.ts";
 import { Logo } from "./Logo.tsx";
-import { hasUnsavedChanges, LEAVE_QUESTION } from "./PageHead.tsx";
+import { forgetUnsavedChanges, mayLeave } from "./PageHead.tsx";
 
 /**
  * The frame every signed-in page sits in: a bar across the top that says where you are and who you
@@ -311,8 +311,7 @@ export function Frame({
           link &&
           !link.getAttribute("href")?.startsWith("#") &&
           link.getAttribute("target") !== "_blank" &&
-          hasUnsavedChanges() &&
-          !window.confirm(LEAVE_QUESTION)
+          !mayLeave()
         ) {
           event.preventDefault();
           event.stopPropagation();
@@ -357,7 +356,13 @@ export function Frame({
         <button
           type="button"
           className="rounded-md px-2 py-1 text-stone-600 hover:bg-stone-100"
-          onClick={onSignOut}
+          onClick={() => {
+            // Before signing out, since nothing can be saved after it.
+            if (mayLeave()) {
+              forgetUnsavedChanges();
+              onSignOut();
+            }
+          }}
         >
           Sign out
         </button>

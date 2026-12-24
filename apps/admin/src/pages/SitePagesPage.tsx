@@ -31,7 +31,7 @@ import {
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { type DraftInfo, type DraftSettings, get, post, type StudySummary } from "../api.ts";
 import { PageEditor } from "../components/PageEditor.tsx";
-import { DraftCrumbs, PageHead } from "../components/PageHead.tsx";
+import { DraftCrumbs, mayLeave, PageHead } from "../components/PageHead.tsx";
 import { PreviewItems } from "../components/PreviewItems.tsx";
 import { PreviewPageEditor } from "../components/PreviewPageEditor.tsx";
 import {
@@ -381,6 +381,9 @@ function PageRow({
     ...(conditions.length > 1 ? conditions.map((key) => ({ key, label: key })) : []),
   ];
 
+  // Someone else may have taken out the condition whose tab this was.
+  const chosen = tabs.some(({ key }) => key === tab) ? tab : "";
+
   return (
     <li aria-label={title} className="px-4 py-2">
       <div className="flex items-start gap-3 md:items-center">
@@ -443,7 +446,7 @@ function PageRow({
                   id={id}
                   label={`${title}, by condition`}
                   tabs={tabs}
-                  chosen={tab}
+                  chosen={chosen}
                   onChoose={setTab}
                 />
               )}
@@ -456,7 +459,7 @@ function PageRow({
                     role="tabpanel"
                     id={panelId(id, item.key)}
                     aria-labelledby={tabId(id, item.key)}
-                    hidden={item.key !== tab}
+                    hidden={item.key !== chosen}
                   >
                     <PageInCondition
                       page={page}
@@ -505,7 +508,8 @@ function DraftItemsButton({
       <button
         type="button"
         disabled={start.isPending}
-        onClick={() => start.mutate()}
+        // It opens the Agent page, so it asks about unsaved changes as a link would.
+        onClick={() => mayLeave() && start.mutate()}
         className="btn btn-sm"
       >
         Draft items from the cover story

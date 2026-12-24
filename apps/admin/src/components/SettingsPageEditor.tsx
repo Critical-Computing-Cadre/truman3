@@ -276,7 +276,7 @@ function SettingFields({
     <li>
       <fieldset
         aria-label={`Setting ${setting.key}`}
-        className="grid gap-2 rounded bg-stone-50 p-3 sm:grid-cols-2"
+        className="grid grid-cols-1 gap-2 rounded bg-stone-50 p-3 sm:grid-cols-2"
       >
         <label className="flex flex-col gap-1 text-sm font-medium">
           Label

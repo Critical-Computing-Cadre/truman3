@@ -360,7 +360,7 @@ function Stage({
 
   return (
     <>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div>
           {stream.videoUrl ? (
             // biome-ignore lint/a11y/useMediaCaption: captions are added below when the video has them.

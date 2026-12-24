@@ -111,11 +111,21 @@ export function DraftCrumbs({ draftId }: { draftId: string }) {
 const unsavedPages = new Set<string>();
 
 /** Whether any page has changes that aren't saved. */
-export function hasUnsavedChanges() {
+function hasUnsavedChanges() {
   return unsavedPages.size > 0;
 }
 
-export const LEAVE_QUESTION = "You have changes that aren't saved. Leave without saving them?";
+const LEAVE_QUESTION = "You have changes that aren't saved. Leave without saving them?";
+
+/** Whether to go ahead and leave the page: asks when there are changes that aren't saved. */
+export function mayLeave() {
+  return !hasUnsavedChanges() || window.confirm(LEAVE_QUESTION);
+}
+
+/** Once someone has said to leave without saving, so nothing asks them again on the way out. */
+export function forgetUnsavedChanges() {
+  unsavedPages.clear();
+}
 
 /** Where the router keeps an entry's place in the browser's history. */
 const placeOf = (state: unknown) =>
@@ -137,11 +147,17 @@ export function askBeforeBack(here: () => { pathname: string; state: unknown }) 
         return;
       }
       const from = here();
-      // A link to a part of the same page, such as Settings' sections, doesn't leave it.
-      if (!hasUnsavedChanges() || window.location.pathname === from.pathname) {
-        return;
+      // A link to a part of the page, such as "Skip to the page", makes an entry the router hasn't
+      // numbered. Numbered here, the way back is right after a jump over several entries, too.
+      if (window.history.state === null) {
+        History.prototype.replaceState.call(
+          window.history,
+          { __TSR_index: placeOf(from.state) + 1 },
+          "",
+        );
       }
-      if (window.confirm(LEAVE_QUESTION)) {
+      // A link to a part of the same page, such as Settings' sections, doesn't leave it.
+      if (window.location.pathname === from.pathname || mayLeave()) {
         return;
       }
       event.stopImmediatePropagation();
@@ -168,7 +184,11 @@ export function useLeaveWarning(unsaved: boolean) {
       return;
     }
     unsavedPages.add(key);
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    const ask = (event: BeforeUnloadEvent) => {
+      if (unsavedPages.has(key)) {
+        event.preventDefault();
+      }
+    };
     window.addEventListener("beforeunload", ask);
     return () => {
       unsavedPages.delete(key);

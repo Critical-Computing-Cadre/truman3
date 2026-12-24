@@ -105,7 +105,7 @@ export function YamlPage({
         intro={intro}
       />
       {!saved && <p className="rounded bg-sky-50 p-2 text-sm text-sky-900">{empty}</p>}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-2">
           <textarea
             aria-label={label}

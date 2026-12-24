@@ -226,9 +226,11 @@ function TeamCard({ team }: { team: OperatorTeam }) {
             disabled={update.isPending}
             onConfirm={() => update.mutateAsync({ status: "suspended" })}
           >
-            This stops the lab's studies at once, for everyone in them, until it's reinstated.{" "}
-            {usage.runningStudies === 1 ? "1 study is" : `${usage.runningStudies} studies are`} open
-            now.
+            This stops the lab's studies at once, for everyone in them, until it's reinstated. That
+            includes people partway through a study that's closed to new ones. In the last 30 days,{" "}
+            {usage.participantsLast30Days}{" "}
+            {usage.participantsLast30Days === 1 ? "person" : "people"} joined. The lab's owners are
+            told by email.
           </ConfirmButton>
         )}
       </div>
@@ -258,16 +260,17 @@ function LimitsForm({
   const [uploads, setUploads] = useState(shown(team.limits.uploadsGb));
   const [videos, setVideos] = useState(shown(team.limits.videosGb));
   const [commons, setCommons] = useState(team.limits.commons === true);
+  const asLimit = (value: string) => (value.trim() === "" ? undefined : Number(value));
+  // Compared as numbers, so "05" is the 5 that's saved.
   const changed =
-    participants !== shown(team.limits.participantsPerMonth) ||
-    running !== shown(team.limits.runningStudies) ||
-    starter !== shown(team.limits.starterBudgetUsd) ||
-    uploads !== shown(team.limits.uploadsGb) ||
-    videos !== shown(team.limits.videosGb) ||
+    asLimit(participants) !== team.limits.participantsPerMonth ||
+    asLimit(running) !== team.limits.runningStudies ||
+    asLimit(starter) !== team.limits.starterBudgetUsd ||
+    asLimit(uploads) !== team.limits.uploadsGb ||
+    asLimit(videos) !== team.limits.videosGb ||
     commons !== (team.limits.commons === true);
   // Once Save is pressed, leaving doesn't stop the save, so it doesn't need to ask.
   useLeaveWarning(changed && !saving);
-  const asLimit = (value: string) => (value.trim() === "" ? undefined : Number(value));
 
   return (
     <form

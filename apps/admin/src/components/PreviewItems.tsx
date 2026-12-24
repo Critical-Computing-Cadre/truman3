@@ -97,7 +97,7 @@ function ItemCard({
             <button
               type="button"
               onClick={() => file.current?.click()}
-              className="btn-link mt-1 w-full text-xs justify-center"
+              className="btn-link mt-1 w-full text-xs justify-center text-center"
             >
               {item.pictureUrl ? "Change picture" : "Choose a picture"}
             </button>
@@ -105,7 +105,7 @@ function ItemCard({
               <button
                 type="button"
                 onClick={() => save({ picture: null })}
-                className="btn-link w-full text-xs justify-center"
+                className="btn-link w-full text-xs justify-center text-center"
               >
                 Use the emoji
               </button>

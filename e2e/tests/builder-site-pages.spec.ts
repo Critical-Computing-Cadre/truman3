@@ -127,6 +127,21 @@ test("a researcher rewrites About for one condition and hides Careers", async ({
     await expect(aboutTab.getByLabel("Page text")).toHaveValue(story);
   }
   expect(questions[0]).toContain("aren't saved");
+  // The same after a link within the page, and a jump back over several entries.
+  await page.getByRole("link", { name: "Skip to the page" }).press("Enter");
+  await expect(page).toHaveURL(/\/site-pages#content$/);
+  await page.evaluate(() => window.history.go(-3));
+  await expect.poll(() => questions.length).toBe(3);
+  await expect(page).toHaveURL(/\/site-pages#content$/);
+  await expect(aboutTab.getByLabel("Page text")).toHaveValue(story);
+  // Back to the top of the page doesn't leave it, so it doesn't ask.
+  await page.evaluate(() => window.history.back());
+  await expect(page).toHaveURL(/\/site-pages$/);
+  await expect(aboutTab.getByLabel("Page text")).toHaveValue(story);
+  // Signing out asks before it does, while the text could still be saved.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect.poll(() => questions.length).toBe(4);
+  await expect(aboutTab.getByLabel("Page text")).toHaveValue(story);
   page.off("dialog", stay);
   // Hiding it would replace that text, so it waits until the text is saved.
   await expect(aboutTab.getByRole("button", { name: "Hide in this condition" })).toBeDisabled();
@@ -141,7 +156,7 @@ test("a researcher rewrites About for one condition and hides Careers", async ({
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await page.goForward();
   await expect(page.getByRole("heading", { name: "Site pages", level: 1 })).toBeVisible();
-  expect(questions).toHaveLength(2);
+  expect(questions).toHaveLength(4);
   page.off("dialog", stay);
 
   // Leaving anyway goes there, once.

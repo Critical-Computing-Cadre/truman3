@@ -85,7 +85,7 @@ body {
 
   /* A small thing to do that reads as words. As tall as btn-sm, for a finger. */
   .btn-link {
-    @apply inline-flex min-h-6 cursor-pointer items-center text-left underline;
+    @apply inline-flex min-h-6 min-w-6 cursor-pointer items-center text-left underline;
   }
 
   /* The one thing this page is for. */

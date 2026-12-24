@@ -62,7 +62,7 @@ function StoryCard({
             <button
               type="button"
               onClick={() => file.current?.click()}
-              className="btn-link mt-1 w-full text-xs justify-center"
+              className="btn-link mt-1 w-full text-xs justify-center text-center"
             >
               {story.pictureUrl ? "Change photo" : "Choose a photo"}
             </button>

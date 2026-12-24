@@ -253,7 +253,7 @@ export function BeatsPage() {
           This study has no beats yet. Here's one to start from. Nothing happens until it's saved.
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-2">
           <textarea
             aria-label="Beats"

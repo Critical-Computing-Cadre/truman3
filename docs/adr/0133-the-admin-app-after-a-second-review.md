@@ -12,8 +12,8 @@ A second review of the admin app (2026-12-24) covered what the first one (ADR 12
 
 ## Decision
 
-- **What other people would feel asks first,** in a box that says what will happen (`ConfirmButton`): Stop new participants, Suspend, and Take down. The button in the box is red.
-- **Back and Forward ask before leaving unsaved changes** (`askBeforeBack` in `apps/admin/src/components/PageHead.tsx`). It listens for the browser's move before the router does. Staying puts the browser back where it was, and the router hears of neither move, so it can't lose its place.
+- **Stop new participants, Suspend, and Take down ask first,** in a box that says what will happen (`ConfirmButton`). The button in the box is red.
+- **Back and Forward ask before leaving unsaved changes** (`askBeforeBack` in `apps/admin/src/components/PageHead.tsx`). It listens for the browser's move before the router does. Staying puts the browser back where it was, and the router hears of neither move, so it can't lose its place. Signing out, and asking an agent to draft a preview page's items, ask too, since both leave the page.
 - **Site pages lists a line per page,** in groups: Pages, Settings, Previews, and those the study added. Dominic chose this over keeping the cards with links to each group. What takes more than a line, such as how the debrief is shown, is inside, once it's opened.
 - **A preview page's words and its items are described separately,** since they change separately.
 - **Condition tabs work as tabs do:** one stop for the Tab key, and the arrow keys, Home and End move between them.
@@ -33,4 +33,5 @@ A second review of the admin app (2026-12-24) covered what the first one (ADR 12
 - **Back's question is the browser's own box,** as the frame's is.
 - **The marks on the feed's timeline are still 8 by 10px.** A post's Appears at field does the same job.
 - **Problems that need the rest of the study to find have no line,** such as a beat by someone who isn't in the cast. They name the beat, scenario, or persona.
+- **Other buttons still act on one press,** such as removing a lab's member or its Claude key, revoking a commons grant, and removing a participant's photo. `ConfirmButton` is there for them.
 - **Still not checked:** a screen reader, and a real phone.

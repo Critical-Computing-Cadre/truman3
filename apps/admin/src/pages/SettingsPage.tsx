@@ -651,7 +651,7 @@ function ForShow({
       {places.map((place) => (
         <div key={place}>
           <p className="text-xs font-semibold tracking-wide text-stone-600 uppercase">{place}</p>
-          <div className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+          <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
             {items
               .filter(({ where }) => where === place)
               .map(({ key, label: itemLabel, opens }) => (
