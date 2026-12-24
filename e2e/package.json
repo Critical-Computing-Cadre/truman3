@@ -8,7 +8,7 @@
     "test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@truman3/accounts": "workspace:*",
     "@truman3/db": "workspace:*",
     "@truman3/drafts": "workspace:*",
@@ -19,7 +19,7 @@
     "@types/node": "^24.19.4",
     "csv-parse": "7.0.3",
     "drizzle-orm": "0.45.4",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "typescript": "7.0.2"
   }
 }
