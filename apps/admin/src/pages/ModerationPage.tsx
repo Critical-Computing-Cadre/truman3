@@ -196,7 +196,7 @@ function LabelCard({
   };
   return (
     <li aria-label="Label" className="card space-y-2 p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <TargetPicker label="What it labels" item={labeling} info={info} onSave={save} />
         <CastField
           label="The label"
@@ -294,7 +294,7 @@ function RemovalCard({
   };
   return (
     <li aria-label="Removal" className="card space-y-2 p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <TargetPicker label="What it removes" item={removal} info={info} onSave={save} />
         <ModeratorPicker
           actors={info.actors}
@@ -363,7 +363,7 @@ function ReactionCard({
   };
   return (
     <li aria-label="Response" className="card space-y-2 p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className={LABEL}>
           What happens
           <select
@@ -480,7 +480,7 @@ function FlagAnswerCard({
   };
   return (
     <li aria-label="Answer to a flag" className="card space-y-2 p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className={`${LABEL} sm:col-span-2`}>
           When someone flags
           <select
@@ -589,7 +589,7 @@ function BanCard({
   };
   return (
     <li aria-label="Ban" className="card space-y-2 p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className={LABEL}>
           Who's banned
           <select
@@ -686,7 +686,7 @@ function ReportAnswerCard({
   };
   return (
     <li aria-label="Answer to a report" className="card space-y-2 p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className={LABEL}>
           When someone reports
           <select
@@ -810,7 +810,7 @@ function AutoRuleCard({
           </span>
         )}
       </label>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className={LABEL}>
           Looks at
           <select
@@ -923,7 +923,7 @@ function AppealAnswerCard({
   };
   return (
     <li aria-label="Answer to an appeal" className="card space-y-2 p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className={LABEL}>
           What happens
           <select
@@ -1012,7 +1012,7 @@ function ContextNoteCard({
   };
   return (
     <li aria-label="Context note" className="card space-y-2 p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className={`${LABEL} sm:col-span-2`}>
           On this post
           <select

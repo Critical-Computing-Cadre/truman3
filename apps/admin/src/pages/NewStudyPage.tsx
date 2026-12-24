@@ -182,9 +182,9 @@ export function NewStudyPage() {
   }
   if (teams.length === 0) {
     return (
-      <main className="page page-narrow">
+      <div className="page page-narrow">
         <p>You can only view studies on your team, so you can't start one.</p>
-      </main>
+      </div>
     );
   }
 
@@ -195,7 +195,7 @@ export function NewStudyPage() {
   ].filter((thing): thing is string => Boolean(thing));
 
   return (
-    <main className="page page-narrow">
+    <div className="page page-narrow">
       <h1 className="mt-2 mb-4 text-2xl font-semibold">New study</h1>
 
       <form onSubmit={submit} className="space-y-5">
@@ -376,7 +376,7 @@ export function NewStudyPage() {
             close together as they arrive. There's no default, since it can't change once people
             join.
           </p>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {(
               [
                 [
@@ -452,6 +452,6 @@ export function NewStudyPage() {
           </div>
         </div>
       </form>
-    </main>
+    </div>
   );
 }

@@ -43,11 +43,7 @@ export function LoginPage() {
           <>
             <SignInForm />
             <p className="-mt-3 text-center text-sm">
-              <button
-                type="button"
-                className="inline-block py-1 underline"
-                onClick={() => setMode("forgot")}
-              >
+              <button type="button" className="btn-link" onClick={() => setMode("forgot")}>
                 Forgot your password?
               </button>
             </p>
@@ -58,18 +54,14 @@ export function LoginPage() {
             {applying ? (
               <>
                 Already have an account?{" "}
-                <button type="button" className="underline" onClick={() => setApplying(false)}>
+                <button type="button" className="btn-link" onClick={() => setApplying(false)}>
                   Sign in
                 </button>
               </>
             ) : (
               <>
                 New to Truman?{" "}
-                <button
-                  type="button"
-                  className="inline-block py-1 underline"
-                  onClick={() => setApplying(true)}
-                >
+                <button type="button" className="btn-link" onClick={() => setApplying(true)}>
                   Apply for your lab
                 </button>
               </>
@@ -242,7 +234,7 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
           If there's an account for {email}, we've sent it a link to choose a new password. It works
           for an hour.
         </p>
-        <button type="button" className="underline" onClick={onBack}>
+        <button type="button" className="btn-link" onClick={onBack}>
           Back to sign in
         </button>
       </div>
@@ -275,7 +267,7 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
       <button type="submit" disabled={reset.isPending} className="btn btn-primary py-2.5">
         Send the link
       </button>
-      <button type="button" className="text-sm underline" onClick={onBack}>
+      <button type="button" className="btn-link text-sm" onClick={onBack}>
         Back to sign in
       </button>
     </form>

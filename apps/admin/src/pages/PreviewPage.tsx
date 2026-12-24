@@ -54,7 +54,7 @@ function FeedColumn({
         <span className="font-normal text-stone-600">({feed.data?.posts.length ?? 0} posts)</span>
       </h2>
       {opened ? (
-        <button type="button" onClick={() => setOpenId(null)} className="text-sm underline">
+        <button type="button" onClick={() => setOpenId(null)} className="btn-link text-sm">
           Back to the feed
         </button>
       ) : (

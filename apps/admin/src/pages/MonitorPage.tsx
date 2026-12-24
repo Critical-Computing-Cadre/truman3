@@ -450,7 +450,7 @@ export function MonitorPage() {
   const td = "px-2 py-1 tabular-nums";
 
   return (
-    <main className="page space-y-4">
+    <div className="page space-y-4">
       <Crumbs>
         <StudyCrumbs title={monitor.title} />
       </Crumbs>
@@ -560,6 +560,6 @@ export function MonitorPage() {
       <CommunityCard studyId={studyId} canEdit={monitor.role !== "viewer"} />
       <ExportCard studyId={studyId} monitor={monitor} />
       <WithdrawCard studyId={studyId} monitor={monitor} />
-    </main>
+    </div>
   );
 }

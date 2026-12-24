@@ -54,7 +54,10 @@ export function StudyCrumbs({ title }: { title: ReactNode }) {
   return (
     <ol className="flex flex-wrap items-center">
       <li>
-        <Link to="/" className="underline-offset-2 hover:underline">
+        <Link
+          to="/"
+          className="inline-flex min-h-6 items-center underline-offset-2 hover:underline"
+        >
           Studies
         </Link>
       </li>
@@ -76,7 +79,10 @@ export function DraftCrumbs({ draftId }: { draftId: string }) {
   return (
     <ol className="flex flex-wrap items-center gap-y-1">
       <li>
-        <Link to="/" className="underline-offset-2 hover:underline">
+        <Link
+          to="/"
+          className="inline-flex min-h-6 items-center underline-offset-2 hover:underline"
+        >
           Studies
         </Link>
       </li>
@@ -85,7 +91,7 @@ export function DraftCrumbs({ draftId }: { draftId: string }) {
         <Link
           to="/drafts/$draftId"
           params={{ draftId }}
-          className="font-medium text-stone-800 underline-offset-2 hover:underline"
+          className="inline-flex min-h-6 items-center font-medium text-stone-800 underline-offset-2 hover:underline"
         >
           {info.data?.title ?? "This study"}
         </Link>
@@ -111,11 +117,49 @@ export function hasUnsavedChanges() {
 
 export const LEAVE_QUESTION = "You have changes that aren't saved. Leave without saving them?";
 
+/** Where the router keeps an entry's place in the browser's history. */
+const placeOf = (state: unknown) =>
+  (state as { __TSR_index?: number } | null | undefined)?.__TSR_index ?? 0;
+
+/**
+ * Asks before the browser's Back or Forward leaves a page with unsaved changes. Staying puts the
+ * browser back where it was, and the router never hears about either move. That's why this has to
+ * be set up before the router is made, to hear of them first. `here` is where the router is.
+ */
+export function askBeforeBack(here: () => { pathname: string; state: unknown }) {
+  let returning = false;
+  window.addEventListener(
+    "popstate",
+    (event) => {
+      if (returning) {
+        returning = false;
+        event.stopImmediatePropagation();
+        return;
+      }
+      const from = here();
+      // A link to a part of the same page, such as Settings' sections, doesn't leave it.
+      if (!hasUnsavedChanges() || window.location.pathname === from.pathname) {
+        return;
+      }
+      if (window.confirm(LEAVE_QUESTION)) {
+        return;
+      }
+      event.stopImmediatePropagation();
+      const back = placeOf(from.state) - placeOf(window.history.state);
+      if (back !== 0) {
+        returning = true;
+        window.history.go(back);
+      }
+    },
+    { capture: true },
+  );
+}
+
 /**
  * Asks before leaving a page with changes that haven't been saved: by a link in the app (the frame
- * asks, see Shell.tsx) or by closing or reloading the tab (the browser asks). Pages that save as
- * they go don't need it. The router's own blocker isn't used: while one was set, the browser's Back
- * button went to the wrong page, even after the changes were saved (ADR 127).
+ * asks, see Shell.tsx), by Back or Forward (`askBeforeBack`), or by closing or reloading the tab
+ * (the browser asks). Pages that save as they go don't need it. The router's own blocker isn't
+ * used: while one was set, Back went to the wrong page, even after the changes were saved (ADR 127).
  */
 export function useLeaveWarning(unsaved: boolean) {
   const key = useId();

@@ -115,6 +115,24 @@ export function fileIn(page: ListedPage, pages: Pages, condition: string | null)
   return own ?? pages[pathOf(page)]?.text ?? page.fallback;
 }
 
+/** Whether a preview page has items of the study's own, not only unchanged copies of the default ones. */
+function hasOwnItems(page: ListedPage, items: readonly Item[]): boolean {
+  return (
+    page.kind === "preview" &&
+    items.some((item) => item.page === page.key && !isUnchangedDefaultItem(item))
+  );
+}
+
+/**
+ * What a page that says what the default says is called, above its editor. A preview page's words
+ * and its items change separately, so with items of the study's own, only its words are the default.
+ */
+export function defaultNote(page: ListedPage, items: readonly Item[] = []): string {
+  return hasOwnItems(page, items)
+    ? "The default words, with your study's own items below."
+    : "The default. It's copied into the study when you save a version.";
+}
+
 /**
  * Changed when any file of the page says something other than the default (or, for a page only
  * the study has, when it's written at all), and the conditions it's hidden in. A file that says
@@ -134,11 +152,8 @@ export function statusOf(
   const differs = (file: string | undefined) =>
     file !== undefined && (fallback === null || asShown(file, page) !== asShown(fallback, page));
   const base = pages[pathOf(page)]?.text;
-  const ownItems =
-    page.kind === "preview" &&
-    items.some((item) => item.page === page.key && !isUnchangedDefaultItem(item));
   const changed =
-    ownItems ||
+    hasOwnItems(page, items) ||
     differs(base) ||
     conditions.some((condition) => {
       const file = pages[pathOf(page, condition)]?.text;

@@ -360,7 +360,7 @@ export function RecentChanges({ draftId, canEdit }: { draftId: string; canEdit: 
                 type="button"
                 disabled={undo.isPending}
                 onClick={() => undo.mutate(change.changeId)}
-                className="underline"
+                className="btn-link"
               >
                 Undo
               </button>
@@ -534,7 +534,7 @@ function ImageDrop({
           {progress !== null && (
             <progress value={progress} max={1} aria-label="Video uploaded" className="w-40" />
           )}
-          <button type="button" onClick={() => choose(false)} className="underline">
+          <button type="button" onClick={() => choose(false)} className="btn-link">
             or choose one
           </button>
         </div>
@@ -762,7 +762,7 @@ function ItemDetails({
         <button
           type="button"
           onClick={() => edits.remove.mutate(itemId)}
-          className="text-rose-700 underline"
+          className="btn-link text-rose-700"
         >
           Delete this {kind}
         </button>
@@ -958,7 +958,7 @@ function CaptionsField({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span>Captions</span>
-      <label className="cursor-pointer underline">
+      <label className="btn-link">
         {busy ? "Adding..." : video.captions ? "Replace captions" : "Add captions (.vtt)"}
         <input
           type="file"
@@ -974,7 +974,7 @@ function CaptionsField({
       {video.captions && (
         <button
           type="button"
-          className="underline"
+          className="btn-link"
           onClick={() => {
             const { captions: _, ...rest } = video;
             change({ video: rest });
@@ -1357,7 +1357,7 @@ function PollEditor({
     return (
       <button
         type="button"
-        className="self-start text-left underline"
+        className="btn-link self-start"
         onClick={() =>
           change({
             poll: {
@@ -1421,7 +1421,7 @@ function PollEditor({
           {poll.options.length > MIN_POLL_OPTIONS && (
             <button
               type="button"
-              className="underline"
+              className="btn-link"
               aria-label={`Remove option ${index + 1}`}
               onClick={() =>
                 change({
@@ -1438,7 +1438,7 @@ function PollEditor({
         {poll.options.length < MAX_POLL_OPTIONS && (
           <button
             type="button"
-            className="underline"
+            className="btn-link"
             onClick={() =>
               change({
                 poll: {
@@ -1462,7 +1462,7 @@ function PollEditor({
         >
           Show results before someone votes
         </SavedCheckbox>
-        <button type="button" className="underline" onClick={() => change({ poll: null })}>
+        <button type="button" className="btn-link" onClick={() => change({ poll: null })}>
           Remove the poll
         </button>
       </div>
@@ -2054,7 +2054,7 @@ export function DraftPage() {
               type="button"
               aria-expanded={arranging}
               onClick={() => setArranging(!arranging)}
-              className="text-xs underline"
+              className="btn-link text-xs"
             >
               {arranging ? "Hide posts on the timeline" : "Show posts on the timeline"}
             </button>

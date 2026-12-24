@@ -28,7 +28,7 @@ import {
   writeSitePageFile,
   writtenPagesFor,
 } from "@truman3/core";
-import { type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { type DraftInfo, type DraftSettings, get, post, type StudySummary } from "../api.ts";
 import { PageEditor } from "../components/PageEditor.tsx";
 import { DraftCrumbs, PageHead } from "../components/PageHead.tsx";
@@ -44,6 +44,7 @@ import {
 import { SettingsPageEditor } from "../components/SettingsPageEditor.tsx";
 import {
   asShown,
+  defaultNote,
   fileIn,
   hiddenFile,
   hides,
@@ -59,6 +60,9 @@ import { type DraftEdits, useDraftEdits, useDraftPresence } from "./DraftPage.ts
 
 type Others = ReturnType<typeof useDraftPresence>;
 
+/** A group of pages, a line each. */
+const LIST = "card divide-y divide-stone-200";
+
 /** One page in the list, and what's needed to show and edit it. */
 interface Listed extends ListedPage {
   title: string;
@@ -66,6 +70,8 @@ interface Listed extends ListedPage {
   from: string[];
   /** Said in place of where it's opened from, for a page nothing opens, such as the debrief. */
   note?: string;
+  /** Said above its editor, when there's more to know than fits on its line. */
+  about?: string;
   /** The debrief, which can't be hidden: only `debriefInSurvey` leaves it out. */
   unhideable?: true;
 }
@@ -82,21 +88,47 @@ interface Context {
   edits: DraftEdits;
 }
 
+const tabId = (id: string, key: string) => `${id}-tab-${key}`;
+const panelId = (id: string, key: string) => `${id}-panel-${key}`;
+
+/** One stop for the Tab key: the arrow keys, Home and End move between the tabs, and choose. */
 function Tabs({
+  id,
   tabs,
   chosen,
   onChoose,
   label,
 }: {
+  /** Ties each tab to its panel, by `tabId` and `panelId`. */
+  id: string;
   tabs: { key: string; label: string }[];
   chosen: string;
   onChoose: (key: string) => void;
   label: string;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  const onKeyDown = (event: KeyboardEvent) => {
+    const at = tabs.findIndex(({ key }) => key === chosen);
+    const to = {
+      ArrowRight: (at + 1) % tabs.length,
+      ArrowLeft: (at - 1 + tabs.length) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    }[event.key];
+    const next = to === undefined ? undefined : tabs[to];
+    if (to === undefined || !next) {
+      return;
+    }
+    event.preventDefault();
+    onChoose(next.key);
+    list.current?.querySelectorAll<HTMLElement>("[role='tab']")[to]?.focus();
+  };
   return (
     <div
+      ref={list}
       role="tablist"
       aria-label={label}
+      onKeyDown={onKeyDown}
       className="flex flex-wrap gap-1 border-b border-stone-200"
     >
       {tabs.map((tab) => (
@@ -104,7 +136,10 @@ function Tabs({
           key={tab.key}
           type="button"
           role="tab"
+          id={tabId(id, tab.key)}
+          aria-controls={panelId(id, tab.key)}
           aria-selected={tab.key === chosen}
+          tabIndex={tab.key === chosen ? 0 : -1}
           onClick={() => onChoose(tab.key)}
           className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
             tab.key === chosen
@@ -186,11 +221,13 @@ function PageInCondition({
                   ? "Written by your study."
                   : "Not written yet. Until it is, what opens it says it isn't available."
                 : isDefault
-                  ? "The default. It's copied into the study when you save a version."
+                  ? defaultNote(page, info?.previewItems)
                   : "Your own wording."
               : saved
                 ? "Different in this condition."
-                : "The same as All conditions."}
+                : page.kind === "preview"
+                  ? "The same words as All conditions."
+                  : "The same as All conditions."}
         </span>
         {settings.canEdit && (
           <>
@@ -325,6 +362,7 @@ function PageRow({
   /** Shown above its editors when it's open. */
   children?: ReactNode;
 }) {
+  const id = useId();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("");
   const { conditions, siteName } = context;
@@ -344,17 +382,18 @@ function PageRow({
   ];
 
   return (
-    <li aria-label={title} className="card space-y-3 p-4">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="font-semibold">{title}</h2>
-          <p className="text-sm text-stone-600">
+    <li aria-label={title} className="px-4 py-2">
+      <div className="flex items-start gap-3 md:items-center">
+        {/* A line of its own on a wider screen, and stacked on a phone. */}
+        <div className="min-w-0 flex-1 space-y-1 md:flex md:items-center md:gap-3 md:space-y-0">
+          <h3 className="text-sm font-semibold md:w-48 md:shrink-0">{title}</h3>
+          <p className="min-w-0 flex-1 text-xs text-stone-600">
             {page.note ??
               (page.from.length > 0
                 ? `Opened from ${page.from.join(", ")}.`
                 : "Nothing on this kind of site opens it, except what your study adds.")}
           </p>
-          <p className="flex flex-wrap gap-1.5">
+          <p className="flex flex-wrap gap-1.5 md:justify-end">
             {page.own ? (
               <span className="badge">Your own page</span>
             ) : page.fallback === null ? (
@@ -391,15 +430,22 @@ function PageRow({
         <section
           aria-label={title}
           hidden={!open}
-          className="space-y-3 border-t border-stone-200 pt-3"
+          className="mt-2 space-y-3 border-t border-stone-200 pt-3 pb-2"
         >
+          {page.about && <p className="text-sm text-stone-600">{page.about}</p>}
           {children}
           {page.own ? (
             <OwnPage page={{ ...page, own: page.own }} context={context} />
           ) : (
             <>
               {tabs.length > 1 && (
-                <Tabs label={`${title}, by condition`} tabs={tabs} chosen={tab} onChoose={setTab} />
+                <Tabs
+                  id={id}
+                  label={`${title}, by condition`}
+                  tabs={tabs}
+                  chosen={tab}
+                  onChoose={setTab}
+                />
               )}
               {tabs.length === 1 ? (
                 <PageInCondition page={page} condition={null} context={context} />
@@ -408,7 +454,8 @@ function PageRow({
                   <div
                     key={item.key}
                     role="tabpanel"
-                    aria-label={item.label}
+                    id={panelId(id, item.key)}
+                    aria-labelledby={tabId(id, item.key)}
                     hidden={item.key !== tab}
                   >
                     <PageInCondition
@@ -590,20 +637,18 @@ function DebriefInSurvey({ draftId, settings }: { draftId: string; settings: Dra
 
 /** Where the debrief shows, as the study is now, in words. */
 function debriefNote(study: StudySettings): string {
-  const where =
-    "It shows at the end of the last page after the feed, or else in the exit message, which an exit that sends people away doesn't show. {site} stands for the site's name, and {settings} for the settings pages they could change.";
   if (study.debriefInSurvey !== undefined) {
-    return `Not shown: your survey tells participants instead (${study.debriefInSurvey}). ${where}`;
+    return `Not shown: your survey tells participants instead (${study.debriefInSurvey}).`;
   }
   const place = debriefPlace(study);
   if (place?.where === "page") {
-    return `Shown at the end of the last page after the feed. ${where}`;
+    return "Shown at the end of the last page after the feed.";
   }
-  if (place?.where === "exit") {
-    return `Shown in the exit message. ${where}`;
-  }
-  return `Nowhere to show it yet. ${where}`;
+  return place?.where === "exit" ? "Shown in the exit message." : "Nowhere to show it yet.";
 }
+
+const ABOUT_DEBRIEF =
+  "It shows at the end of the last page after the feed, or else in the exit message, which an exit that sends people away doesn't show. {site} stands for the site's name, and {settings} for the settings pages they could change.";
 
 /** Where each page is opened from on this kind of site, in words. */
 function openedFrom(layout: LayoutKey, key: string, hidden: string[]) {
@@ -743,6 +788,7 @@ export function SitePagesPage() {
     title: "Debrief",
     from: [],
     note: debriefNote(studySettings),
+    about: ABOUT_DEBRIEF,
     fallback: DEFAULT_DEBRIEF,
     unhideable: true,
   };
@@ -793,7 +839,8 @@ export function SitePagesPage() {
             until then.
           </p>
         )}
-        <ul aria-label="This kind of site's pages" className="space-y-3">
+        <h2 className="pt-2 font-semibold">Pages</h2>
+        <ul aria-label="This kind of site's pages" className={LIST}>
           {written.map((page) => (
             <PageRow key={page.key} page={page} context={context} />
           ))}
@@ -803,7 +850,7 @@ export function SitePagesPage() {
           The pages {settingsTitle} opens, with switches and choices. A participant's choices are
           remembered and recorded, and change nothing else on the site.
         </p>
-        <ul aria-label="Settings pages" className="space-y-3">
+        <ul aria-label="Settings pages" className={LIST}>
           {settingsPages.map((page) => (
             <PageRow key={page.key} page={page} context={context} />
           ))}
@@ -823,7 +870,7 @@ export function SitePagesPage() {
               sample items. Nothing on them works: a participant's opening an item and pressing its
               buttons are recorded.
             </p>
-            <ul aria-label="Preview pages" className="space-y-3">
+            <ul aria-label="Preview pages" className={LIST}>
               {previews.map((page) => (
                 <PageRow key={page.key} page={page} context={context}>
                   {data.canEdit && agent.data?.canRun && (
@@ -841,7 +888,7 @@ export function SitePagesPage() {
         {added.length > 0 && (
           <>
             <h2 className="pt-2 font-semibold">Pages your study added</h2>
-            <ul aria-label="Pages your study added" className="space-y-3">
+            <ul aria-label="Pages your study added" className={LIST}>
               {added.map((page) => (
                 <PageRow key={page.key} page={page} context={context} />
               ))}

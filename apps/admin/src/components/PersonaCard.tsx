@@ -88,7 +88,7 @@ export function PersonaCard({
         </span>
       </summary>
       <form
-        className="mt-2 grid gap-2 sm:grid-cols-2"
+        className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate();

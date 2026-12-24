@@ -107,7 +107,7 @@ function LineRow({
           type="button"
           title="Move the video here"
           onClick={() => onSeek(line.seconds)}
-          className="w-14 shrink-0 text-left font-mono text-xs text-stone-600 underline"
+          className="btn-link w-14 shrink-0 font-mono text-xs text-stone-600"
         >
           {formatStreamTime(line.seconds)}
         </button>
@@ -134,7 +134,7 @@ function LineRow({
             type="button"
             aria-expanded={open}
             onClick={() => onOpen(!open)}
-            className="shrink-0 text-xs underline"
+            className="btn-link shrink-0 text-xs"
           >
             {open ? "Close" : "Change"}
           </button>

@@ -100,7 +100,7 @@ export function CommonsPage() {
   };
 
   return (
-    <main className="page space-y-4">
+    <div className="page space-y-4">
       <Crumbs>
         <Link to="/" className="underline-offset-2 hover:underline">
           Studies
@@ -164,12 +164,12 @@ export function CommonsPage() {
           <div className="flex gap-3">
             <button
               type="button"
-              className="underline"
+              className="btn-link"
               onClick={() => navigator.clipboard.writeText(made)}
             >
               Copy
             </button>
-            <button type="button" className="underline" onClick={() => setMade(null)}>
+            <button type="button" className="btn-link" onClick={() => setMade(null)}>
               Done
             </button>
           </div>
@@ -311,6 +311,6 @@ export function CommonsPage() {
           </table>
         )}
       </section>
-    </main>
+    </div>
   );
 }

@@ -4,6 +4,33 @@ import { type DraftSettings, get, send } from "../api.ts";
 import { useDraftPresence } from "../pages/DraftPage.tsx";
 import { DraftCrumbs, PageHead, UnsavedStatus, useLeaveWarning } from "./PageHead.tsx";
 
+/** What's wrong with a YAML file as it's saved, each with its line when it has one. */
+export function YamlProblems({
+  problems,
+  testId,
+}: {
+  problems: DraftSettings["issues"];
+  testId: string;
+}) {
+  if (problems.length === 0) {
+    return null;
+  }
+  return (
+    <div className="rounded bg-rose-50 p-3 text-sm text-rose-900" data-testid={testId}>
+      <p className="font-medium">To fix in what's saved:</p>
+      <ul className="list-disc pl-5">
+        {problems.map(({ severity, message, line }) => (
+          <li key={`${line ?? ""} ${message}`}>
+            {line !== undefined && <strong className="font-medium">Line {line}. </strong>}
+            {severity === "warning" ? "Check: " : ""}
+            {message}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * A YAML file of the draft, like scenarios.yaml or personas.yaml, written beside its reference,
  * with what's wrong with it as it's saved. It's a page of the draft, so it saves, undoes, and
@@ -116,22 +143,7 @@ export function YamlPage({
               No problems found.
             </p>
           )}
-          {problems.length > 0 && (
-            <div
-              className="rounded bg-rose-50 p-3 text-sm text-rose-900"
-              data-testid="yaml-problems"
-            >
-              <p className="font-medium">To fix in what's saved:</p>
-              <ul className="list-disc pl-5">
-                {problems.map(({ severity, message }) => (
-                  <li key={message}>
-                    {severity === "warning" ? "Check: " : ""}
-                    {message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <YamlProblems problems={problems} testId="yaml-problems" />
         </div>
         {reference}
       </div>

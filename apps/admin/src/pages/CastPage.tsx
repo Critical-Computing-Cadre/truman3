@@ -92,7 +92,7 @@ function ConditionPictures({
               <Avatar seed={actor.username} url={own?.url ?? actor.pictureUrl} size="h-8 w-8" />
               <span className="font-medium">{condition}</span>
               {canEdit && (
-                <label className="cursor-pointer underline">
+                <label className="btn-link">
                   Change
                   <input
                     aria-label={`Picture of ${actor.name} in ${condition}`}
@@ -115,7 +115,7 @@ function ConditionPictures({
               {canEdit && own && (
                 <button
                   type="button"
-                  className="underline"
+                  className="btn-link"
                   onClick={() => {
                     const { [condition]: _removed, ...rest } = others;
                     edits.update.mutate(
@@ -197,7 +197,7 @@ function Person({
               <button
                 type="button"
                 onClick={() => file.current?.click()}
-                className="text-xs underline"
+                className="btn-link text-xs"
               >
                 {edits.setActorPicture.isPending &&
                 edits.setActorPicture.variables?.itemId === actor.id
@@ -224,7 +224,7 @@ function Person({
             </>
           )}
         </div>
-        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
           {bannerOn && (
             <div className="flex items-center gap-3 sm:col-span-2">
               {actor.bannerUrl ? (
@@ -244,7 +244,7 @@ function Person({
                   <button
                     type="button"
                     onClick={() => bannerFile.current?.click()}
-                    className="text-xs underline"
+                    className="btn-link text-xs"
                   >
                     {actor.bannerUrl ? "Change banner" : "Add a banner"}
                   </button>
@@ -252,7 +252,7 @@ function Person({
                     <button
                       type="button"
                       onClick={() => save({ banner: null })}
-                      className="text-xs underline"
+                      className="btn-link text-xs"
                     >
                       Remove banner
                     </button>

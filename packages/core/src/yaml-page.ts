@@ -1,5 +1,6 @@
 import { LineCounter, parseDocument } from "yaml";
 import type { z } from "zod";
+import { yamlProblemLine } from "./yaml-lines.ts";
 
 /**
  * Reads a site page's YAML file with its schema, or says what's wrong with it and on which line:
@@ -23,15 +24,8 @@ export function readYamlPage<T>(
 
   const issue = result.error.issues[0];
   if (!issue) return { error: `This isn't a ${what}.` };
-  // The line of the deepest part of the path the file has.
   const path = issue.path.map((part) => (typeof part === "symbol" ? String(part) : part));
-  let line: number | null = null;
-  for (let depth = path.length; depth >= 0 && line === null; depth -= 1) {
-    const node = doc.getIn(path.slice(0, depth), true);
-    if (node && typeof node === "object" && "range" in node && Array.isArray(node.range)) {
-      line = lineCounter.linePos(node.range[0]).line;
-    }
-  }
+  const line = yamlProblemLine(doc, lineCounter, issue);
   const where = path.length > 0 ? ` (${path.join(".")})` : "";
   return { error: `${line === null ? "" : `Line ${line}`}${where}: ${issue.message}`.trim() };
 }

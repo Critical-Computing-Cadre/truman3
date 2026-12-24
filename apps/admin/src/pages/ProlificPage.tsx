@@ -763,7 +763,7 @@ export function ProlificPage() {
   });
 
   return (
-    <main className="page space-y-4">
+    <div className="page space-y-4">
       <Crumbs>
         <StudyCrumbs title={state.data?.title ?? "This study"} />
       </Crumbs>
@@ -795,6 +795,6 @@ export function ProlificPage() {
           </ul>
         </details>
       )}
-    </main>
+    </div>
   );
 }

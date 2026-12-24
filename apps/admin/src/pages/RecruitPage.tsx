@@ -170,7 +170,7 @@ export function RecruitPage() {
   const exitMatches = redirect ? data.exitRedirect === redirect : Boolean(data.exitRedirect);
 
   return (
-    <main className="page page-narrow space-y-4">
+    <div className="page page-narrow space-y-4">
       <Crumbs>
         <StudyCrumbs title={data.title} />
       </Crumbs>
@@ -182,7 +182,7 @@ export function RecruitPage() {
           .
         </p>
       </div>
-      <fieldset className="grid gap-2 sm:grid-cols-2">
+      <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <legend className="mb-2 font-medium">Where are you recruiting?</legend>
         {choice(
           "prolific",
@@ -209,7 +209,7 @@ export function RecruitPage() {
       {preset && (
         <section aria-label="Setting it up" className="card space-y-4 p-4">
           {platform === "other" && (
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {(
                 [
                   ["idParam", "The ID's name in the link"],
@@ -320,6 +320,6 @@ export function RecruitPage() {
           )}
         </section>
       )}
-    </main>
+    </div>
   );
 }

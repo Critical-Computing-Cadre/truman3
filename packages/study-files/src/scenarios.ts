@@ -1,4 +1,10 @@
-import { SCENARIOS_FILE, type Scenario, type StudyIssue, scenariosFileSchema } from "@truman3/core";
+import {
+  SCENARIOS_FILE,
+  type Scenario,
+  type StudyIssue,
+  scenariosFileSchema,
+  yamlLines,
+} from "@truman3/core";
 import { parse as parseYaml } from "yaml";
 
 /**
@@ -6,9 +12,10 @@ import { parse as parseYaml } from "yaml";
  * what's wrong in plain language.
  */
 export function parseScenarios(text: string): { scenarios: Scenario[]; issues: StudyIssue[] } {
-  const problem = (message: string): StudyIssue => ({
+  const problem = (message: string, line?: number): StudyIssue => ({
     severity: "error",
     message,
+    line,
     file: SCENARIOS_FILE,
   });
   let raw: unknown;
@@ -22,6 +29,7 @@ export function parseScenarios(text: string): { scenarios: Scenario[]; issues: S
   if (parsed.success) {
     return { scenarios: parsed.data.scenarios, issues: [] };
   }
+  const lineOf = yamlLines(text);
   const listed = (raw as { scenarios?: { name?: unknown }[] } | null)?.scenarios;
   return {
     scenarios: [],
@@ -37,9 +45,9 @@ export function parseScenarios(text: string): { scenarios: Scenario[]; issues: S
             : rest.length > 0
               ? ` (${rest.join(".")})`
               : "";
-        return problem(`${which}${where}: ${issue.message}`);
+        return problem(`${which}${where}: ${issue.message}`, lineOf(issue));
       }
-      return problem(`${issue.path.join(".") || "The file"}: ${issue.message}`);
+      return problem(`${issue.path.join(".") || "The file"}: ${issue.message}`, lineOf(issue));
     }),
   };
 }

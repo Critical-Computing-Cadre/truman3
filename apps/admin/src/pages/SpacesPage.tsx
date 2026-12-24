@@ -41,7 +41,7 @@ function FlairList({
                 ? { backgroundColor: item.color, color: textOnAccent(item.color) }
                 : undefined
             }
-            className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${item.color ? "" : "bg-stone-200"}`}
+            className={`flex min-h-6 items-center rounded-full pl-2 text-xs ${canEdit ? "" : "pr-2"} ${item.color ? "" : "bg-stone-200"}`}
           >
             {item.text}
             {canEdit && (
@@ -49,6 +49,7 @@ function FlairList({
                 type="button"
                 aria-label={`Remove ${item.text} from ${label}`}
                 onClick={() => onChange(flair.filter((other) => other !== item))}
+                className="flex h-6 w-6 items-center justify-center rounded-full"
               >
                 ×
               </button>
@@ -81,7 +82,7 @@ function FlairList({
               onChange={(event) => setColor(event.target.value)}
             />
           </label>
-          <button type="button" onClick={add} className="underline">
+          <button type="button" onClick={add} className="btn-link">
             Add
           </button>
         </div>
@@ -132,11 +133,11 @@ function Space({
         )}
         {canEdit && (
           <div className="flex gap-3 text-xs">
-            <button type="button" onClick={() => file.current?.click()} className="underline">
+            <button type="button" onClick={() => file.current?.click()} className="btn-link">
               {uploading ? "Saving..." : space.pictureUrl ? "Change picture" : "Add a picture"}
             </button>
             {space.pictureUrl && (
-              <button type="button" onClick={() => save({ picture: null })} className="underline">
+              <button type="button" onClick={() => save({ picture: null })} className="btn-link">
                 Remove picture
               </button>
             )}
@@ -160,7 +161,7 @@ function Space({
           </div>
         )}
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <CastField
           label="Name"
           required
@@ -205,7 +206,7 @@ function Space({
         )}
         {canEdit && (
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <label className="cursor-pointer underline">
+            <label className="btn-link">
               {space.bannerUrl ? "Change banner" : "Add a banner"}
               <input
                 aria-label={`Banner of ${space.name}`}
@@ -225,7 +226,7 @@ function Space({
               />
             </label>
             {space.bannerUrl && (
-              <button type="button" onClick={() => save({ banner: null })} className="underline">
+              <button type="button" onClick={() => save({ banner: null })} className="btn-link">
                 Remove banner
               </button>
             )}
@@ -248,7 +249,7 @@ function Space({
             />
           </label>
           {canEdit && space.accent && (
-            <button type="button" onClick={() => save({ accent: null })} className="underline">
+            <button type="button" onClick={() => save({ accent: null })} className="btn-link">
               Remove color
             </button>
           )}

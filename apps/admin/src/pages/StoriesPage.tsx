@@ -62,7 +62,7 @@ function StoryCard({
             <button
               type="button"
               onClick={() => file.current?.click()}
-              className="mt-1 w-full text-xs underline"
+              className="btn-link mt-1 w-full text-xs justify-center"
             >
               {story.pictureUrl ? "Change photo" : "Choose a photo"}
             </button>
@@ -70,7 +70,7 @@ function StoryCard({
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-2">
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <label className={LABEL}>
             Who posts it
             <select

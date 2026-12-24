@@ -147,3 +147,4 @@ export {
   type VideoInfo,
   videoLimitProblem,
 } from "./video.ts";
+export { yamlLines } from "./yaml-lines.ts";

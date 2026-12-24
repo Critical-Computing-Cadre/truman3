@@ -10,6 +10,7 @@ import {
 } from "@truman3/core";
 import { describe, expect, it } from "vitest";
 import {
+  defaultNote,
   hiddenFile,
   type ListedPage,
   previewFallback,
@@ -308,5 +309,27 @@ describe("the warning when site pages are turned on or off", () => {
     const warning = switchWarning(true, true, false);
     expect(warning).toContain("after a version without these pages is saved and launched");
     expect(warning).toContain("start a new study");
+  });
+});
+
+describe("what a page with the default's words is called", () => {
+  const shop: ListedPage = {
+    key: "marketplace",
+    kind: "preview",
+    fallback: previewFallback("marketplace"),
+  };
+  const [standard] = defaultPreviewItems("marketplace");
+  const item = (title: string) => ({ ...standard, page: "marketplace", title }) as never;
+
+  it("is the default", () => {
+    expect(defaultNote(about)).toMatch(/^The default\. /);
+    expect(defaultNote(shop, [])).toMatch(/^The default\. /);
+  });
+
+  it("is only the default's words when the study has items of its own there", () => {
+    expect(statusOf(shop, pages({}), conditions, [item("A bicycle")]).changed).toBe(true);
+    expect(defaultNote(shop, [item("A bicycle")])).toBe(
+      "The default words, with your study's own items below.",
+    );
   });
 });

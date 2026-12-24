@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { type Dialog, expect, type Page, test } from "@playwright/test";
 import { ADMIN_PORT } from "../playwright.config.ts";
 
 // A researcher rewrites and hides written site pages (About, Careers and the rest) in the builder,
@@ -97,6 +97,13 @@ test("a researcher rewrites About for one condition and hides Careers", async ({
   await expect(editing.getByRole("tab", { name: "All conditions" })).toBeVisible();
   // It shows the default until the researcher writes their own.
   await expect(aboutTab.getByLabel("Page text")).toHaveValue(/is a set of communities/);
+  // The arrow keys move between the tabs, which are one stop for the Tab key.
+  await editing.getByRole("tab", { name: "All conditions" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(editing.getByRole("tab", { name: "treatment" })).toBeFocused();
+  await expect(editing.getByRole("tabpanel", { name: "treatment" })).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(editing.getByRole("tab", { name: "All conditions" })).toBeFocused();
   await editing.getByRole("tab", { name: "treatment" }).click();
   const story = `We started this site in a garage, in ${stamp}.`;
   await aboutTab.getByLabel("Page text").fill(story);
@@ -106,12 +113,46 @@ test("a researcher rewrites About for one condition and hides Careers", async ({
   await about.getByRole("button", { name: /^Edit/ }).click();
   await editing.getByRole("tab", { name: "treatment" }).click();
   await expect(aboutTab.getByLabel("Page text")).toHaveValue(story);
+  // The browser's Back asks first, and staying keeps the text, and the page.
+  const questions: string[] = [];
+  const stay = async (dialog: Dialog) => {
+    questions.push(dialog.message());
+    await dialog.dismiss();
+  };
+  page.on("dialog", stay);
+  for (const times of [1, 2]) {
+    await page.evaluate(() => window.history.back());
+    await expect.poll(() => questions.length).toBe(times);
+    await expect(page).toHaveURL(/\/site-pages$/);
+    await expect(aboutTab.getByLabel("Page text")).toHaveValue(story);
+  }
+  expect(questions[0]).toContain("aren't saved");
+  page.off("dialog", stay);
   // Hiding it would replace that text, so it waits until the text is saved.
   await expect(aboutTab.getByRole("button", { name: "Hide in this condition" })).toBeDisabled();
   await aboutTab.getByRole("button", { name: "Save changes" }).click();
   await expect(aboutTab.getByRole("button", { name: "Save changes" })).toHaveCount(0);
   await expect(about).toContainText("Changed");
   await page.screenshot({ path: testInfo.outputPath("about.png"), fullPage: true });
+
+  // With it saved, Back goes where it should without asking, and Forward comes back.
+  page.on("dialog", stay);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Site pages", level: 1 })).toBeVisible();
+  expect(questions).toHaveLength(2);
+  page.off("dialog", stay);
+
+  // Leaving anyway goes there, once.
+  await about.getByRole("button", { name: /^Edit/ }).click();
+  await editing.getByRole("tab", { name: "treatment" }).click();
+  await aboutTab.getByLabel("Page text").fill("Never saved.");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Site pages", level: 1 })).toBeVisible();
 
   // Careers is hidden in the control condition. Shown again, it's the default again.
   const careers = page.getByRole("listitem", { name: "Careers" });

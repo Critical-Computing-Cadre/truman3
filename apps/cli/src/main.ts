@@ -32,7 +32,9 @@ const USAGE = `Usage:
 const MAX_WARNINGS_SHOWN = 5;
 
 function describe(issue: StudyIssue): string {
-  const place = [issue.file, issue.row && `row ${issue.row}`].filter(Boolean).join(", ");
+  const place = [issue.file, issue.row && `row ${issue.row}`, issue.line && `line ${issue.line}`]
+    .filter(Boolean)
+    .join(", ");
   return place ? `${place}: ${issue.message}` : issue.message;
 }
 

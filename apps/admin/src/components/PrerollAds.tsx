@@ -95,7 +95,7 @@ export function PrerollAds({
       <p className="text-sm text-stone-600">
         An ad that plays before a video opens. Each condition can have its own, in Conditions.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className={field}>
           How often
           <select
@@ -135,7 +135,7 @@ export function PrerollAds({
       <ul className="space-y-3">
         {prerolls.ads.map((ad, index) => (
           <li key={ad.id} aria-label={`Ad ${ad.id}`} className="space-y-2 rounded bg-stone-50 p-3">
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <label className={field}>
                 Advertiser
                 <input
@@ -215,7 +215,7 @@ export function PrerollAds({
             )}
             <p className="flex flex-wrap items-center gap-3 text-sm">
               Captions
-              <label className="cursor-pointer underline">
+              <label className="btn-link">
                 {ad.captions ? "Replace captions" : "Add captions (.vtt)"}
                 <input
                   type="file"
@@ -231,7 +231,7 @@ export function PrerollAds({
               {ad.captions && (
                 <button
                   type="button"
-                  className="underline"
+                  className="btn-link"
                   onClick={() => {
                     const { captions: _, ...rest } = ad;
                     setAd(index, rest);

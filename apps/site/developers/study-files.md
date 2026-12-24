@@ -121,7 +121,7 @@ id,postID,actor,time,body,likes
 k1,c1,lina_k,-75:40,the red ones on the left are from the stand by the bakery right? so good,2
 ```
 
-`beats.yaml` can also ask for a community that's written while the study runs (ADR 102). The Community page in the builder writes this for you:
+`beats.yaml` can also ask for a community that's written while the study runs (ADR 102). The Written posts page in the builder writes this for you:
 
 ```yaml
 community:

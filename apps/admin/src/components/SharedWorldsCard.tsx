@@ -113,7 +113,7 @@ export function SharedWorldsCard({ studyId, canEdit }: { studyId: string; canEdi
                     <button
                       type="button"
                       onClick={() => setRemoving(null)}
-                      className="text-xs underline"
+                      className="btn-link text-xs"
                     >
                       Cancel
                     </button>
@@ -125,7 +125,7 @@ export function SharedWorldsCard({ studyId, canEdit }: { studyId: string; canEdi
                       remove.reset();
                       setRemoving(item.id);
                     }}
-                    className="text-xs text-rose-700 underline"
+                    className="btn-link text-xs text-rose-700"
                   >
                     Remove
                   </button>

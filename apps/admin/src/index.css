@@ -33,14 +33,34 @@ body {
     @apply outline-2 outline-offset-1 outline-primary;
   }
 
+  /* Beside a label that wraps, they'd be squeezed narrower. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    @apply shrink-0;
+  }
+
+  /* Light enough to look empty, and dark enough to read on white: a browser's own is 3.35:1. */
+  ::placeholder {
+    @apply text-stone-500;
+  }
+
   /*
    * On a touchscreen, checkboxes and radio buttons are 24px, the least a finger can reliably hit,
-   * where a browser draws them at 13px.
+   * where a browser draws them at 13px. Nothing else that's pressed is shorter than that either.
    */
   @media (pointer: coarse) {
     input[type="checkbox"],
     input[type="radio"] {
       @apply h-6 w-6;
+    }
+
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+    select {
+      @apply min-h-6;
+    }
+
+    summary {
+      @apply py-1;
     }
   }
 
@@ -61,6 +81,11 @@ body {
   /* Still 24px tall, the least a finger can reliably hit. */
   .btn-sm {
     @apply min-h-6 px-2 py-1 text-xs;
+  }
+
+  /* A small thing to do that reads as words. As tall as btn-sm, for a finger. */
+  .btn-link {
+    @apply inline-flex min-h-6 cursor-pointer items-center text-left underline;
   }
 
   /* The one thing this page is for. */

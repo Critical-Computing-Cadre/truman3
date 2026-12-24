@@ -367,9 +367,9 @@ export function Frame({
         <Menu label={draftId ? "This study" : "Your lab"} here={here}>
           {draftId ? <StudyMenu draftId={draftId} here={here} /> : <LabMenu me={me} here={here} />}
         </Menu>
-        <div id="content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <main id="content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
           {children}
-        </div>
+        </main>
       </div>
     </div>
   );

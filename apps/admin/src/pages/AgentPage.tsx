@@ -117,7 +117,7 @@ export function AgentPage() {
   };
 
   return (
-    <main className="page page-narrow space-y-4">
+    <div className="page page-narrow space-y-4">
       <PageHead
         crumbs={<DraftCrumbs draftId={draftId} />}
         title="Agent"
@@ -192,6 +192,6 @@ export function AgentPage() {
       {state.data?.runs.map((run) => (
         <RunView key={run.id} run={run} />
       ))}
-    </main>
+    </div>
   );
 }
