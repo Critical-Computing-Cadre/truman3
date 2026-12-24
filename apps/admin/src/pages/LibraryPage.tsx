@@ -255,15 +255,30 @@ export function LibraryPage() {
                     List it
                   </button>
                 )}
-                {study.mine && (
+                {study.mine && study.open && (
                   <button
                     type="button"
                     disabled={opening.isPending}
-                    onClick={() => opening.mutate({ id: study.id, open: !study.open })}
+                    onClick={() => opening.mutate({ id: study.id, open: false })}
                     className="btn"
                   >
-                    {study.open ? "Make it for researchers here only" : "Make it public"}
+                    Make it for researchers here only
                   </button>
+                )}
+                {study.mine && !study.open && (
+                  <ConfirmButton
+                    label="Make it public"
+                    className="btn"
+                    question={`Make ${study.title} public?`}
+                    keep="Not now"
+                    tone="primary"
+                    disabled={opening.isPending}
+                    onConfirm={() => opening.mutateAsync({ id: study.id, open: true })}
+                  >
+                    {study.status === "waiting" ? "Once it's listed, anyone" : "Anyone"} can read
+                    about it and download its replication bundle, without an account. You can stop
+                    that later, but copies people have downloaded are theirs.
+                  </ConfirmButton>
                 )}
                 {(study.mine || decides) && (
                   <ConfirmButton

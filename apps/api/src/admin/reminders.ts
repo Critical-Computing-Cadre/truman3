@@ -9,7 +9,7 @@ import {
   type ProlificSubmission,
   parseSecretKey,
 } from "@truman3/recruit";
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { describeError } from "../errors.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { realClock } from "../participants/session.ts";
@@ -210,9 +210,39 @@ export function createReminders({
   };
 
   /**
+   * Who a study's reminders go out as, or null if they don't: they're off, or whoever turned them
+   * on couldn't now, since they've left the lab, can only view, or aren't connected to Prolific
+   * any more (ADR 90, ADR 134).
+   */
+  const senderOf = async (
+    study: typeof schema.studies.$inferSelect,
+    link: typeof schema.prolificLinks.$inferSelect,
+  ) => {
+    if (link.remindAfterHours === null || !link.remindBy || !study.teamId) {
+      return null;
+    }
+    const [member] = await db
+      .select({ id: schema.researchers.id, name: schema.researchers.name })
+      .from(schema.researchers)
+      .innerJoin(
+        schema.teamMemberships,
+        eq(schema.teamMemberships.researcherId, schema.researchers.id),
+      )
+      .where(
+        and(
+          eq(schema.researchers.id, link.remindBy),
+          eq(schema.teamMemberships.teamId, study.teamId),
+          ne(schema.teamMemberships.role, "viewer"),
+        ),
+      );
+    return member && (await clientFor(member.id)) ? member : null;
+  };
+
+  /**
    * Who'd get a reminder now, from Prolific's list of who took the study. Someone is due one when:
    * they're in the study here and haven't finished or withdrawn, the study's days aren't up for
    * them, they haven't done anything for `afterHours`, and they haven't had a reminder today.
+   * Nobody is while the lab is suspended, since its studies wouldn't let them back in (ADR 70).
    */
   const whoIsDue = async (
     studyId: string,
@@ -229,6 +259,14 @@ export function createReminders({
       ),
     ];
     if (prolificIds.length === 0) {
+      return [];
+    }
+    const [lab] = await db
+      .select({ status: schema.teams.status })
+      .from(schema.teams)
+      .innerJoin(schema.studies, eq(schema.studies.teamId, schema.teams.id))
+      .where(eq(schema.studies.id, studyId));
+    if (lab?.status === "suspended") {
       return [];
     }
     // Where the lab has its own key, people are stored by a stand-in for their ID (ADR 82).
@@ -386,7 +424,7 @@ export function createReminders({
   /** Every study with reminders on gets its send. One study's trouble doesn't stop the others. */
   const sendAllDue = async (now = clock()) => {
     const links = await db
-      .select({ studyId: schema.prolificLinks.studyId, by: schema.prolificLinks.remindBy })
+      .select({ study: schema.studies, link: schema.prolificLinks })
       .from(schema.prolificLinks)
       .innerJoin(schema.studies, eq(schema.studies.id, schema.prolificLinks.studyId))
       .where(
@@ -398,9 +436,12 @@ export function createReminders({
         ),
       );
     let sent = 0;
-    for (const { studyId, by } of links) {
+    for (const { study, link } of links) {
       try {
-        sent += (await send(studyId, by as string, "the schedule", now)).sent;
+        const sender = await senderOf(study, link);
+        if (sender) {
+          sent += (await send(study.id, sender.id, "the schedule", now)).sent;
+        }
       } catch (error) {
         console.error("Reminders couldn't be sent for a study:", describeError(error));
       }
@@ -408,7 +449,7 @@ export function createReminders({
     return sent;
   };
 
-  return { clientFor, studyFor, whoIsDue, send, sendAllDue };
+  return { clientFor, studyFor, senderOf, whoIsDue, send, sendAllDue };
 }
 
 /** Sends due reminders every so often, for as long as the API runs. */
@@ -486,7 +527,7 @@ export function createReminderRoutes(dependencies: ParticipantRouteDependencies)
     if ("refuse" in asked) {
       return c.json(asked.refuse.body, asked.refuse.status);
     }
-    const { link, settings, researcher } = asked;
+    const { study, link, settings, researcher } = asked;
     const afterHours = link.remindAfterHours ?? DEFAULT_HOURS;
     let due: number | null = null;
     let problem: string | null = null;
@@ -506,12 +547,7 @@ export function createReminderRoutes(dependencies: ParticipantRouteDependencies)
           .length;
       }
     }
-    const [by] = link.remindBy
-      ? await db
-          .select({ name: schema.researchers.name })
-          .from(schema.researchers)
-          .where(eq(schema.researchers.id, link.remindBy))
-      : [];
+    const sender = await reminders.senderOf(study, link);
     const sent = await db
       .select({
         day: schema.remindersSent.sentOn,
@@ -528,10 +564,10 @@ export function createReminderRoutes(dependencies: ParticipantRouteDependencies)
       .limit(7);
     return c.json(
       {
-        on: link.remindAfterHours !== null && link.remindBy !== null,
+        on: sender !== null,
         afterHours,
         message: link.remindMessage ?? DEFAULT_MESSAGE,
-        by: by?.name ?? null,
+        by: sender?.name ?? null,
         due,
         problem,
         sent,
@@ -546,7 +582,7 @@ export function createReminderRoutes(dependencies: ParticipantRouteDependencies)
     if ("refuse" in asked) {
       return c.json(asked.refuse.body, asked.refuse.status);
     }
-    const { researcher, link } = asked;
+    const { researcher, study, link } = asked;
     const input = c.req.valid("json");
     const wrong = problemWithMessage(input.message);
     if (wrong) {
@@ -556,7 +592,7 @@ export function createReminderRoutes(dependencies: ParticipantRouteDependencies)
     if (input.on && !(await reminders.clientFor(researcher.id))) {
       return c.json(notConnected, 400);
     }
-    const wasOn = link.remindAfterHours !== null && link.remindBy !== null;
+    const wasOn = (await reminders.senderOf(study, link)) !== null;
     await db.transaction(async (tx) => {
       await tx
         .update(schema.prolificLinks)

@@ -8,7 +8,7 @@ import { createTestDatabase } from "@truman3/db/testing";
 import { createFakeProlific } from "@truman3/recruit/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder } from "@truman3/study-import";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { createReminders, DEFAULT_MESSAGE } from "./reminders.ts";
@@ -717,6 +717,101 @@ describe("reminders to come back (ADR 90)", () => {
     hoursOn = 31;
     await sendAllDue(reminding.clock?.());
     expect(to(made.prolificStudyId)).toHaveLength(1);
+  });
+
+  it("stops when whoever turned it on leaves the lab, until someone else turns it on", async () => {
+    const made = await underWay();
+    const editor = await colleague(made.teamSlug, "editor");
+    // A token that can reach the study on Prolific, so only leaving the lab is what stops it.
+    await call(editor, "PUT", "/admin/prolific", { token: TOKEN });
+    const settings = { on: true, afterHours: 6, message: "Come back. {link}" };
+    expect((await save(editor, made.study.id, settings)).status).toBe(200);
+    expect(await remindersOf(made.cookie, made.study.id)).toMatchObject({ on: true, by: "editor" });
+
+    const [membership] = await database.db
+      .select({ teamId: schema.teamMemberships.teamId, id: schema.teamMemberships.researcherId })
+      .from(schema.teamMemberships)
+      .innerJoin(schema.researchers, eq(schema.researchers.id, schema.teamMemberships.researcherId))
+      .innerJoin(schema.teams, eq(schema.teams.id, schema.teamMemberships.teamId))
+      .where(and(eq(schema.teams.slug, made.teamSlug), eq(schema.teamMemberships.role, "editor")));
+    const removed = await call(
+      made.cookie,
+      "DELETE",
+      `/admin/teams/${membership?.teamId}/members/${membership?.id}`,
+    );
+    expect(removed.status).toBe(200);
+
+    // They're still connected to Prolific, but it isn't their lab's study to message people about.
+    const { sendAllDue } = createReminders(reminding);
+    hoursOn = 7;
+    await sendAllDue(reminding.clock?.());
+    expect(to(made.prolificStudyId)).toEqual([]);
+    expect(await remindersOf(made.cookie, made.study.id)).toMatchObject({ on: false, by: null });
+
+    // Someone still in the lab turns them on, which is on the record, and they go out as them.
+    expect((await save(made.cookie, made.study.id, settings)).status).toBe(200);
+    expect((await stateOf(made.cookie, made.study.id)).actions[0]).toMatchObject({
+      action: "turned reminders on",
+      by: made.email,
+    });
+    await sendAllDue(reminding.clock?.());
+    expect(to(made.prolificStudyId)).toHaveLength(1);
+  });
+
+  it("stops when whoever turned it on can only view, and goes on once they can edit", async () => {
+    const made = await underWay();
+    const editor = await colleague(made.teamSlug, "editor");
+    await call(editor, "PUT", "/admin/prolific", { token: TOKEN });
+    await save(editor, made.study.id, { on: true, afterHours: 6, message: "Back? {link}" });
+    const role = (to: string) =>
+      database.db
+        .update(schema.teamMemberships)
+        .set({ role: to })
+        .where(
+          and(
+            eq(schema.teamMemberships.teamId, made.study.teamId as string),
+            ne(schema.teamMemberships.role, "owner"),
+          ),
+        );
+    const { sendAllDue } = createReminders(reminding);
+    hoursOn = 7;
+    await role("viewer");
+    await sendAllDue(reminding.clock?.());
+    expect(to(made.prolificStudyId)).toEqual([]);
+    expect(await remindersOf(made.cookie, made.study.id)).toMatchObject({ on: false, by: null });
+    await role("editor");
+    await sendAllDue(reminding.clock?.());
+    expect(to(made.prolificStudyId)).toHaveLength(1);
+  });
+
+  it("sends nobody back to a lab that's suspended, by itself or by hand", async () => {
+    const made = await underWay();
+    await save(made.cookie, made.study.id, { on: true, afterHours: 6, message: "Back? {link}" });
+    const lab = (status: "approved" | "suspended") =>
+      database.db
+        .update(schema.teams)
+        .set({ status })
+        .where(eq(schema.teams.id, made.study.teamId as string));
+    const { sendAllDue } = createReminders(reminding);
+    hoursOn = 7;
+    await lab("suspended");
+    await sendAllDue(reminding.clock?.());
+    expect(await sendNow(made.cookie, made.study.id)).toEqual({ sent: 0, failed: 0 });
+    expect(to(made.prolificStudyId)).toEqual([]);
+    await lab("approved");
+    await sendAllDue(reminding.clock?.());
+    expect(to(made.prolificStudyId)).toHaveLength(1);
+  });
+
+  it("says it's off while whoever turned it on isn't connected to Prolific", async () => {
+    const made = await underWay();
+    await save(made.cookie, made.study.id, { on: true, afterHours: 6, message: "Back? {link}" });
+    expect((await call(made.cookie, "DELETE", "/admin/prolific")).status).toBe(200);
+    expect(await remindersOf(made.cookie, made.study.id)).toMatchObject({ on: false, by: null });
+    const { sendAllDue } = createReminders(reminding);
+    hoursOn = 7;
+    await sendAllDue(reminding.clock?.());
+    expect(to(made.prolificStudyId)).toEqual([]);
   });
 
   it("needs {link} in the message, and a connected account to turn it on", async () => {

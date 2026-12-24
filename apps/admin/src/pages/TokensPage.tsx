@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { get, post, send } from "../api.ts";
+import { ConfirmButton } from "../components/ConfirmButton.tsx";
 
 interface Token {
   id: string;
@@ -128,13 +129,17 @@ export function TokensPage() {
                     {token.lastUsedAt ? date(token.lastUsedAt) : "Not used yet"}
                   </td>
                   <td className="text-right">
-                    <button
-                      type="button"
+                    <ConfirmButton
+                      label="Revoke"
                       className="btn btn-sm"
-                      onClick={() => revoke.mutate(token.id)}
+                      question={`Revoke ${token.name}?`}
+                      confirm="Revoke it"
+                      keep="Keep it"
+                      onConfirm={() => revoke.mutateAsync(token.id)}
                     >
-                      Revoke
-                    </button>
+                      Whatever uses this token stops working at once. It can't be brought back, but
+                      you can make another.
+                    </ConfirmButton>
                   </td>
                 </tr>
               ))}

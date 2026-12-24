@@ -128,6 +128,17 @@ test("a lab publishes a study, it's listed, and another lab copies it", async ({
   await expect(mine.getByText("Public", { exact: true })).toHaveCount(0);
   expect(await publicList()).not.toContain(title);
 
+  // Making it public again asks first, since a copy someone downloads can't be taken back.
+  await mine.getByRole("button", { name: "Make it public" }).click();
+  const opening = author.getByRole("dialog", { name: "Make it public" });
+  await expect(opening).toContainText("without an account");
+  await opening.getByRole("button", { name: "Not now" }).click();
+  expect(await publicList()).not.toContain(title);
+  await mine.getByRole("button", { name: "Make it public" }).click();
+  await opening.getByRole("button", { name: "Make it public" }).click();
+  await expect(mine.getByText("Public", { exact: true })).toBeVisible();
+  expect(await publicList()).toContain(title);
+
   // And take it down, once they've said they're sure, and it's gone for everyone.
   await mine.getByRole("button", { name: "Take down" }).click();
   const takingDown = author.getByRole("dialog", { name: "Take down" });

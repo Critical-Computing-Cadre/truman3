@@ -84,11 +84,11 @@ From then on Truman checks every 15 minutes and sends a reminder to anyone who:
 
 The link gets them back in as the same person, on any browser or computer. They don't need to have kept anything.
 
-**Send now** sends to everyone due one, there and then. The page says how many that is first.
+**Send now** sends to everyone due one, there and then. The page says how many that is, and shows you the message once more before it goes.
 
 A few things to know:
 
-- **They're sent as you,** with your Prolific connection. If you disconnect it, or leave the lab, they stop until someone else turns them on.
+- **They're sent as you,** with your Prolific connection. If you disconnect it, leave the lab, or become a viewer, they stop until that changes or someone else turns them on.
 - **Keep the message in character.** Participant screens don't say Truman or research unless your study does, and this message shouldn't either.
 - **Only people who came through Prolific get them,** and only for a study whose Prolific draft was made from this page.
 - **Check how long Prolific gives people.** A Prolific study has a maximum time. If a submission times out there before your study's last day, that person stops getting reminders, and may not be paid. Set it up on Prolific for the days your study runs.

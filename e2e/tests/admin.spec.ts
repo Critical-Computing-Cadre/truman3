@@ -139,7 +139,15 @@ test("a researcher makes a token for an agent, sees it once, and revokes it", as
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByTestId("new-token")).toHaveCount(0);
   const row = page.getByRole("row").filter({ hasText: name });
+  // It can't be brought back, so it asks, and keeping it keeps it working.
+  const revoking = page.getByRole("dialog", { name: "Revoke" });
   await row.getByRole("button", { name: "Revoke" }).click();
+  await expect(revoking).toContainText(name);
+  await revoking.getByRole("button", { name: "Keep it" }).click();
+  await expect(revoking).toBeHidden();
+  expect((await request.get(`${api}/admin/me`, { headers })).status()).toBe(200);
+  await row.getByRole("button", { name: "Revoke" }).click();
+  await revoking.getByRole("button", { name: "Revoke it" }).click();
   await expect(row).toHaveCount(0);
   expect((await request.get(`${api}/admin/me`, { headers })).status()).toBe(401);
 });

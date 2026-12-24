@@ -111,4 +111,14 @@ test("a researcher connects Prolific, creates a draft, and approves and pays peo
   await reminders.screenshot({ path: testInfo.outputPath("reminders.png") });
   await page.getByText("What's been done from here").click();
   await expect(page.getByText(/turned reminders on/)).toBeVisible();
+
+  // Disconnecting stops those reminders, so it says so first.
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  const leaving = page.getByRole("dialog", { name: "Disconnect" });
+  await expect(leaving).toContainText("Reminders you've turned on stop going out");
+  await leaving.getByRole("button", { name: "Stay connected" }).click();
+  await expect(page.getByText("Connected as Pat Researcher")).toBeVisible();
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await leaving.getByRole("button", { name: "Disconnect it" }).click();
+  await expect(page.getByLabel("Prolific API token")).toBeVisible();
 });

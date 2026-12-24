@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { get, post, send } from "../api.ts";
+import { ConfirmButton } from "./ConfirmButton.tsx";
 
 interface Reminders {
   on: boolean;
@@ -135,14 +136,21 @@ export function RemindersCard({ studyId }: { studyId: string }) {
           >
             Save reminders
           </button>
-          <button
-            type="button"
-            disabled={!saved.due || changed || sendNow.isPending}
-            onClick={() => sendNow.mutate()}
+          <ConfirmButton
+            label={saved.due ? `Send to ${people(saved.due)} now` : "Send now"}
             className="btn"
+            question={`Send a reminder to ${people(saved.due ?? 0)}?`}
+            confirm="Send it"
+            keep="Not now"
+            tone="primary"
+            disabled={!saved.due || changed || sendNow.isPending}
+            onConfirm={() => sendNow.mutateAsync()}
           >
-            {saved.due ? `Send to ${people(saved.due)} now` : "Send now"}
-          </button>
+            <p>Prolific sends it straight away, as you, and it can't be taken back. It says:</p>
+            <p className="border-l-2 border-stone-300 pl-2 break-words whitespace-pre-wrap">
+              {saved.message}
+            </p>
+          </ConfirmButton>
           <span className="text-sm text-stone-600">
             {saved.problem ??
               (saved.due === 0

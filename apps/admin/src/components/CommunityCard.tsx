@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, post, send } from "../api.ts";
+import { ConfirmButton } from "./ConfirmButton.tsx";
 
 interface Day {
   id: string;
@@ -44,6 +45,11 @@ const STATUS: Record<Day["status"], string> = {
 
 const dayName = (day: number) =>
   day < 0 ? `${-day} ${day === -1 ? "day" : "days"} before they arrive` : `Day ${day + 1}`;
+/** Which day, and whose: conditions and participants have days of their own. */
+const whichDay = (day: Pick<Day, "day" | "condition" | "participant">) =>
+  dayName(day.day) +
+  (day.condition ? ` in “${day.condition}”` : "") +
+  (day.participant ? ` for participant …${day.participant}` : "");
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
@@ -126,12 +132,7 @@ export function CommunityCard({ studyId, canEdit }: { studyId: string; canEdit: 
             <li key={day.id} className="rounded border border-stone-200">
               <details open={day.status === "held"}>
                 <summary className="cursor-pointer px-3 py-2 text-sm">
-                  <span className="font-medium">
-                    {dayName(day.day)}
-                    {day.condition && ` in “${day.condition}”`}
-                    {day.participant && ` for participant …${day.participant}`}
-                  </span>
-                  : {STATUS[day.status]}
+                  <span className="font-medium">{whichDay(day)}</span>: {STATUS[day.status]}
                   {day.status !== "writing" &&
                     day.status !== "error" &&
                     `, ${day.posts.length} ${day.posts.length === 1 ? "post" : "posts"}`}
@@ -161,15 +162,19 @@ export function CommunityCard({ studyId, canEdit }: { studyId: string; canEdit: 
                         </p>
                       ))}
                       {canEdit && !item.removed && day.status !== "skipped" && (
-                        <button
-                          type="button"
-                          disabled={remove.isPending}
-                          onClick={() => remove.mutate({ dayId: day.id, index: item.index })}
+                        <ConfirmButton
+                          label="Take out"
+                          name={`Take out the post by ${item.actor} at ${clock(item.minute)}`}
                           className="btn btn-danger-quiet mt-1"
-                          aria-label={`Take out the post by ${item.actor} at ${clock(item.minute)}`}
+                          question={`Take out this post by @${item.actor}?`}
+                          confirm="Take it out"
+                          keep="Keep it"
+                          disabled={remove.isPending}
+                          onConfirm={() => remove.mutateAsync({ dayId: day.id, index: item.index })}
                         >
-                          Take out
-                        </button>
+                          It goes, with its replies, for everyone who has it and everyone still to
+                          reach this day. It can't be put back.
+                        </ConfirmButton>
                       )}
                     </div>
                   ))}
@@ -197,14 +202,21 @@ export function CommunityCard({ studyId, canEdit }: { studyId: string; canEdit: 
                       >
                         Approve this day
                       </button>
-                      <button
-                        type="button"
-                        disabled={decide.isPending}
-                        onClick={() => decide.mutate({ dayId: day.id, decision: "skip" })}
+                      <ConfirmButton
+                        label="Skip it"
                         className="btn"
+                        question="Skip this day?"
+                        confirm="Skip this day"
+                        keep="Go back"
+                        disabled={decide.isPending}
+                        onConfirm={() => decide.mutateAsync({ dayId: day.id, decision: "skip" })}
                       >
-                        Skip it
-                      </button>
+                        <p className="font-medium">{whichDay(day)}</p>
+                        <p>
+                          Nobody sees anything the community wrote for it, and nothing is written in
+                          its place. It can't be approved later.
+                        </p>
+                      </ConfirmButton>
                     </div>
                   )}
                 </div>
