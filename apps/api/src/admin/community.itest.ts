@@ -210,6 +210,7 @@ describe("drafting a community", () => {
       `/admin/drafts/${draftId}/community/${run.id}`,
     );
     expect(removed.status).toBe(200);
+    expect(await removed.json()).toMatchObject({ kept: 0 });
     expect(await generated(draftId)).toEqual([]);
     const after = (
       await database.db
@@ -218,6 +219,37 @@ describe("drafting a community", () => {
         .where(and(eq(schema.draftItems.draftId, draftId), isNull(schema.draftItems.deletedAt)))
     ).length;
     expect(after).toBe(before);
+  });
+
+  it("leaves a post that someone's own post quotes, and says so", async () => {
+    const { cookie, draftId } = await draft();
+    await call(app, cookie, "POST", `/admin/drafts/${draftId}/community`, {
+      ...ask,
+      daysBefore: 0,
+    });
+    const run = await finished(cookie, draftId);
+    const items = await database.db
+      .select()
+      .from(schema.draftItems)
+      .where(and(eq(schema.draftItems.draftId, draftId), isNull(schema.draftItems.deletedAt)));
+    const written = new Set((await generated(draftId)).map(({ id }) => id));
+    const quoted = items.find(({ id, kind }) => kind === "post" && written.has(id));
+    const own = items.find(({ id, kind }) => kind === "post" && !written.has(id));
+    expect(quoted && own).toBeTruthy();
+    await database.db
+      .update(schema.draftItems)
+      .set({ data: { ...(own?.data as object), quoteOfId: quoted?.id } })
+      .where(eq(schema.draftItems.id, own?.id as string));
+
+    const response = await call(
+      app,
+      cookie,
+      "DELETE",
+      `/admin/drafts/${draftId}/community/${run.id}`,
+    );
+    expect(await response.json()).toMatchObject({ kept: 1 });
+    const left = await generated(draftId);
+    expect(left.filter(({ kind }) => kind === "post").map(({ id }) => id)).toEqual([quoted?.id]);
   });
 
   it("isn't for viewers, someone signed out, or a server with no model", async () => {

@@ -20,6 +20,9 @@ export function LabPage() {
   return (
     <div className="page page-narrow flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Your lab</h1>
+      {me.data.teams.length === 0 && (
+        <p>You aren't in a lab now. To join one, ask one of its owners to invite you.</p>
+      )}
       {me.data.teams.map((team) => (
         <div key={team.id} className="flex flex-col gap-3">
           <MembersCard team={team} me={me.data.email} />
@@ -190,7 +193,7 @@ function TeamAiCard({ team }: { team: Researcher["teams"][number] }) {
   const starterLeft = starterBudgetUsd === null ? null : starterBudgetUsd - hostUsd;
   const withoutKey =
     !hostKey || team.status !== "approved" || (starterLeft !== null && starterLeft <= 0)
-      ? "Nothing in your lab can use Claude until it has a key again. Studies people are in now use the fixed lines they were written with."
+      ? "Nothing in your lab can use Claude until it has a key again. Studies people are in now use the fixed lines they were written with, and a live community gets no new days."
       : starterLeft === null
         ? "Your lab goes back to using this Truman's own key."
         : `Your lab goes back to its starter budget, which has ${dollars(starterLeft)} left.`;
@@ -303,10 +306,10 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
       send(method, `/admin/teams/${team.id}${path}`, body),
     onSuccess: refresh,
   });
-  // Someone changing their own place in the lab changes what this page lets them do.
+  // Someone changing their own place in the lab changes what every page shows and lets them do.
   const changeMine = async (request: { method: string; path: string; body?: object }) => {
     await change.mutateAsync(request);
-    await client.invalidateQueries({ queryKey: ["admin-me"] });
+    await client.invalidateQueries();
   };
   // An owner's new role for themselves, until they've said they're sure.
   const steppingDown = useRef<HTMLDialogElement>(null);
@@ -386,8 +389,12 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
                         changeMine({ method: "DELETE", path: `/members/${member.id}` })
                       }
                     >
-                      You lose its studies and their results at once. What you made stays with the
-                      lab. To come back, one of its owners has to invite you.
+                      <p>
+                        You lose its studies and their results at once, and reminders you turned on
+                        stop. What you made stays with the lab, and any commons grant works until
+                        someone revokes it.
+                      </p>
+                      <p>To come back, one of its owners has to invite you.</p>
                     </ConfirmButton>
                   ) : (
                     owner && (
@@ -401,8 +408,12 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
                           change.mutateAsync({ method: "DELETE", path: `/members/${member.id}` })
                         }
                       >
-                        They lose its studies and their results at once. What they made stays with
-                        the lab. To have them back, send a new invitation.
+                        <p>
+                          They lose its studies and their results at once, and reminders they turned
+                          on stop. What they made stays with the lab, and any commons grant works
+                          until you revoke it.
+                        </p>
+                        <p>To have them back, send a new invitation.</p>
                       </ConfirmButton>
                     )
                   )}
@@ -449,8 +460,12 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
           });
         }}
       >
-        You can't change it back yourself. Another owner can. Only owners choose who's in the lab,
-        change its Claude key, delete its studies, or download recruitment IDs.
+        <p>
+          {myNewRole === "viewer"
+            ? "You'd see the lab's studies and results, and change nothing."
+            : "You'd still build, launch, and export studies. Only owners choose who's in the lab, change its Claude key, delete its studies, or download recruitment IDs."}
+        </p>
+        <p>You can't change it back yourself. Another owner can.</p>
       </ConfirmDialog>
       {owner && (
         <form

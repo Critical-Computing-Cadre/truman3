@@ -145,7 +145,15 @@ const removeRoute = createRoute({
   responses: {
     200: {
       description: "Removed",
-      content: { "application/json": { schema: z.object({ removed: z.number() }) } },
+      content: {
+        "application/json": {
+          schema: z.object({
+            removed: z.number(),
+            /** Posts that stayed, since another post quotes, reposts or crossposts them. */
+            kept: z.number(),
+          }),
+        },
+      },
     },
     401: { description: "Not signed in", content: errorBody },
     403: { description: "Viewers can't", content: errorBody },
@@ -485,6 +493,7 @@ export function createCommunityRoutes({ db, writer }: ParticipantRouteDependenci
       ({ provenance }) => (provenance as { detail?: { run?: string } }).detail?.run === runId,
     );
     let removed = 0;
+    let kept = 0;
     for (const item of [
       ...written.filter(({ kind }) => kind === "post"),
       ...written.filter(({ kind }) => kind === "comment"),
@@ -492,9 +501,11 @@ export function createCommunityRoutes({ db, writer }: ParticipantRouteDependenci
       const result = await deleteItem(db, draftId, item.id, checked.researcher.id);
       if ("deleted" in result) {
         removed += result.deleted;
+      } else if (result.problem === "in-use") {
+        kept += 1;
       }
     }
-    return c.json({ removed }, 200);
+    return c.json({ removed, kept }, 200);
   });
 
   return app;

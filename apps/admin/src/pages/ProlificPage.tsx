@@ -130,9 +130,9 @@ function ConnectCard({ connection }: { connection: Connection }) {
           disabled={disconnect.isPending}
           onConfirm={() => disconnect.mutateAsync()}
         >
-          Reminders you've turned on stop going out, in every study, and you can't approve or pay
-          people from here. Nothing changes on Prolific. To connect again, you'll need a Prolific
-          token.
+          Reminders you've turned on stop going out, in every study, until you connect again or
+          someone else turns them on. You can't approve or pay people from here. Nothing changes on
+          Prolific. To connect again, you'll need a Prolific token.
         </ConfirmButton>
       </section>
     );

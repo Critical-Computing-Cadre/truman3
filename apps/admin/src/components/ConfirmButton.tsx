@@ -1,4 +1,5 @@
 import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 interface Question {
   /** The box's accessible name, which is what the button that opens it says. */
@@ -18,6 +19,10 @@ interface Question {
 /**
  * The box that asks before something is done. It says what will happen, and stays open, with the
  * reason, if it doesn't work. Use ConfirmButton, unless what opens it isn't a button.
+ *
+ * It's drawn at the end of the page, not where it's used. An open box inside a table's cell would
+ * take after the cell's text, and one inside a <details> that closes would vanish with the page
+ * still waiting on it.
  */
 export function ConfirmDialog({
   dialog,
@@ -40,18 +45,23 @@ export function ConfirmDialog({
       dialog.current?.close();
     } catch (error) {
       setProblem((error as Error).message);
+      // A browser may let a second Escape close it while it works. What went wrong still shows.
+      if (dialog.current?.open === false) {
+        dialog.current.showModal();
+      }
     } finally {
       setPending(false);
     }
   };
 
-  return (
-    // It may be in a table or a list, whose text it shouldn't take after.
+  return createPortal(
     <dialog
       ref={dialog}
       aria-label={label}
+      // It's being done, and closing the box wouldn't stop it.
+      onCancel={(event) => pending && event.preventDefault()}
       onClose={() => setProblem(null)}
-      className="m-auto w-[min(90vw,30rem)] p-6 text-left font-normal whitespace-normal backdrop:bg-black/50"
+      className="m-auto w-[min(90vw,30rem)] p-6 backdrop:bg-black/50"
     >
       <h2 className="mb-2 text-lg font-semibold break-words">{question}</h2>
       <div className="mb-4 space-y-2 text-sm">{children}</div>
@@ -61,7 +71,12 @@ export function ConfirmDialog({
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => dialog.current?.close()} className="btn">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => dialog.current?.close()}
+          className="btn"
+        >
           {keep}
         </button>
         <button
@@ -73,7 +88,8 @@ export function ConfirmDialog({
           {confirm}
         </button>
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

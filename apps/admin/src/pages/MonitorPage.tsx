@@ -317,7 +317,8 @@ function PhotosToLookAt({ studyId, canEdit }: { studyId: string; canEdit: boolea
                     onConfirm={() => decide.mutateAsync({ id: upload.id, decision: "remove" })}
                   >
                     The photo is deleted, and can't be brought back. Where it was, everyone sees
-                    “This photo was removed.”, including the participant who posted it.
+                    “This photo was removed.”, including the participant who posted it. Someone who
+                    already has it on their screen may see it for up to an hour more.
                   </ConfirmButton>
                 </div>
               )}

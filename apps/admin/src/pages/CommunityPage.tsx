@@ -140,13 +140,18 @@ export function CommunityPage() {
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: (runId: string) => send("DELETE", `/admin/drafts/${draftId}/community/${runId}`),
+    mutationFn: (runId: string) =>
+      send<{ removed: number; kept: number }>(
+        "DELETE",
+        `/admin/drafts/${draftId}/community/${runId}`,
+      ),
     onSuccess: refresh,
   });
 
   const run = state.data?.run ?? null;
   const running = run?.status === "running";
-  const takenOut = remove.isSuccess && remove.variables === run?.id;
+  // How many of its posts had to stay, once it's been taken out.
+  const kept = remove.isSuccess && remove.variables === run?.id ? remove.data.kept : null;
   const actors = info.data?.actors ?? [];
   const conditions = info.data?.conditions ?? [];
   const canEdit = info.data?.canEdit && !info.data.closed;
@@ -213,18 +218,29 @@ export function CommunityPage() {
               </Link>
               {canEdit && run.progress.posts + run.progress.replies > 0 && (
                 <ConfirmButton
-                  label={takenOut ? "Taken out" : "Take out what this wrote"}
+                  label={kept === 0 ? "Taken out" : "Take out what this wrote"}
                   question="Take out everything this draft wrote?"
                   confirm="Take it all out"
                   keep="Keep it"
-                  disabled={remove.isPending || takenOut}
+                  disabled={remove.isPending || kept === 0}
                   onConfirm={() => remove.mutateAsync(run.id)}
                 >
-                  Every post and reply it wrote goes, including any you've changed since. Recent
-                  changes, on the Feed page, can put back only the last 30, one at a time.
+                  <p>
+                    Every post and reply it wrote goes, including any you've changed since, with
+                    whatever's written under them. A post that another one quotes or reposts stays.
+                  </p>
+                  <p>
+                    Recent changes, on the Feed page, can put back only the last 30, one at a time.
+                  </p>
                 </ConfirmButton>
               )}
             </div>
+          )}
+          {kept !== null && kept > 0 && (
+            <p role="status" className="text-sm text-stone-700">
+              {kept === 1 ? "One post" : `${kept} posts`} stayed, because another post quotes or
+              reposts {kept === 1 ? "it" : "them"}. Take that one out first.
+            </p>
           )}
         </section>
       )}

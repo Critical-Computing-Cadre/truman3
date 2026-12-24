@@ -45,6 +45,11 @@ const STATUS: Record<Day["status"], string> = {
 
 const dayName = (day: number) =>
   day < 0 ? `${-day} ${day === -1 ? "day" : "days"} before they arrive` : `Day ${day + 1}`;
+/** Which day, and whose: conditions and participants have days of their own. */
+const whichDay = (day: Pick<Day, "day" | "condition" | "participant">) =>
+  dayName(day.day) +
+  (day.condition ? ` in “${day.condition}”` : "") +
+  (day.participant ? ` for participant …${day.participant}` : "");
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
@@ -127,12 +132,7 @@ export function CommunityCard({ studyId, canEdit }: { studyId: string; canEdit: 
             <li key={day.id} className="rounded border border-stone-200">
               <details open={day.status === "held"}>
                 <summary className="cursor-pointer px-3 py-2 text-sm">
-                  <span className="font-medium">
-                    {dayName(day.day)}
-                    {day.condition && ` in “${day.condition}”`}
-                    {day.participant && ` for participant …${day.participant}`}
-                  </span>
-                  : {STATUS[day.status]}
+                  <span className="font-medium">{whichDay(day)}</span>: {STATUS[day.status]}
                   {day.status !== "writing" &&
                     day.status !== "error" &&
                     `, ${day.posts.length} ${day.posts.length === 1 ? "post" : "posts"}`}
@@ -205,7 +205,7 @@ export function CommunityCard({ studyId, canEdit }: { studyId: string; canEdit: 
                       <ConfirmButton
                         label="Skip it"
                         className="btn"
-                        question={`Skip “${dayName(day.day)}”?`}
+                        question={`Skip ${whichDay(day)}?`}
                         confirm="Skip this day"
                         keep="Go back"
                         disabled={decide.isPending}

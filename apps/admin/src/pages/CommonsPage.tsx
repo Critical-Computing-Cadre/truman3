@@ -215,7 +215,8 @@ export function CommonsPage() {
                       <p>
                         Whatever holds this grant can't make worlds any more, or act as its accounts
                         in the ones it made. The worlds stay open to the people in them, and posts
-                        already scheduled still appear unless you remove the account they're under.
+                        already scheduled still appear. Removing an outside account, below, stops
+                        the ones it had scheduled.
                       </p>
                       <p>
                         It can't be brought back. A new grant for this study can take over the same
@@ -317,8 +318,8 @@ export function CommonsPage() {
                         onConfirm={() => removeSeat.mutateAsync(seat.id)}
                       >
                         Nothing can act as this account again, and what it had scheduled won't
-                        appear. What it already wrote stays, and you can remove that on the Monitor
-                        page.
+                        appear. What it already wrote stays. You can remove that on the Monitor
+                        page, if the study's cast has a moderator.
                       </ConfirmButton>
                     </td>
                   </tr>

@@ -29,9 +29,10 @@ These ask since this ADR:
 
 **These don't ask:**
 
-- **Switches that go back as easily,** such as Pause all live writing, Archive, another member's role, and cancelling an invitation, which can be sent again.
+- **Switches that go back as easily,** such as Pause all live writing, Archive, a lab's limits, another member's role, and cancelling an invitation, which can be sent again.
 - **Saying yes to what the page put in front of you,** such as approving a day, a lab, or a line, or releasing a photo.
-- **Skip it, for a line waiting on the Monitor page.** A participant is waiting on the answer, and there may be many in an hour. This is the one that breaks the rule.
+- **Skip it, for a line waiting on the Monitor page.** It can't be undone, so this breaks the rule. But a participant is waiting on the answer, and there may be many in an hour.
+- **Turning reminders on.** Participants feel it, within 15 minutes, so this breaks the rule too. But it already takes two steps, ticking the box and saving, with the message in view above the button.
 - **Edits to a draft,** which Recent changes can undo. Taking out a whole drafted community does ask, since Recent changes shows only the last 30.
 
 ## Alternatives considered
@@ -42,6 +43,9 @@ These ask since this ADR:
 
 ## Consequences
 
+- **Reminders now stop when whoever turned them on leaves the lab.** ADR 90 and the guide said they did. Nothing checked, so someone removed from a lab went on messaging its participants. The page also says they're off while that person isn't connected to Prolific.
+- **The box is drawn at the end of the page** (a React portal). Inside a `<details>` that closed on its own, it vanished and left the page waiting.
+- **It can't be put away while it's working,** since that wouldn't stop anything.
 - A new button that fits the rule uses `ConfirmButton`.
 - **Unlink, on the Prolific page, is as it was.** It's behind "Stop linking this study", which already says what happens.
 - The boxes for launching, deleting a study, withdrawing someone, and paying people came first, and ask for more than a yes. They have their own code.
