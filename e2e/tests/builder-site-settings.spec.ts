@@ -179,9 +179,9 @@ test("a researcher renames a setting for one condition and hides a page", async 
   await page.getByRole("link", { name: "Site pages", exact: true }).click();
   const debrief = settings.getByRole("listitem", { name: "Debrief" });
   await expect(debrief).toContainText("Nowhere to show it yet.");
-  await expect(debrief).toContainText("the last page after the feed");
   await debrief.getByRole("button", { name: /^Edit/ }).click();
   const debriefing = page.getByRole("region", { name: "Debrief" });
+  await expect(debriefing).toContainText("the last page after the feed");
   await debriefing.getByLabel(/Where your survey tells them/).fill("Qualtrics, last page");
   await debriefing.getByRole("button", { name: "Save changes" }).first().click();
   await expect(debriefing.getByLabel(/Where your survey tells them/)).toHaveValue(

@@ -128,11 +128,13 @@ test("a lab publishes a study, it's listed, and another lab copies it", async ({
   await expect(mine.getByText("Public", { exact: true })).toHaveCount(0);
   expect(await publicList()).not.toContain(title);
 
-  // And take it down, and it's gone for everyone.
-  await author
-    .getByRole("listitem", { name: title })
-    .getByRole("button", { name: "Take down" })
-    .click();
+  // And take it down, once they've said they're sure, and it's gone for everyone.
+  await mine.getByRole("button", { name: "Take down" }).click();
+  const takingDown = author.getByRole("dialog", { name: "Take down" });
+  await takingDown.getByRole("button", { name: "Keep it here" }).click();
+  await expect(mine).toBeVisible();
+  await mine.getByRole("button", { name: "Take down" }).click();
+  await takingDown.getByRole("button", { name: "Take it down" }).click();
   await expect(author.getByRole("listitem", { name: title })).toHaveCount(0);
   for (const page of [author, reader, operator]) {
     await page.context().close();

@@ -74,7 +74,7 @@ function MainColor({
         />
         <code>{value ?? own}</code>
         {value !== undefined && (
-          <button type="button" onClick={() => onChange(undefined)} className="underline">
+          <button type="button" onClick={() => onChange(undefined)} className="btn-link">
             Use this kind of site's own color
           </button>
         )}
@@ -651,7 +651,7 @@ function ForShow({
       {places.map((place) => (
         <div key={place}>
           <p className="text-xs font-semibold tracking-wide text-stone-600 uppercase">{place}</p>
-          <div className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+          <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
             {items
               .filter(({ where }) => where === place)
               .map(({ key, label: itemLabel, opens }) => (
@@ -834,7 +834,7 @@ function ArmDifferences({ arm, set }: { arm: EditingArm; set: (arm: EditingArm) 
       <summary className="cursor-pointer text-stone-600">
         Settings that differ in this condition{changed > 0 ? ` (${changed})` : ""}
       </summary>
-      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+      <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField
           label="Platform"
           value={(platform.style as string) ?? ""}
@@ -1354,7 +1354,7 @@ function KarmaChanges({
           <button
             type="button"
             onClick={() => onChange(changes.filter((_, at) => at !== index))}
-            className="underline"
+            className="btn-link"
           >
             Remove
           </button>

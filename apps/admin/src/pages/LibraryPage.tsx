@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { download, get, post, send } from "../api.ts";
+import { ConfirmButton } from "../components/ConfirmButton.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 
 interface LibraryStudy {
   id: string;
@@ -189,17 +191,21 @@ export function LibraryPage() {
   }
   const { studies, decides } = library.data;
   return (
-    <main className="page space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">
-          Library <span className="text-lg font-normal text-stone-600">({studies.length})</span>
-        </h1>
-        <p className="text-stone-600">
-          Studies other labs here have published, as they ran. Copy one into your lab to rerun it or
-          build on it. To publish one of yours, press <strong>Publish</strong> beside a saved
-          version on the Studies page.
-        </p>
-      </div>
+    <div className="page space-y-4">
+      <PageHead
+        title={
+          <>
+            Library <span className="text-lg font-normal text-stone-600">({studies.length})</span>
+          </>
+        }
+        intro={
+          <p>
+            Studies other labs here have published, as they ran. Copy one into your lab to rerun it
+            or build on it. To publish one of yours, press <strong>Publish</strong> beside a saved
+            version on the Studies page.
+          </p>
+        }
+      />
       {studies.length === 0 && (
         <div className="card border-dashed p-8 text-center text-stone-600">
           Nothing has been published here yet.
@@ -260,14 +266,17 @@ export function LibraryPage() {
                   </button>
                 )}
                 {(study.mine || decides) && (
-                  <button
-                    type="button"
+                  <ConfirmButton
+                    label="Take down"
+                    question={`Take down ${study.title}?`}
+                    keep="Keep it here"
+                    confirm="Take it down"
                     disabled={decide.isPending}
-                    onClick={() => decide.mutate({ id: study.id, status: "removed" })}
-                    className="btn btn-danger-quiet"
+                    onConfirm={() => decide.mutateAsync({ id: study.id, status: "removed" })}
                   >
-                    Take down
-                  </button>
+                    Nobody will find it in the Library, or be able to copy it from there. Copies
+                    labs have already made stay theirs.
+                  </ConfirmButton>
                 )}
               </div>
             </div>
@@ -317,6 +326,6 @@ export function LibraryPage() {
           </li>
         ))}
       </ul>
-    </main>
+    </div>
   );
 }

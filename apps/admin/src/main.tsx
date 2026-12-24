@@ -9,6 +9,7 @@ import {
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ApiError, get, post, type Researcher } from "./api.ts";
+import { askBeforeBack } from "./components/PageHead.tsx";
 import { Frame } from "./components/Shell.tsx";
 import "./index.css";
 import { AgentPage } from "./pages/AgentPage.tsx";
@@ -260,6 +261,9 @@ const tokensRoute = createRoute({
   path: "/tokens",
   component: TokensPage,
 });
+
+// Before the router, so it hears of Back first.
+askBeforeBack(() => router.history.location);
 
 const router = createRouter({
   // "/admin/" from the build, without the last slash.

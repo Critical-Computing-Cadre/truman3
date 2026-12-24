@@ -3,6 +3,7 @@ import {
   type PersonasFile,
   personasFileSchema,
   type StudyIssue,
+  yamlLines,
 } from "@truman3/core";
 import { parse as parseYaml } from "yaml";
 
@@ -11,9 +12,10 @@ export function parsePersonas(text: string): {
   personas: PersonasFile | null;
   issues: StudyIssue[];
 } {
-  const problem = (message: string): StudyIssue => ({
+  const problem = (message: string, line?: number): StudyIssue => ({
     severity: "error",
     message,
+    line,
     file: PERSONAS_FILE,
   });
   let raw: unknown;
@@ -27,6 +29,7 @@ export function parsePersonas(text: string): {
   if (parsed.success) {
     return { personas: parsed.data, issues: [] };
   }
+  const lineOf = yamlLines(text);
   const listed = (raw as { personas?: { id?: unknown }[] } | null)?.personas;
   return {
     personas: null,
@@ -37,9 +40,10 @@ export function parsePersonas(text: string): {
         const which = typeof id === "string" ? `The persona "${id}"` : `Persona ${index + 1}`;
         return problem(
           `${which}${rest.length > 0 ? ` (${rest.join(".")})` : ""}: ${issue.message}`,
+          lineOf(issue),
         );
       }
-      return problem(`${issue.path.join(".") || "The file"}: ${issue.message}`);
+      return problem(`${issue.path.join(".") || "The file"}: ${issue.message}`, lineOf(issue));
     }),
   };
 }

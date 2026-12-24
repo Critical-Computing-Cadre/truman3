@@ -4,6 +4,7 @@ import { BEATS_FILE } from "@truman3/core";
 import { useState } from "react";
 import { type DraftSettings, get, post, send } from "../api.ts";
 import { DraftCrumbs, PageHead, UnsavedStatus, useLeaveWarning } from "../components/PageHead.tsx";
+import { YamlProblems } from "../components/YamlPage.tsx";
 import { useDraftPresence } from "./DraftPage.tsx";
 
 /** What a study with no beats starts from: one beat to copy, which does nothing until it's saved. */
@@ -252,7 +253,7 @@ export function BeatsPage() {
           This study has no beats yet. Here's one to start from. Nothing happens until it's saved.
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-2">
           <textarea
             aria-label="Beats"
@@ -290,22 +291,7 @@ export function BeatsPage() {
               No problems found.
             </p>
           )}
-          {problems.length > 0 && (
-            <div
-              className="rounded bg-rose-50 p-3 text-sm text-rose-900"
-              data-testid="beat-problems"
-            >
-              <p className="font-medium">To fix in what's saved:</p>
-              <ul className="list-disc pl-5">
-                {problems.map(({ severity, message }) => (
-                  <li key={message}>
-                    {severity === "warning" ? "Check: " : ""}
-                    {message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <YamlProblems problems={problems} testId="beat-problems" />
         </div>
         <div className="space-y-4">
           {canEdit && <Rehearse draftId={draftId} disabled={dirty || save.isPending} />}

@@ -150,7 +150,7 @@ export function CommunityPage() {
   const canEdit = info.data?.canEdit && !info.data.closed;
 
   return (
-    <main className="page page-narrow space-y-4">
+    <div className="page page-narrow space-y-4">
       <PageHead
         crumbs={<DraftCrumbs draftId={draftId} />}
         title="Written posts"
@@ -257,7 +257,7 @@ export function CommunityPage() {
               className={input}
             />
           </label>
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             {(
               [
                 ["Posts a day", postsPerDay, setPostsPerDay, 1, 30],
@@ -456,6 +456,6 @@ export function CommunityPage() {
           )}
         </form>
       )}
-    </main>
+    </div>
   );
 }

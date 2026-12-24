@@ -602,7 +602,7 @@ export interface DraftSettings {
   pages: Record<string, { revision: number; text: string }>;
   /** Pages saved and then taken out, with the revision to send back to write one again. */
   removedPages: Record<string, number>;
-  issues: { severity: "error" | "warning"; message: string; file?: string }[];
+  issues: { severity: "error" | "warning"; message: string; file?: string; line?: number }[];
 }
 
 export interface ContentPack {

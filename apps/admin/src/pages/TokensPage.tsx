@@ -45,7 +45,7 @@ export function TokensPage() {
   };
 
   return (
-    <main className="page page-narrow space-y-4">
+    <div className="page page-narrow space-y-4">
       <h1 className="text-2xl font-semibold">Access for agents</h1>
       <p className="text-sm text-stone-700">
         A token lets an agent, such as Claude through Truman's MCP server, work in Truman for you:
@@ -97,7 +97,7 @@ export function TokensPage() {
             Keep it like a password: in your MCP client's settings, never in a study or a shared
             file. It lasts 90 days.
           </p>
-          <button type="button" className="underline" onClick={() => setMade(null)}>
+          <button type="button" className="btn-link" onClick={() => setMade(null)}>
             Done
           </button>
         </div>
@@ -142,6 +142,6 @@ export function TokensPage() {
           </table>
         )}
       </section>
-    </main>
+    </div>
   );
 }

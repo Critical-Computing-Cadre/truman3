@@ -134,8 +134,9 @@ test("a study without search keeps the old box", async ({ page }, testInfo) => {
   const box = await topBox(page);
   await box.fill("pizza");
   await box.press("Enter");
+  // The page sends what it's tracked every five seconds, so this waits for longer than that.
   await expect
-    .poll(async () => await recorded(id, "decor.pressed"))
+    .poll(async () => await recorded(id, "decor.pressed"), { timeout: 15_000 })
     .toContainEqual(expect.objectContaining({ key: "search" }));
   await expect(page).not.toHaveURL(/\/search/);
   await expect(page).not.toHaveURL(/\/tags\//);

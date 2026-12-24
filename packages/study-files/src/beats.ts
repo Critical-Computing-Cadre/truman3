@@ -1,4 +1,10 @@
-import { BEATS_FILE, type BeatsFile, beatsFileSchema, type StudyIssue } from "@truman3/core";
+import {
+  BEATS_FILE,
+  type BeatsFile,
+  beatsFileSchema,
+  type StudyIssue,
+  yamlLines,
+} from "@truman3/core";
 import { parse as parseYaml } from "yaml";
 
 /**
@@ -7,9 +13,10 @@ import { parse as parseYaml } from "yaml";
  */
 export function parseBeats(text: string): BeatsFile & { issues: StudyIssue[] } {
   const empty = beatsFileSchema.parse({});
-  const problem = (message: string): StudyIssue => ({
+  const problem = (message: string, line?: number): StudyIssue => ({
     severity: "error",
     message,
+    line,
     file: BEATS_FILE,
   });
   let raw: unknown;
@@ -23,6 +30,7 @@ export function parseBeats(text: string): BeatsFile & { issues: StudyIssue[] } {
   if (parsed.success) {
     return { ...parsed.data, issues: [] };
   }
+  const lineOf = yamlLines(text);
   const listed = raw as { beats?: { id?: unknown }[]; decide?: { id?: unknown }[] } | null;
   return {
     ...empty,
@@ -36,9 +44,9 @@ export function parseBeats(text: string): BeatsFile & { issues: StudyIssue[] } {
             ? `The ${noun} "${id}"`
             : `${noun === "beat" ? "Beat" : "Decision point"} ${index + 1}`;
         const where = rest.length > 0 ? ` (${rest.join(".")})` : "";
-        return problem(`${which}${where}: ${issue.message}`);
+        return problem(`${which}${where}: ${issue.message}`, lineOf(issue));
       }
-      return problem(`${issue.path.join(".") || "The file"}: ${issue.message}`);
+      return problem(`${issue.path.join(".") || "The file"}: ${issue.message}`, lineOf(issue));
     }),
   };
 }

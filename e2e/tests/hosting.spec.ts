@@ -48,6 +48,28 @@ test("a lab applies, builds while it waits, and an operator approves it (ADR 70)
   await expect(card).toContainText("Approved");
   await expect(card.getByLabel("New participants a month")).toHaveValue("1000");
   await expect(card).toContainText("of a $5 starter budget");
+
+  // Changing a limit says whether it's saved.
+  const saved = card.getByTestId("save-status");
+  await expect(saved).toHaveText("Saved");
+  await card.getByLabel("Studies open at once").fill("3");
+  await expect(saved).toHaveText("Unsaved changes");
+  await card.getByRole("button", { name: "Save limits" }).click();
+  await expect(saved).toHaveText("Saved");
+  await expect(card.getByLabel("Studies open at once")).toHaveValue("3");
+
+  // Suspending a lab stops its studies for everyone in them, so it asks first.
+  const suspending = operator.getByRole("dialog", { name: "Suspend" });
+  await card.getByRole("button", { name: "Suspend" }).click();
+  await expect(suspending).toContainText("stops the lab's studies at once");
+  await suspending.getByRole("button", { name: "Not now" }).click();
+  await expect(suspending).toBeHidden();
+  await expect(card.getByText("Approved", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Suspend" }).click();
+  await suspending.getByRole("button", { name: "Suspend it" }).click();
+  await expect(card.getByText("Suspended", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Reinstate" }).click();
+  await expect(card.getByText("Approved", { exact: true })).toBeVisible();
   await context.close();
 
   await page.reload();

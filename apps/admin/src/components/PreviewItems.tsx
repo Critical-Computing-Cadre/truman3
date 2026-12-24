@@ -97,7 +97,7 @@ function ItemCard({
             <button
               type="button"
               onClick={() => file.current?.click()}
-              className="mt-1 w-full text-xs underline"
+              className="btn-link mt-1 w-full text-xs justify-center text-center"
             >
               {item.pictureUrl ? "Change picture" : "Choose a picture"}
             </button>
@@ -105,7 +105,7 @@ function ItemCard({
               <button
                 type="button"
                 onClick={() => save({ picture: null })}
-                className="w-full text-xs underline"
+                className="btn-link w-full text-xs justify-center text-center"
               >
                 Use the emoji
               </button>
@@ -114,7 +114,7 @@ function ItemCard({
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-2">
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <CastField
             label="Title"
             value={item.title}
@@ -305,7 +305,7 @@ export function PreviewItems({
   return (
     <section aria-label="Items" className="space-y-3 border-t border-stone-200 pt-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto font-semibold">Items</h3>
+        <h4 className="mr-auto font-semibold">Items</h4>
         {canEdit && (
           <>
             <button

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { get, type OperatorTeam, send, type TeamLimits, type TeamStatus } from "../api.ts";
+import { ConfirmButton } from "../components/ConfirmButton.tsx";
+import { PageHead, UnsavedStatus, useLeaveWarning } from "../components/PageHead.tsx";
 
 const STATUS_LABEL: Record<TeamStatus, string> = {
   pending: "Waiting for approval",
@@ -35,16 +37,15 @@ export function OperatorPage() {
   const waiting = teams.data.teams.filter(({ status }) => status === "pending").length;
 
   return (
-    <main className="page flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Labs</h1>
-        <p className="text-stone-600">
-          {waiting === 0
+    <div className="page flex flex-col gap-4">
+      <PageHead
+        title="Labs"
+        intro={`${
+          waiting === 0
             ? "No labs are waiting for approval."
-            : `${waiting} ${waiting === 1 ? "lab is" : "labs are"} waiting for approval.`}{" "}
-          You see what each lab uses, never what's in its studies.
-        </p>
-      </div>
+            : `${waiting} ${waiting === 1 ? "lab is" : "labs are"} waiting for approval.`
+        } You see what each lab uses, never what's in its studies.`}
+      />
       {teams.data.teams.length > 1 && (
         <div className="card overflow-x-auto">
           <table className="table">
@@ -71,7 +72,10 @@ export function OperatorPage() {
               {teams.data.teams.map((team) => (
                 <tr key={team.id}>
                   <td>
-                    <a href={`#lab-${team.id}`} className="font-medium text-primary underline">
+                    <a
+                      href={`#lab-${team.id}`}
+                      className="inline-flex min-h-6 items-center font-medium text-primary underline"
+                    >
                       {team.name}
                     </a>
                   </td>
@@ -94,7 +98,7 @@ export function OperatorPage() {
       {teams.data.teams.map((team) => (
         <TeamCard key={team.id} team={team} />
       ))}
-    </main>
+    </div>
   );
 }
 
@@ -199,6 +203,7 @@ function TeamCard({ team }: { team: OperatorTeam }) {
       <LimitsForm
         key={JSON.stringify(team.limits)}
         team={team}
+        saving={update.isPending && update.variables.limits !== undefined}
         onSave={(limits) => update.mutate({ limits })}
       />
       <div className="flex flex-wrap gap-2">
@@ -213,21 +218,22 @@ function TeamCard({ team }: { team: OperatorTeam }) {
           </button>
         )}
         {team.status !== "suspended" && (
-          <button
-            type="button"
+          <ConfirmButton
+            label="Suspend"
+            question={`Suspend ${team.name}?`}
+            keep="Not now"
+            confirm="Suspend it"
             disabled={update.isPending}
-            onClick={() => update.mutate({ status: "suspended" })}
-            className="btn btn-danger-quiet"
+            onConfirm={() => update.mutateAsync({ status: "suspended" })}
           >
-            Suspend
-          </button>
+            This stops the lab's studies at once, for everyone in them, until it's reinstated. That
+            includes people partway through a study that's closed to new ones. In the last 30 days,{" "}
+            {usage.participantsLast30Days}{" "}
+            {usage.participantsLast30Days === 1 ? "person" : "people"} joined. The lab's owners are
+            told by email.
+          </ConfirmButton>
         )}
       </div>
-      {team.status !== "suspended" && (
-        <p className="text-xs text-stone-600">
-          Suspending stops this lab's studies at once, for everyone in them, until it's reinstated.
-        </p>
-      )}
       {update.error && (
         <p role="alert" className="text-sm text-rose-700">
           {update.error.message}
@@ -240,9 +246,11 @@ function TeamCard({ team }: { team: OperatorTeam }) {
 /** Each limit, where blank means none. */
 function LimitsForm({
   team,
+  saving,
   onSave,
 }: {
   team: OperatorTeam;
+  saving: boolean;
   onSave: (limits: TeamLimits) => void;
 }) {
   const shown = (value?: number) => (value === undefined ? "" : String(value));
@@ -252,14 +260,17 @@ function LimitsForm({
   const [uploads, setUploads] = useState(shown(team.limits.uploadsGb));
   const [videos, setVideos] = useState(shown(team.limits.videosGb));
   const [commons, setCommons] = useState(team.limits.commons === true);
-  const changed =
-    participants !== shown(team.limits.participantsPerMonth) ||
-    running !== shown(team.limits.runningStudies) ||
-    starter !== shown(team.limits.starterBudgetUsd) ||
-    uploads !== shown(team.limits.uploadsGb) ||
-    videos !== shown(team.limits.videosGb) ||
-    commons !== (team.limits.commons === true);
   const asLimit = (value: string) => (value.trim() === "" ? undefined : Number(value));
+  // Compared as numbers, so "05" is the 5 that's saved.
+  const changed =
+    asLimit(participants) !== team.limits.participantsPerMonth ||
+    asLimit(running) !== team.limits.runningStudies ||
+    asLimit(starter) !== team.limits.starterBudgetUsd ||
+    asLimit(uploads) !== team.limits.uploadsGb ||
+    asLimit(videos) !== team.limits.videosGb ||
+    commons !== (team.limits.commons === true);
+  // Once Save is pressed, leaving doesn't stop the save, so it doesn't need to ask.
+  useLeaveWarning(changed && !saving);
 
   return (
     <form
@@ -359,9 +370,12 @@ function LimitsForm({
         />
         May make commons grants
       </label>
-      <button type="submit" disabled={!changed} className="btn">
+      <button type="submit" disabled={!changed || saving} className="btn">
         Save limits
       </button>
+      <span className="self-center">
+        <UnsavedStatus unsaved={changed} saving={saving} />
+      </span>
     </form>
   );
 }

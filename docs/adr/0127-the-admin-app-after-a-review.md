@@ -43,6 +43,6 @@ A review of the admin app (2026-12-08) looked at the studies list, New study, ev
 - **Tests find pages by their new names:** "Written posts", "Scenario tests", and headings like "Cast" and "Settings" at level 1. Monitor's heading is "Monitor and download", and its study's title is in the breadcrumb.
 - **A new builder page uses `PageHead` with `DraftCrumbs`,** and a page with a Save button uses `UnsavedStatus` and `useLeaveWarning`.
 - **Leaving with unsaved changes shows the browser's own "are you sure" box.** It's the one place the admin app uses a browser dialog.
-- **The browser's Back button doesn't ask.** The router's blocker (`useBlocker`) would catch it, but while one was set, even after the changes were saved, Back went to the wrong page or nowhere. The browser tests found it. Links in the app and closing the tab are covered; Back isn't.
+- **The browser's Back button doesn't ask.** The router's blocker (`useBlocker`) would catch it, but while one was set, even after the changes were saved, Back went to the wrong page or nowhere. The browser tests found it. Links in the app and closing the tab are covered; Back isn't. (It is since ADR 133.)
 - **The guide says Written posts and Scenario tests.** Its pictures, from `docs-screenshots.spec.ts`, are not retaken here.
 - **Not done:** problems in a YAML page shown against their line, since the checks don't give line numbers yet.

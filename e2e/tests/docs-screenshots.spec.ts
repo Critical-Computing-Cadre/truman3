@@ -84,13 +84,27 @@ test("takes the guide's pictures", async ({ page, browser }, testInfo) => {
     await page.getByRole("radio", { name: /Sample content/ }).check();
     await page.getByRole("radio", { name: /^Blocked/ }).check();
     if (index === 0) {
-      await page.screenshot({ path: shot("new-study"), fullPage: true });
+      // In a window as tall as the page. The menu and the Start button stay on screen as it scrolls,
+      // so a full-page picture from a shorter window draws one of them partway down.
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.setViewportSize({ width: 1280, height });
+      await page.screenshot({ path: shot("new-study") });
+      await page.setViewportSize({ width: 1280, height: 860 });
     }
     await page.getByRole("button", { name: "Start the study" }).click();
     await expect(page.getByRole("button", { name: "Save as new version" })).toBeVisible();
     await page.waitForLoadState("networkidle");
 
     if (index === 0) {
+      // The network can go quiet before the feed is asked for, and the page says "0 posts" until
+      // it's here.
+      await expect(page.getByText(/\([1-9]\d* posts\)/)).toBeVisible();
+      // The pictures on screen. The rest load as someone scrolls to them.
+      await page.waitForFunction(() =>
+        [...document.images]
+          .filter((image) => image.getBoundingClientRect().top < window.innerHeight)
+          .every((image) => image.complete),
+      );
       await page.screenshot({ path: shot("builder") });
       await page.getByRole("link", { name: "Cast", exact: true }).click();
       await expect(page.getByRole("heading", { name: /^Cast/, level: 1 })).toBeVisible();
@@ -113,12 +127,12 @@ test("takes the guide's pictures", async ({ page, browser }, testInfo) => {
 
     // A forum has the pages the other kinds don't, to look over.
     if (kind.file === "forum") {
-      for (const name of ["Moderation", "Spaces", "Tests", "Personas", "Agent"]) {
+      for (const name of ["Moderation", "Spaces", "Scenario tests", "Personas", "Agent"]) {
         await page.getByRole("link", { name, exact: true }).click();
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await page.waitForLoadState("networkidle");
         await page.screenshot({
-          path: testInfo.outputPath(`admin-${name.toLowerCase()}.png`),
+          path: testInfo.outputPath(`admin-${name.toLowerCase().replace(" ", "-")}.png`),
           fullPage: true,
         });
       }
@@ -270,7 +284,11 @@ test("takes the guide's pictures", async ({ page, browser }, testInfo) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: testInfo.outputPath("admin-monitor.png"), fullPage: true });
-  await page.getByRole("link", { name: "Studies", exact: true }).click();
+  // The menu's, since the line above the heading links there too.
+  await page
+    .getByRole("navigation", { name: "Your lab" })
+    .getByRole("link", { name: "Studies", exact: true })
+    .click();
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: testInfo.outputPath("admin-studies.png"), fullPage: true });
   await page.getByRole("link", { name: "Access for agents" }).click();

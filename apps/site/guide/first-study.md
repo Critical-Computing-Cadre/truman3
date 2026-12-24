@@ -36,7 +36,7 @@ The builder is where you'll spend most of your time, so it's worth trying a few 
 
 If you make a mistake, open **Recent changes** and press **Undo**.
 
-![The builder, showing the study's feed as a participant would see it, with buttons for Cast, Settings, and saving a version](/shots/builder.png)
+![The builder, showing the study's feed as a participant would see it, with a menu of the study's pages on the left and a button for saving a version](/shots/builder.png)
 
 ## 3. Write the consent page
 
@@ -55,7 +55,7 @@ So far you've been working in a draft. A draft is where you work, and a version 
 
 Participants don't see a saved version until you launch it. You're taken back to the **Studies** page, where the version is listed under your study.
 
-![Saving a version: a summary of the study, and anything to check first](/shots/save-version.png)
+![Saving a version: a box that says participants won't see it yet, and that a saved version can't be changed](/shots/save-version.png)
 
 ## 5. Go through it yourself
 

@@ -33,6 +33,8 @@ export interface StudyIssue {
   message: string;
   file?: string | undefined;
   row?: number | undefined;
+  /** The line of a YAML file, as `row` is for a sheet. */
+  line?: number | undefined;
 }
 
 type Source = { file: string; row: number } | undefined;

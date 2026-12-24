@@ -192,6 +192,8 @@ const settingsRoute = createRoute({
                 message: z.string(),
                 /** Where it is, such as beats.yaml, when it's in one file. */
                 file: z.string().optional(),
+                /** The line of that file, for a YAML one, when the problem is on a line. */
+                line: z.number().optional(),
               }),
             ),
           }),
@@ -1167,10 +1169,11 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
             return key !== null && !(key in pages) ? [[key, revision]] : [];
           }),
         ),
-        issues: checkDraft(loaded).map(({ severity, message, file }) => ({
+        issues: checkDraft(loaded).map(({ severity, message, file, line }) => ({
           severity,
           message,
           ...(file ? { file } : {}),
+          ...(line ? { line } : {}),
         })),
       },
       200,

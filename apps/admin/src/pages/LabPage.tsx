@@ -17,7 +17,7 @@ export function LabPage() {
     return null;
   }
   return (
-    <main className="page page-narrow flex flex-col gap-6">
+    <div className="page page-narrow flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Your lab</h1>
       {me.data.teams.map((team) => (
         <div key={team.id} className="flex flex-col gap-3">
@@ -26,7 +26,7 @@ export function LabPage() {
           {me.data.hosted && <TeamAiCard team={team} />}
         </div>
       ))}
-    </main>
+    </div>
   );
 }
 

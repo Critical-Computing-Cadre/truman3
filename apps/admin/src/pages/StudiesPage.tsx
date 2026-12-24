@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { download, get, type PreviewInfo, post, type StudySummary, send } from "../api.ts";
+import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { postsThatNeverAppear } from "../timeline.ts";
 
 type StudyVersion = StudySummary["versions"][number];
@@ -459,7 +460,7 @@ function WarningsOff({ study }: { study: StudySummary }) {
         type="button"
         disabled={warning.isPending}
         onClick={() => warning.mutate(true)}
-        className="underline"
+        className="btn-link"
       >
         Warn me again
       </button>
@@ -601,49 +602,21 @@ function LaunchButton({ study, version }: { study: StudySummary; version: StudyV
 
 function StopButton({ study }: { study: StudySummary }) {
   const client = useQueryClient();
-  const dialog = useRef<HTMLDialogElement>(null);
   const stop = useMutation({
     mutationFn: () => post(`/admin/studies/${study.id}/stop`),
-    onSuccess: async () => {
-      dialog.current?.close();
-      await client.invalidateQueries({ queryKey: ["studies"] });
-    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ["studies"] }),
   });
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => dialog.current?.showModal()}
-        className="btn btn-danger-quiet"
-      >
-        Stop new participants
-      </button>
-      <dialog
-        ref={dialog}
-        aria-label="Stop new participants"
-        className="m-auto w-[min(90vw,30rem)] rounded-lg p-6 backdrop:bg-black/50"
-      >
-        <h2 className="mb-2 text-lg font-semibold">Stop new participants?</h2>
-        <p className="mb-4 text-sm">
-          New people won't be able to join. Anyone already in the study can still come back. You can
-          launch again whenever you like.
-        </p>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={() => dialog.current?.close()} className="btn">
-            Keep it open
-          </button>
-          <button
-            type="button"
-            onClick={() => stop.mutate()}
-            disabled={stop.isPending}
-            className="btn btn-primary"
-          >
-            Stop new participants
-          </button>
-        </div>
-      </dialog>
-    </>
+    <ConfirmButton
+      label="Stop new participants"
+      question="Stop new participants?"
+      keep="Keep it open"
+      onConfirm={() => stop.mutateAsync()}
+    >
+      New people won't be able to join. Anyone already in the study can still come back. You can
+      launch again whenever you like.
+    </ConfirmButton>
   );
 }
 
@@ -719,7 +692,7 @@ export function StudiesPage() {
   );
 
   return (
-    <main className="page">
+    <div className="page">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-semibold">
           {showArchived ? "Archived studies" : "Studies"}
@@ -892,6 +865,6 @@ export function StudiesPage() {
           );
         })}
       </ul>
-    </main>
+    </div>
   );
 }
