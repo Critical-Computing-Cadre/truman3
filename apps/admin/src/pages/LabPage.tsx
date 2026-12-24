@@ -462,7 +462,7 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
       >
         <p>
           {myNewRole === "viewer"
-            ? "You'd see the lab's studies and results, and change nothing."
+            ? "You'd see the lab's studies and results, and change nothing. Reminders you turned on would stop."
             : "You'd still build, launch, and export studies. Only owners choose who's in the lab, change its Claude key, delete its studies, or download recruitment IDs."}
         </p>
         <p>You can't change it back yourself. Another owner can.</p>

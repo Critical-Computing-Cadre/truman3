@@ -8,7 +8,7 @@ import { createTestDatabase } from "@truman3/db/testing";
 import { createFakeProlific } from "@truman3/recruit/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder } from "@truman3/study-import";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { createReminders, DEFAULT_MESSAGE } from "./reminders.ts";
@@ -754,6 +754,51 @@ describe("reminders to come back (ADR 90)", () => {
       action: "turned reminders on",
       by: made.email,
     });
+    await sendAllDue(reminding.clock?.());
+    expect(to(made.prolificStudyId)).toHaveLength(1);
+  });
+
+  it("stops when whoever turned it on can only view, and goes on once they can edit", async () => {
+    const made = await underWay();
+    const editor = await colleague(made.teamSlug, "editor");
+    await call(editor, "PUT", "/admin/prolific", { token: TOKEN });
+    await save(editor, made.study.id, { on: true, afterHours: 6, message: "Back? {link}" });
+    const role = (to: string) =>
+      database.db
+        .update(schema.teamMemberships)
+        .set({ role: to })
+        .where(
+          and(
+            eq(schema.teamMemberships.teamId, made.study.teamId as string),
+            ne(schema.teamMemberships.role, "owner"),
+          ),
+        );
+    const { sendAllDue } = createReminders(reminding);
+    hoursOn = 7;
+    await role("viewer");
+    await sendAllDue(reminding.clock?.());
+    expect(to(made.prolificStudyId)).toEqual([]);
+    expect(await remindersOf(made.cookie, made.study.id)).toMatchObject({ on: false, by: null });
+    await role("editor");
+    await sendAllDue(reminding.clock?.());
+    expect(to(made.prolificStudyId)).toHaveLength(1);
+  });
+
+  it("sends nobody back to a lab that's suspended, by itself or by hand", async () => {
+    const made = await underWay();
+    await save(made.cookie, made.study.id, { on: true, afterHours: 6, message: "Back? {link}" });
+    const lab = (status: "approved" | "suspended") =>
+      database.db
+        .update(schema.teams)
+        .set({ status })
+        .where(eq(schema.teams.id, made.study.teamId as string));
+    const { sendAllDue } = createReminders(reminding);
+    hoursOn = 7;
+    await lab("suspended");
+    await sendAllDue(reminding.clock?.());
+    expect(await sendNow(made.cookie, made.study.id)).toEqual({ sent: 0, failed: 0 });
+    expect(to(made.prolificStudyId)).toEqual([]);
+    await lab("approved");
     await sendAllDue(reminding.clock?.());
     expect(to(made.prolificStudyId)).toHaveLength(1);
   });

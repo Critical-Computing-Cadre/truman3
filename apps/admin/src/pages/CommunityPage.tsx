@@ -227,7 +227,8 @@ export function CommunityPage() {
                 >
                   <p>
                     Every post and reply it wrote goes, including any you've changed since, with
-                    whatever's written under them. A post that another one quotes or reposts stays.
+                    whatever's written under them. A post that another one quotes, reposts or
+                    crossposts stays.
                   </p>
                   <p>
                     Recent changes, on the Feed page, can put back only the last 30, one at a time.
@@ -238,8 +239,8 @@ export function CommunityPage() {
           )}
           {kept !== null && kept > 0 && (
             <p role="status" className="text-sm text-stone-700">
-              {kept === 1 ? "One post" : `${kept} posts`} stayed, because another post quotes or
-              reposts {kept === 1 ? "it" : "them"}. Take that one out first.
+              {kept === 1 ? "One post" : `${kept} posts`} stayed, because another post quotes,
+              reposts or crossposts {kept === 1 ? "it" : "them"}. Take that one out first.
             </p>
           )}
         </section>

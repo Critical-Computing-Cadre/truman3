@@ -9,7 +9,7 @@ import {
   type ProlificSubmission,
   parseSecretKey,
 } from "@truman3/recruit";
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { describeError } from "../errors.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { realClock } from "../participants/session.ts";
@@ -211,7 +211,8 @@ export function createReminders({
 
   /**
    * Who a study's reminders go out as, or null if they don't: they're off, or whoever turned them
-   * on has left the lab or isn't connected to Prolific any more (ADR 90).
+   * on couldn't now, since they've left the lab, can only view, or aren't connected to Prolific
+   * any more (ADR 90, ADR 134).
    */
   const senderOf = async (
     study: typeof schema.studies.$inferSelect,
@@ -231,6 +232,7 @@ export function createReminders({
         and(
           eq(schema.researchers.id, link.remindBy),
           eq(schema.teamMemberships.teamId, study.teamId),
+          ne(schema.teamMemberships.role, "viewer"),
         ),
       );
     return member && (await clientFor(member.id)) ? member : null;
@@ -240,6 +242,7 @@ export function createReminders({
    * Who'd get a reminder now, from Prolific's list of who took the study. Someone is due one when:
    * they're in the study here and haven't finished or withdrawn, the study's days aren't up for
    * them, they haven't done anything for `afterHours`, and they haven't had a reminder today.
+   * Nobody is while the lab is suspended, since its studies wouldn't let them back in (ADR 70).
    */
   const whoIsDue = async (
     studyId: string,
@@ -256,6 +259,14 @@ export function createReminders({
       ),
     ];
     if (prolificIds.length === 0) {
+      return [];
+    }
+    const [lab] = await db
+      .select({ status: schema.teams.status })
+      .from(schema.teams)
+      .innerJoin(schema.studies, eq(schema.studies.teamId, schema.teams.id))
+      .where(eq(schema.studies.id, studyId));
+    if (lab?.status === "suspended") {
       return [];
     }
     // Where the lab has its own key, people are stored by a stand-in for their ID (ADR 82).

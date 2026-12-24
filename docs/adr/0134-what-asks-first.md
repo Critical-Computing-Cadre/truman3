@@ -43,9 +43,9 @@ These ask since this ADR:
 
 ## Consequences
 
-- **Reminders now stop when whoever turned them on leaves the lab.** ADR 90 and the guide said they did. Nothing checked, so someone removed from a lab went on messaging its participants. The page also says they're off while that person isn't connected to Prolific.
+- **Reminders now stop when whoever turned them on leaves the lab.** ADR 90 and the guide said they did. Nothing checked, so someone removed from a lab went on messaging its participants. They stop too while that person can only view, or isn't connected to Prolific, and the page says they're off. Nobody gets one while the lab is suspended, since its studies wouldn't let them back in.
 - **The box is drawn at the end of the page** (a React portal). Inside a `<details>` that closed on its own, it vanished and left the page waiting.
-- **It can't be put away while it's working,** since that wouldn't stop anything.
+- **It can't be put away while it's working,** since that wouldn't stop anything. Offline, it says so and does nothing. The request would otherwise wait, and go by itself on reconnecting.
 - A new button that fits the rule uses `ConfirmButton`.
 - **Unlink, on the Prolific page, is as it was.** It's behind "Stop linking this study", which already says what happens.
 - The boxes for launching, deleting a study, withdrawing someone, and paying people came first, and ask for more than a yes. They have their own code.

@@ -144,7 +144,7 @@ test("the Monitor page asks before a photo, a post, or a day is gone for good", 
   const skipped = await pressTwice(
     page,
     community.getByRole("button", { name: "Skip it" }),
-    { box: "Skip it", says: "Skip Day 2 in “calm”?", keep: "Go back", go: "Skip this day" },
+    { box: "Skip it", says: "Day 2 in “calm”", keep: "Go back", go: "Skip this day" },
     days,
   );
   expect(skipped.postDataJSON()).toEqual({ decision: "skip" });
@@ -226,6 +226,8 @@ test("a box stays when its day closes behind it, and says what went wrong", asyn
   await dialog.getByRole("button", { name: "Take it out" }).click();
   await expect(dialog.getByRole("button", { name: "Keep it" })).toBeDisabled();
   await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  // A browser may insist on a second one. What went wrong shows either way.
   await page.keyboard.press("Escape");
   refuse();
   await expect(dialog.getByRole("alert")).toHaveText("That post is already gone.");
@@ -236,6 +238,14 @@ test("a box stays when its day closes behind it, and says what went wrong", asyn
   await community.getByRole("button", { name: /^Take out the post by ann/ }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("alert")).toHaveCount(0);
+
+  // Offline, it says so. It doesn't wait, and do it once they're back.
+  await page.context().setOffline(true);
+  await dialog.getByRole("button", { name: "Take it out" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("You're offline");
+  await page.context().setOffline(false);
+  await dialog.getByRole("button", { name: "Keep it" }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test("taking out what a draft wrote says which posts had to stay", async ({ page }) => {

@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -38,6 +39,11 @@ export function ConfirmDialog({
   const [problem, setProblem] = useState<string | null>(null);
 
   const go = async () => {
+    // Offline, the request would wait, and go by itself later, when they may have moved on.
+    if (!onlineManager.isOnline()) {
+      setProblem("You're offline, so nothing's been done. Try again once you're connected.");
+      return;
+    }
     setPending(true);
     setProblem(null);
     try {

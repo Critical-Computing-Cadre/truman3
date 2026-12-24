@@ -205,14 +205,17 @@ export function CommunityCard({ studyId, canEdit }: { studyId: string; canEdit: 
                       <ConfirmButton
                         label="Skip it"
                         className="btn"
-                        question={`Skip ${whichDay(day)}?`}
+                        question="Skip this day?"
                         confirm="Skip this day"
                         keep="Go back"
                         disabled={decide.isPending}
                         onConfirm={() => decide.mutateAsync({ dayId: day.id, decision: "skip" })}
                       >
-                        Nobody sees anything the community wrote for it, and nothing is written in
-                        its place. It can't be approved later.
+                        <p className="font-medium">{whichDay(day)}</p>
+                        <p>
+                          Nobody sees anything the community wrote for it, and nothing is written in
+                          its place. It can't be approved later.
+                        </p>
                       </ConfirmButton>
                     </div>
                   )}
