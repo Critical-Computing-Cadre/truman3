@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { type DraftInfo, get, post, send } from "../api.ts";
+import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { DraftCrumbs, PageHead } from "../components/PageHead.tsx";
 
 interface Run {
@@ -145,6 +146,7 @@ export function CommunityPage() {
 
   const run = state.data?.run ?? null;
   const running = run?.status === "running";
+  const takenOut = remove.isSuccess && remove.variables === run?.id;
   const actors = info.data?.actors ?? [];
   const conditions = info.data?.conditions ?? [];
   const canEdit = info.data?.canEdit && !info.data.closed;
@@ -210,14 +212,17 @@ export function CommunityPage() {
                 Read it on the Feed page
               </Link>
               {canEdit && run.progress.posts + run.progress.replies > 0 && (
-                <button
-                  type="button"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(run.id)}
-                  className="btn btn-danger-quiet"
+                <ConfirmButton
+                  label={takenOut ? "Taken out" : "Take out what this wrote"}
+                  question="Take out everything this draft wrote?"
+                  confirm="Take it all out"
+                  keep="Keep it"
+                  disabled={remove.isPending || takenOut}
+                  onConfirm={() => remove.mutateAsync(run.id)}
                 >
-                  {remove.isSuccess ? "Taken out" : "Take out what this wrote"}
-                </button>
+                  Every post and reply it wrote goes, including any you've changed since. Recent
+                  changes, on the Feed page, can put back only the last 30, one at a time.
+                </ConfirmButton>
               )}
             </div>
           )}

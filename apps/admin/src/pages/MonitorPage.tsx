@@ -5,6 +5,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { download, get, post } from "../api.ts";
 import { ChristofCard } from "../components/ChristofCard.tsx";
 import { CommunityCard } from "../components/CommunityCard.tsx";
+import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { Crumbs, StudyCrumbs } from "../components/PageHead.tsx";
 import { SharedWorldsCard } from "../components/SharedWorldsCard.tsx";
 
@@ -298,7 +299,7 @@ function PhotosToLookAt({ studyId, canEdit }: { studyId: string; canEdit: boolea
                   : "Not held. Nobody else is in their world."}
               </p>
               {canEdit && (
-                <p className="flex gap-2 pt-1">
+                <div className="flex gap-2 pt-1">
                   <button
                     type="button"
                     disabled={decide.isPending}
@@ -307,15 +308,18 @@ function PhotosToLookAt({ studyId, canEdit }: { studyId: string; canEdit: boolea
                   >
                     {upload.held ? "Release" : "It's fine"}
                   </button>
-                  <button
-                    type="button"
+                  <ConfirmButton
+                    label="Remove"
+                    question="Remove this photo for good?"
+                    confirm="Remove it"
+                    keep="Keep it"
                     disabled={decide.isPending}
-                    onClick={() => decide.mutate({ id: upload.id, decision: "remove" })}
-                    className="btn btn-danger-quiet"
+                    onConfirm={() => decide.mutateAsync({ id: upload.id, decision: "remove" })}
                   >
-                    Remove
-                  </button>
-                </p>
+                    The photo is deleted, and can't be brought back. Where it was, everyone sees
+                    “This photo was removed.”, including the participant who posted it.
+                  </ConfirmButton>
+                </div>
               )}
             </div>
           </li>

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { get, send } from "../api.ts";
+import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { Crumbs, StudyCrumbs } from "../components/PageHead.tsx";
 import { RemindersCard } from "../components/RemindersCard.tsx";
 
@@ -120,14 +121,19 @@ function ConnectCard({ connection }: { connection: Connection }) {
           Connected{connection.name ? ` as ${connection.name}` : ""}. Everything here happens as
           you, with what your Prolific account is allowed to do.
         </p>
-        <button
-          type="button"
+        <ConfirmButton
+          label="Disconnect"
           className={secondary}
+          question="Disconnect your Prolific account?"
+          confirm="Disconnect it"
+          keep="Stay connected"
           disabled={disconnect.isPending}
-          onClick={() => disconnect.mutate()}
+          onConfirm={() => disconnect.mutateAsync()}
         >
-          Disconnect
-        </button>
+          Reminders you've turned on stop going out, in every study, and you can't approve or pay
+          people from here. Nothing changes on Prolific. To connect again, you'll need a Prolific
+          token.
+        </ConfirmButton>
       </section>
     );
   }

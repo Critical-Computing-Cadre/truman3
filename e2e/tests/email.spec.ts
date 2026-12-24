@@ -58,6 +58,25 @@ test("an owner invites someone by email, who joins, then resets a forgotten pass
   await page.reload();
   await expect(members).toContainText("Ivy Invited");
 
+  // An owner can't undo giving up their own role, so it asks. Here nobody else is an owner, so it's
+  // refused, and the box says so.
+  const myRole = members.getByLabel("Role for The Operator");
+  await myRole.selectOption("viewer");
+  const steppingDown = page.getByRole("dialog", { name: "Change your role" });
+  await steppingDown.getByRole("button", { name: "Become a viewer" }).click();
+  await expect(steppingDown.getByRole("alert")).toContainText("owner");
+  await steppingDown.getByRole("button", { name: "Stay an owner" }).click();
+  await expect(steppingDown).toBeHidden();
+  await expect(myRole).toHaveValue("owner");
+  // Removing someone asks too.
+  const ivy = members.getByRole("row").filter({ hasText: "Ivy Invited" });
+  await ivy.getByRole("button", { name: "Remove" }).click();
+  const removing = page.getByRole("dialog", { name: "Remove" });
+  await expect(removing).toContainText("Remove Ivy Invited from Operators?");
+  await page.screenshot({ path: testInfo.outputPath("removing.png") });
+  await removing.getByRole("button", { name: "Keep them" }).click();
+  await expect(ivy).toBeVisible();
+
   // Later, they've forgotten their password.
   const later = await (await browser.newContext()).newPage();
   await later.goto(ADMIN);
@@ -72,8 +91,14 @@ test("an owner invites someone by email, who joins, then resets a forgotten pass
 
   // The invited editor leaves, so the next run's operator team is as it was.
   await later.getByRole("link", { name: "Your lab" }).click();
+  const theirLab = later.getByRole("region", { name: "Operators members" });
+  await theirLab.getByRole("button", { name: "Leave" }).click();
   await later
-    .getByRole("region", { name: "Operators members" })
-    .getByRole("button", { name: "Leave" })
+    .getByRole("dialog", { name: "Leave" })
+    .getByRole("button", { name: "Leave it" })
     .click();
+  // The lab goes from their page, since it's no longer theirs.
+  await expect(theirLab).toHaveCount(0);
+  await page.reload();
+  await expect(members).not.toContainText("Ivy Invited");
 });

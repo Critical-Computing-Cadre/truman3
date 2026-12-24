@@ -33,5 +33,5 @@ A second review of the admin app (2026-12-24) covered what the first one (ADR 12
 - **Back's question is the browser's own box,** as the frame's is.
 - **The marks on the feed's timeline are still 8 by 10px.** A post's Appears at field does the same job.
 - **Problems that need the rest of the study to find have no line,** such as a beat by someone who isn't in the cast. They name the beat, scenario, or persona.
-- **Other buttons still act on one press,** such as removing a lab's member or its Claude key, revoking a commons grant, and removing a participant's photo. `ConfirmButton` is there for them.
+- **Other buttons still act on one press,** such as removing a lab's member or its Claude key, revoking a commons grant, and removing a participant's photo. `ConfirmButton` is there for them. (They ask since ADR 134.)
 - **Still not checked:** a screen reader, and a real phone.

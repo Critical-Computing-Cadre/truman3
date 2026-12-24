@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { ApiError, get, post, send } from "../api.ts";
+import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { Crumbs } from "../components/PageHead.tsx";
 
 interface Grant {
@@ -203,13 +204,24 @@ export function CommonsPage() {
                     {grant.lastUsedAt ? day(grant.lastUsedAt) : "Not used yet"}
                   </td>
                   <td className="text-right">
-                    <button
-                      type="button"
+                    <ConfirmButton
+                      label="Revoke"
                       className="btn btn-sm"
-                      onClick={() => revoke.mutate(grant.id)}
+                      question={`Revoke ${grant.name}?`}
+                      confirm="Revoke it"
+                      keep="Keep it"
+                      onConfirm={() => revoke.mutateAsync(grant.id)}
                     >
-                      Revoke
-                    </button>
+                      <p>
+                        Whatever holds this grant can't make worlds any more, or act as its accounts
+                        in the ones it made. The worlds stay open to the people in them, and posts
+                        already scheduled still appear unless you remove the account they're under.
+                      </p>
+                      <p>
+                        It can't be brought back. A new grant for this study can take over the same
+                        worlds and accounts.
+                      </p>
+                    </ConfirmButton>
                   </td>
                 </tr>
               ))}
@@ -266,7 +278,7 @@ export function CommonsPage() {
       <h2 className="text-lg font-semibold">Outside accounts</h2>
       <p className="text-sm text-stone-700">
         Accounts in those worlds that something outside Truman acts as. Participants see them as
-        members. Removing one stops it for good and leaves what it wrote, which you can take down on
+        members. Removing one stops it for good and leaves what it wrote, which you can remove on
         the Monitor page.
       </p>
       <section aria-label="Outside accounts" className="card overflow-x-auto">
@@ -296,13 +308,18 @@ export function CommonsPage() {
                     </td>
                     <td>{seat.paused ? "Paused" : "Can act"}</td>
                     <td className="text-right">
-                      <button
-                        type="button"
+                      <ConfirmButton
+                        label="Remove"
                         className="btn btn-sm"
-                        onClick={() => removeSeat.mutate(seat.id)}
+                        question={`Remove ${seat.username} for good?`}
+                        confirm="Remove it"
+                        keep="Keep it"
+                        onConfirm={() => removeSeat.mutateAsync(seat.id)}
                       >
-                        Remove
-                      </button>
+                        Nothing can act as this account again, and what it had scheduled won't
+                        appear. What it already wrote stays, and you can remove that on the Monitor
+                        page.
+                      </ConfirmButton>
                     </td>
                   </tr>
                 );

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { get, type Researcher, send, type TeamAi, type TeamLimits } from "../api.ts";
+import { ConfirmButton, ConfirmDialog } from "../components/ConfirmButton.tsx";
 
 const dollars = (value: number) => `$${value.toFixed(2)}`;
 
@@ -185,6 +186,14 @@ function TeamAiCard({ team }: { team: Researcher["teams"][number] }) {
   }
   const { keyHint, hostKey, starterBudgetUsd, hostUsd, labUsd, labLast30DaysUsd, canStore } =
     ai.data;
+  // What the lab uses once its own key is gone, as the API decides it.
+  const starterLeft = starterBudgetUsd === null ? null : starterBudgetUsd - hostUsd;
+  const withoutKey =
+    !hostKey || team.status !== "approved" || (starterLeft !== null && starterLeft <= 0)
+      ? "Nothing in your lab can use Claude until it has a key again. Studies people are in now use the fixed lines they were written with."
+      : starterLeft === null
+        ? "Your lab goes back to using this Truman's own key."
+        : `Your lab goes back to its starter budget, which has ${dollars(starterLeft)} left.`;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate();
@@ -238,14 +247,21 @@ function TeamAiCard({ team }: { team: Researcher["teams"][number] }) {
               Save key
             </button>
             {keyHint && (
-              <button
-                type="button"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate()}
+              <ConfirmButton
+                label="Remove key"
                 className="btn"
+                question="Remove your lab's Claude key?"
+                confirm="Remove it"
+                keep="Keep it"
+                disabled={remove.isPending}
+                onConfirm={() => remove.mutateAsync()}
               >
-                Remove key
-              </button>
+                <p>{withoutKey}</p>
+                <p>
+                  Nobody can read the key back. If you haven't kept it, you'll have to make another
+                  in the Claude Console.
+                </p>
+              </ConfirmButton>
             )}
           </div>
         </form>
@@ -287,6 +303,14 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
       send(method, `/admin/teams/${team.id}${path}`, body),
     onSuccess: refresh,
   });
+  // Someone changing their own place in the lab changes what this page lets them do.
+  const changeMine = async (request: { method: string; path: string; body?: object }) => {
+    await change.mutateAsync(request);
+    await client.invalidateQueries({ queryKey: ["admin-me"] });
+  };
+  // An owner's new role for themselves, until they've said they're sure.
+  const steppingDown = useRef<HTMLDialogElement>(null);
+  const [myNewRole, setMyNewRole] = useState<Role>("editor");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("editor");
   const invite = useMutation({
@@ -326,13 +350,20 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
                     <select
                       aria-label={`Role for ${member.name}`}
                       value={member.role}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        const next = event.target.value as Role;
+                        // They couldn't change it back, so it asks.
+                        if (member.email === me) {
+                          setMyNewRole(next);
+                          steppingDown.current?.showModal();
+                          return;
+                        }
                         change.mutate({
                           method: "PATCH",
                           path: `/members/${member.id}`,
-                          body: { role: event.target.value },
-                        })
-                      }
+                          body: { role: next },
+                        });
+                      }}
                       className="rounded border border-stone-300 px-2 py-1 text-sm"
                     >
                       <option value="owner">Owner</option>
@@ -344,16 +375,36 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
                   )}
                 </td>
                 <td className="pr-4 text-right">
-                  {(owner || member.email === me) && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        change.mutate({ method: "DELETE", path: `/members/${member.id}` })
-                      }
+                  {member.email === me ? (
+                    <ConfirmButton
+                      label="Leave"
                       className="btn btn-sm"
+                      question={`Leave ${team.name}?`}
+                      confirm="Leave it"
+                      keep="Stay"
+                      onConfirm={() =>
+                        changeMine({ method: "DELETE", path: `/members/${member.id}` })
+                      }
                     >
-                      {member.email === me ? "Leave" : "Remove"}
-                    </button>
+                      You lose its studies and their results at once. What you made stays with the
+                      lab. To come back, one of its owners has to invite you.
+                    </ConfirmButton>
+                  ) : (
+                    owner && (
+                      <ConfirmButton
+                        label="Remove"
+                        className="btn btn-sm"
+                        question={`Remove ${member.name} from ${team.name}?`}
+                        confirm="Remove them"
+                        keep="Keep them"
+                        onConfirm={() =>
+                          change.mutateAsync({ method: "DELETE", path: `/members/${member.id}` })
+                        }
+                      >
+                        They lose its studies and their results at once. What they made stays with
+                        the lab. To have them back, send a new invitation.
+                      </ConfirmButton>
+                    )
                   )}
                 </td>
               </tr>
@@ -383,6 +434,24 @@ function MembersCard({ team, me }: { team: Researcher["teams"][number]; me: stri
           </tbody>
         </table>
       </div>
+      <ConfirmDialog
+        dialog={steppingDown}
+        label="Change your role"
+        question="Stop being an owner?"
+        confirm={`Become ${myNewRole === "editor" ? "an editor" : "a viewer"}`}
+        keep="Stay an owner"
+        onConfirm={() => {
+          const mine = members.data.members.find((member) => member.email === me);
+          return changeMine({
+            method: "PATCH",
+            path: `/members/${mine?.id}`,
+            body: { role: myNewRole },
+          });
+        }}
+      >
+        You can't change it back yourself. Another owner can. Only owners choose who's in the lab,
+        change its Claude key, delete its studies, or download recruitment IDs.
+      </ConfirmDialog>
       {owner && (
         <form
           className="flex flex-wrap items-end gap-2"

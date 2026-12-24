@@ -84,7 +84,7 @@ From then on Truman checks every 15 minutes and sends a reminder to anyone who:
 
 The link gets them back in as the same person, on any browser or computer. They don't need to have kept anything.
 
-**Send now** sends to everyone due one, there and then. The page says how many that is first.
+**Send now** sends to everyone due one, there and then. The page says how many that is, and shows you the message once more before it goes.
 
 A few things to know:
 

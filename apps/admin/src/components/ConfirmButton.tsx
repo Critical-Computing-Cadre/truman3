@@ -1,20 +1,7 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
-/**
- * A button that asks before it does something other people would feel, such as closing a study to
- * new participants or suspending a lab. The box says what will happen, and stays open, with the
- * reason, if it doesn't work.
- */
-export function ConfirmButton({
-  label,
-  question,
-  children,
-  confirm = label,
-  keep,
-  disabled = false,
-  onConfirm,
-}: {
-  /** What the button says, and the box's accessible name. */
+interface Question {
+  /** The box's accessible name, which is what the button that opens it says. */
   label: string;
   question: string;
   /** What will happen. */
@@ -23,10 +10,25 @@ export function ConfirmButton({
   confirm?: string;
   /** The button that doesn't. */
   keep: string;
-  disabled?: boolean;
+  /** Red, unless what it does is wanted and only needs a second look, such as sending a message. */
+  tone?: "danger" | "primary";
   onConfirm: () => Promise<unknown>;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
+}
+
+/**
+ * The box that asks before something is done. It says what will happen, and stays open, with the
+ * reason, if it doesn't work. Use ConfirmButton, unless what opens it isn't a button.
+ */
+export function ConfirmDialog({
+  dialog,
+  label,
+  question,
+  children,
+  confirm = label,
+  keep,
+  tone = "danger",
+  onConfirm,
+}: Question & { dialog: RefObject<HTMLDialogElement | null> }) {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -44,44 +46,66 @@ export function ConfirmButton({
   };
 
   return (
+    // It may be in a table or a list, whose text it shouldn't take after.
+    <dialog
+      ref={dialog}
+      aria-label={label}
+      onClose={() => setProblem(null)}
+      className="m-auto w-[min(90vw,30rem)] p-6 text-left font-normal whitespace-normal backdrop:bg-black/50"
+    >
+      <h2 className="mb-2 text-lg font-semibold break-words">{question}</h2>
+      <div className="mb-4 space-y-2 text-sm">{children}</div>
+      {problem && (
+        <p role="alert" className="mb-4 text-sm text-rose-800">
+          {problem}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={() => dialog.current?.close()} className="btn">
+          {keep}
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => void go()}
+          className={`btn ${tone === "danger" ? "btn-danger" : "btn-primary"}`}
+        >
+          {confirm}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * A button that asks before it does something other people would feel, or that can't be put back
+ * from the same page, such as suspending a lab or revoking a token (ADR 134).
+ */
+export function ConfirmButton({
+  className = "btn btn-danger-quiet",
+  name,
+  disabled = false,
+  ...question
+}: Question & {
+  /** How the button looks. */
+  className?: string;
+  /** The button's accessible name, when what it says doesn't tell it from others like it. */
+  name?: string;
+  disabled?: boolean;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
     <>
       <button
         type="button"
         disabled={disabled}
-        onClick={() => {
-          setProblem(null);
-          dialog.current?.showModal();
-        }}
-        className="btn btn-danger-quiet"
+        aria-label={name}
+        onClick={() => dialog.current?.showModal()}
+        className={className}
       >
-        {label}
+        {question.label}
       </button>
-      <dialog
-        ref={dialog}
-        aria-label={label}
-        className="m-auto w-[min(90vw,30rem)] p-6 backdrop:bg-black/50"
-      >
-        <h2 className="mb-2 text-lg font-semibold">{question}</h2>
-        <p className="mb-4 text-sm">{children}</p>
-        {problem && (
-          <p role="alert" className="mb-4 text-sm text-rose-800">
-            {problem}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={() => dialog.current?.close()} className="btn">
-            {keep}
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => void go()}
-            className="btn btn-danger"
-          >
-            {confirm}
-          </button>
-        </div>
-      </dialog>
+      <ConfirmDialog dialog={dialog} {...question} />
     </>
   );
 }

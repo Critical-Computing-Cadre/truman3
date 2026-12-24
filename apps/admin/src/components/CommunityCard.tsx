@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, post, send } from "../api.ts";
+import { ConfirmButton } from "./ConfirmButton.tsx";
 
 interface Day {
   id: string;
@@ -161,15 +162,19 @@ export function CommunityCard({ studyId, canEdit }: { studyId: string; canEdit: 
                         </p>
                       ))}
                       {canEdit && !item.removed && day.status !== "skipped" && (
-                        <button
-                          type="button"
-                          disabled={remove.isPending}
-                          onClick={() => remove.mutate({ dayId: day.id, index: item.index })}
+                        <ConfirmButton
+                          label="Take out"
+                          name={`Take out the post by ${item.actor} at ${clock(item.minute)}`}
                           className="btn btn-danger-quiet mt-1"
-                          aria-label={`Take out the post by ${item.actor} at ${clock(item.minute)}`}
+                          question={`Take out this post by @${item.actor}?`}
+                          confirm="Take it out"
+                          keep="Keep it"
+                          disabled={remove.isPending}
+                          onConfirm={() => remove.mutateAsync({ dayId: day.id, index: item.index })}
                         >
-                          Take out
-                        </button>
+                          It goes, with its replies, for everyone who has it and everyone still to
+                          reach this day. It can't be put back.
+                        </ConfirmButton>
                       )}
                     </div>
                   ))}
@@ -197,14 +202,18 @@ export function CommunityCard({ studyId, canEdit }: { studyId: string; canEdit: 
                       >
                         Approve this day
                       </button>
-                      <button
-                        type="button"
-                        disabled={decide.isPending}
-                        onClick={() => decide.mutate({ dayId: day.id, decision: "skip" })}
+                      <ConfirmButton
+                        label="Skip it"
                         className="btn"
+                        question={`Skip “${dayName(day.day)}”?`}
+                        confirm="Skip this day"
+                        keep="Go back"
+                        disabled={decide.isPending}
+                        onConfirm={() => decide.mutateAsync({ dayId: day.id, decision: "skip" })}
                       >
-                        Skip it
-                      </button>
+                        Nobody sees anything the community wrote for it, and nothing is written in
+                        its place. It can't be approved later.
+                      </ConfirmButton>
                     </div>
                   )}
                 </div>
