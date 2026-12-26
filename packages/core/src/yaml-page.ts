@@ -1,5 +1,6 @@
-import { LineCounter, parseDocument } from "yaml";
+import { LineCounter } from "yaml";
 import type { z } from "zod";
+import { readYaml } from "./yaml.ts";
 import { yamlProblemLine } from "./yaml-lines.ts";
 
 /**
@@ -13,7 +14,7 @@ export function readYamlPage<T>(
   what: string,
 ): { page: T } | { error: string } {
   const lineCounter = new LineCounter();
-  const doc = parseDocument(file, { lineCounter, prettyErrors: false });
+  const doc = readYaml(file, { lineCounter, prettyErrors: false });
   const yamlError = doc.errors[0];
   if (yamlError) {
     const { line } = lineCounter.linePos(yamlError.pos[0]);

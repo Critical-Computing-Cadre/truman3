@@ -424,6 +424,18 @@ describe("preview pages' item sheets", () => {
     expect((await team.upload(`/admin/drafts/${draftId}/sheets`, wrong)).status).toBe(400);
   });
 
+  it("takes as long a sheet as it says it does, however its lines end", async () => {
+    const team = await lab();
+    const draftId = await team.draft("classic");
+    const form = new FormData();
+    const rows = Array.from({ length: 19_000 }, (_, i) => `p${i},ann,0:01,Post ${i}`);
+    form.set("file", new File([["id,actor,time,body", ...rows].join("\r\n")], "posts.csv"));
+    form.set("sheet", "posts.csv");
+    const response = await team.upload(`/admin/drafts/${draftId}/sheets`, form);
+    // Everyone else waits while it's checked, so that can't take many seconds.
+    expect(await response.json()).not.toMatchObject({ error: expect.stringContaining("lines") });
+  }, 15_000);
+
   it("refuses a sheet with far more rows than a study has, however it's sent", async () => {
     const team = await lab();
     const draftId = await team.draft("classic");
@@ -437,8 +449,8 @@ describe("preview pages' item sheets", () => {
     long.set("file", new File([" ".repeat(11 * 1024 * 1024)], "posts.csv"));
     long.set("sheet", "posts.csv");
     for (const [form, error] of [
-      [alone, "posts.csv has more than 20,000 rows."],
-      [zipped, "posts.csv has more than 20,000 rows."],
+      [alone, "posts.csv is longer than 20,000 lines."],
+      [zipped, "posts.csv is longer than 20,000 lines."],
       [long, "That's more than 10 MB of text."],
     ] as const) {
       const response = await team.upload(`/admin/drafts/${draftId}/sheets`, form);

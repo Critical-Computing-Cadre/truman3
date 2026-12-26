@@ -63,8 +63,8 @@ const bundleSchema = z.object({
 });
 export type Bundle = z.infer<typeof bundleSchema>;
 
-/** The most values a bundle can hold: each post has about fifteen, so more than 16,000 posts. */
-const MAX_VALUES = 250_000;
+/** The most values a bundle can hold. A post or a comment has about fifteen, so over 30,000. */
+const MAX_VALUES = 500_000;
 
 /** Whether there's more than this many values in something, however deep they are. */
 function holdsMoreThan(most: number, value: unknown) {
@@ -84,6 +84,9 @@ function holdsMoreThan(most: number, value: unknown) {
   }
   return false;
 }
+
+/** Whether a bundle has more in it than one can be read with, however small its files are. */
+export const holdsTooMuch = (bundle: unknown) => holdsMoreThan(MAX_VALUES, bundle);
 
 /** Every stored picture named anywhere in a value. */
 export function storedKeysIn(value: unknown, found = new Set<string>()): Set<string> {
@@ -379,7 +382,7 @@ export function readBundle(
   if ((raw as { formatVersion?: unknown }).formatVersion !== BUNDLE_FORMAT_VERSION) {
     return no("This bundle was made by a newer Truman than this one, which can't read it.");
   }
-  if (holdsMoreThan(MAX_VALUES, raw)) {
+  if (holdsTooMuch(raw)) {
     return no("This bundle has far more in it than a study can.");
   }
   const parsed = bundleSchema.safeParse(raw);
@@ -393,8 +396,14 @@ export function readBundle(
   if (!checksums) {
     return no(`The bundle has no ${BUNDLE_CHECKSUMS_FILE}, so it can't be checked.`);
   }
+  const checked = new Set<string>();
   for (const line of new TextDecoder().decode(checksums).split("\n").filter(Boolean)) {
     const [sum, name] = line.split(/\s+/, 2) as [string, string | undefined];
+    // Each line means going over the whole file it names, so none is gone over twice.
+    if (name && checked.has(name)) {
+      return no(`The bundle lists ${name} twice.`);
+    }
+    checked.add(name ?? "");
     if (picturesElsewhere && name && !files.has(name)) {
       continue;
     }

@@ -32,6 +32,7 @@ import { actionMetaSchema } from "../actions/request.ts";
 import { findVisibleContent } from "../actions/routes.ts";
 import { onParticipantAct } from "../director/director.ts";
 import { captionsUrl, mediaUrl } from "../feed/build.ts";
+import { createTurns } from "../in-turn.ts";
 import { isSealed } from "../lab-keys.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import {
@@ -488,6 +489,9 @@ async function advance(
   });
 }
 
+/** One video report at a time for each participant, since they'd wait for each other anyway. */
+const inTurn = createTurns();
+
 export function createFlowRoutes({
   db,
   storage,
@@ -724,52 +728,55 @@ export function createFlowRoutes({
           continue;
         }
         const { targetContentId } = event;
-        const stored = await db.transaction(async (tx) => {
-          const before =
-            event.type === "video.watched"
-              ? await watchedSoFar(tx, context, targetContentId, watched.get(targetContentId))
-              : null;
-          if (before) {
-            watched.set(targetContentId, before);
-          }
-          const result = await recordEvent(tx, {
-            ...meta,
-            type: event.type,
-            payload: event.payload,
-            targetContentId,
-          });
-          // Beats that wait for watching (ADR 100), in the same step as the record of it.
-          if (result && before && event.type === "video.watched") {
-            const after = {
-              playedMs: before.playedMs + event.payload.playedMs,
-              ended: before.ended + event.payload.ended,
-              upTo: result.id,
-            };
-            watched.set(targetContentId, after);
-            const [video] = await tx
-              .select({ authorActorId: schema.content.authorActorId })
-              .from(schema.content)
-              .where(eq(schema.content.id, targetContentId));
-            await onParticipantAct(
-              tx,
-              context,
-              {
-                action: "watch",
-                contentId: targetContentId,
-                ...(video ? { targetActorId: video.authorActorId } : {}),
-                nth: 0,
-                watched: {
-                  beforeMs: before.playedMs,
-                  nowMs: after.playedMs,
-                  endedBefore: before.ended,
-                  endedNow: after.ended,
+        const save = () =>
+          db.transaction(async (tx) => {
+            const before =
+              event.type === "video.watched"
+                ? await watchedSoFar(tx, context, targetContentId, watched.get(targetContentId))
+                : null;
+            if (before) {
+              watched.set(targetContentId, before);
+            }
+            const result = await recordEvent(tx, {
+              ...meta,
+              type: event.type,
+              payload: event.payload,
+              targetContentId,
+            });
+            // Beats that wait for watching (ADR 100), in the same step as the record of it.
+            if (result && before && event.type === "video.watched") {
+              const after = {
+                playedMs: before.playedMs + event.payload.playedMs,
+                ended: before.ended + event.payload.ended,
+                upTo: result.id,
+              };
+              watched.set(targetContentId, after);
+              const [video] = await tx
+                .select({ authorActorId: schema.content.authorActorId })
+                .from(schema.content)
+                .where(eq(schema.content.id, targetContentId));
+              await onParticipantAct(
+                tx,
+                context,
+                {
+                  action: "watch",
+                  contentId: targetContentId,
+                  ...(video ? { targetActorId: video.authorActorId } : {}),
+                  nth: 0,
+                  watched: {
+                    beforeMs: before.playedMs,
+                    nowMs: after.playedMs,
+                    endedBefore: before.ended,
+                    endedNow: after.ended,
+                  },
                 },
-              },
-              now,
-            );
-          }
-          return result;
-        });
+                now,
+              );
+            }
+            return result;
+          });
+        const stored =
+          event.type === "video.watched" ? await inTurn(context.participantId, save) : await save();
         recorded += stored ? 1 : 0;
       } else if (event.type === "ad.why_opened") {
         // Only where the control is: the condition has the `ad-why` page (hiding it removes the

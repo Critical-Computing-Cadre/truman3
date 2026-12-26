@@ -28,6 +28,7 @@ import {
   type PreviewItemDefinition,
   parseSitePageFile,
   parseStudyTime,
+  parseYaml,
   previewItemsFile,
   previewPagesFor,
   type ReactionDefinition,
@@ -51,7 +52,6 @@ import {
   type WatchedDefinition,
   writtenPagesFor,
 } from "@truman3/core";
-import { parse as parseYaml } from "yaml";
 import { parseBeats } from "./beats.ts";
 import { type CsvRow, type CsvSpec, parseCsv } from "./csv.ts";
 import { parsePersonas } from "./personas.ts";

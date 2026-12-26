@@ -1,11 +1,12 @@
 import {
+  parseYaml,
   SCENARIOS_FILE,
   type Scenario,
   type StudyIssue,
   scenariosFileSchema,
   yamlLines,
 } from "@truman3/core";
-import { parse as parseYaml } from "yaml";
+import { MOST_PROBLEMS } from "./problems.ts";
 
 /**
  * Reads scenarios.yaml. Problems come back as issues that name the scenario and the step, and say
@@ -33,7 +34,7 @@ export function parseScenarios(text: string): { scenarios: Scenario[]; issues: S
   const listed = (raw as { scenarios?: { name?: unknown }[] } | null)?.scenarios;
   return {
     scenarios: [],
-    issues: parsed.error.issues.map((issue) => {
+    issues: parsed.error.issues.slice(0, MOST_PROBLEMS).map((issue) => {
       const [top, index, ...rest] = issue.path;
       if (top === "scenarios" && typeof index === "number") {
         const name = listed?.[index]?.name;

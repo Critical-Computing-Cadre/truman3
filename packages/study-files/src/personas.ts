@@ -1,11 +1,12 @@
 import {
   PERSONAS_FILE,
   type PersonasFile,
+  parseYaml,
   personasFileSchema,
   type StudyIssue,
   yamlLines,
 } from "@truman3/core";
-import { parse as parseYaml } from "yaml";
+import { MOST_PROBLEMS } from "./problems.ts";
 
 /** Reads personas.yaml. Problems come back as issues that name the persona. */
 export function parsePersonas(text: string): {
@@ -33,7 +34,7 @@ export function parsePersonas(text: string): {
   const listed = (raw as { personas?: { id?: unknown }[] } | null)?.personas;
   return {
     personas: null,
-    issues: parsed.error.issues.map((issue) => {
+    issues: parsed.error.issues.slice(0, MOST_PROBLEMS).map((issue) => {
       const [top, index, ...rest] = issue.path;
       if (top === "personas" && typeof index === "number") {
         const id = listed?.[index]?.id;

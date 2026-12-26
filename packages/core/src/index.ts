@@ -147,4 +147,5 @@ export {
   type VideoInfo,
   videoLimitProblem,
 } from "./video.ts";
+export { MAX_YAML_LENGTH, parseYaml, readYaml } from "./yaml.ts";
 export { yamlLines } from "./yaml-lines.ts";

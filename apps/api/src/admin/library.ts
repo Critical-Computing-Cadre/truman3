@@ -14,7 +14,7 @@ import { and, desc, eq, ne, or } from "drizzle-orm";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { realClock } from "../participants/session.ts";
 import { readFromZip } from "../zip.ts";
-import { bundleZip, TOO_BIG_FOR_A_ZIP } from "./bundle-zip.ts";
+import { bundleZip } from "./bundle-zip.ts";
 import { loadVersion } from "./preview.ts";
 import { studiesForResearcher } from "./routes.ts";
 import { researcherFromRequest } from "./session.ts";
@@ -392,8 +392,8 @@ export function createLibraryRoutes({
       );
     }
     const zip = bundleZip(storage, made);
-    if (!zip) {
-      return c.json({ error: TOO_BIG_FOR_A_ZIP }, 400);
+    if ("error" in zip) {
+      return c.json({ error: zip.error }, 400);
     }
     const id = crypto.randomUUID();
     const bundleKey = `library/${id}.zip`;

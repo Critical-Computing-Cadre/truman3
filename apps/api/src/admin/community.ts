@@ -6,6 +6,7 @@ import {
   featuresFor,
   type LiveCommunity,
   liveCommunitySchema,
+  readYaml,
   TEMPLATES,
 } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
@@ -20,7 +21,6 @@ import {
 import { parseBeats } from "@truman3/study-files";
 import { ALWAYS_OFF_LIMITS, NothingWritten, type Writer } from "@truman3/writer";
 import { and, desc, eq } from "drizzle-orm";
-import { parseDocument } from "yaml";
 import { whyNoModel, writerFor } from "../ai.ts";
 import { communitySystem, dayPrompt, earlierLine, writeCheckedDay } from "../community/write.ts";
 import { inBackground } from "../errors.ts";
@@ -133,7 +133,7 @@ const liveRoute = createRoute({
 
 /** beats.yaml with its `community` set, and everything else, comments included, as it was. */
 export function withCommunity(text: string, community: LiveCommunity): string {
-  const document = parseDocument(text.trim() ? text : "beats: []\n");
+  const document = readYaml(text.trim() ? text : "beats: []\n");
   document.set("community", document.createNode(community));
   return document.toString({ lineWidth: 0 });
 }

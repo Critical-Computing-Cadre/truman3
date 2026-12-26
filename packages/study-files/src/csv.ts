@@ -12,6 +12,9 @@ export interface CsvSpec {
   optional: readonly string[];
 }
 
+/** How many a file can have past the ones it knows. Past a few, naming each is no help. */
+const MOST_EXTRA_COLUMNS = 100;
+
 /** Parses CSV text into rows, reporting bad columns in plain language. */
 export function parseCsv(
   text: string,
@@ -35,6 +38,10 @@ export function parseCsv(
 
   const columns = header.map((column) => column.trim());
   const known = new Set([...spec.required, ...spec.optional]);
+  // Each row gets a cell for every column, so a sheet of thousands would take minutes to read.
+  if (columns.length > known.size + MOST_EXTRA_COLUMNS) {
+    return { rows: [], issues: [error("This file has far too many columns.")] };
+  }
   const issues: StudyIssue[] = [];
 
   for (const column of columns) {
@@ -42,6 +49,11 @@ export function parseCsv(
       issues.push(
         error(`There's a column called "${column}", which isn't one this file can have.`),
       );
+    }
+  }
+  for (const column of new Set(columns.filter((name, i) => columns.indexOf(name) !== i))) {
+    if (known.has(column)) {
+      issues.push(error(`There are two columns called "${column}".`));
     }
   }
   for (const column of spec.required) {

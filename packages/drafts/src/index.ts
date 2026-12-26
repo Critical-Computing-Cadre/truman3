@@ -8,6 +8,7 @@ export {
   bundleReadme,
   bundleVersion,
   describeBundle,
+  holdsTooMuch,
   latestVersionId,
   loadBundle,
   readBundle,

@@ -835,6 +835,18 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
     const { loaded, canEdit } = found;
     const { settings, items, draft } = loaded;
     const frozenKeys = await frozenSpaceKeys(db, draft.studyId);
+    // Gone through once, since a study can have thousands of each.
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const uses = new Map<string, number>();
+    for (const { data } of items) {
+      const { actorId, bannedActorId, reportedActorId, spaceId } = data as Record<string, unknown>;
+      for (const id of new Set([actorId, bannedActorId, reportedActorId, spaceId])) {
+        if (typeof id === "string") {
+          uses.set(id, (uses.get(id) ?? 0) + 1);
+        }
+      }
+    }
+    const authorOf = (id: string) => byId.get(id)?.data as ActorData | undefined;
     return c.json(
       {
         title: settings.title,
@@ -855,14 +867,6 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
           .filter((item) => item.kind === "actor")
           .map((item) => {
             const data = item.data as ActorData;
-            const usedBy = items.filter((other) => {
-              const { actorId, bannedActorId, reportedActorId } = other.data as {
-                actorId?: string;
-                bannedActorId?: string;
-                reportedActorId?: string;
-              };
-              return [actorId, bannedActorId, reportedActorId].includes(item.id);
-            }).length;
             return {
               id: item.id,
               username: data.username,
@@ -885,7 +889,7 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
               badge: data.badge ?? "",
               suggested: data.suggested ?? false,
               spaceFlair: data.spaceFlair ?? {},
-              usedBy,
+              usedBy: uses.get(item.id) ?? 0,
             };
           }),
         spaces: items
@@ -908,18 +912,14 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
               accent: data.accent ?? null,
               keyLocked: frozenKeys.has(data.key),
               conditions: data.conditions,
-              usedBy: items.filter(
-                (other) => (other.data as { spaceId?: string }).spaceId === item.id,
-              ).length,
+              usedBy: uses.get(item.id) ?? 0,
             };
           }),
         posts: items
           .filter((item) => item.kind === "post")
           .map((item) => {
             const data = item.data as PostData;
-            const author = items.find(({ id }) => id === data.actorId)?.data as
-              | ActorData
-              | undefined;
+            const author = authorOf(data.actorId);
             return {
               id: item.id,
               offsetMs: data.timeMs,
@@ -940,9 +940,7 @@ export function createDraftRoutes({ db, storage, mediaPublicUrl }: ParticipantRo
           .filter((item) => item.kind === "comment")
           .map((item) => {
             const data = item.data as CommentData;
-            const author = items.find(({ id }) => id === data.actorId)?.data as
-              | ActorData
-              | undefined;
+            const author = authorOf(data.actorId);
             return {
               id: item.id,
               offsetMs: data.timeMs,

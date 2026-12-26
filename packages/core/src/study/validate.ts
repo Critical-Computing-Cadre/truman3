@@ -585,6 +585,10 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   }
 
   const posts = new Map<string, StudyDefinition["posts"][number]>();
+  /** Every post, by its ID, for looking up one that comes later in the list. */
+  const allPosts = new Map(study.posts.map((item) => [item.ref, item]));
+  /** Whether each post's chain of reposts and quotes ends, for the ones already followed. */
+  const chainEnds = new Map<string, boolean>();
   for (const post of study.posts) {
     const label = `Post "${post.ref}"`;
     if (!post.stream && siteLayout === "live") {
@@ -667,7 +671,7 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
       );
     }
     if (post.crosspostOf) {
-      const original = study.posts.find(({ ref }) => ref === post.crosspostOf);
+      const original = allPosts.get(post.crosspostOf);
       if (!original) {
         error(
           `${label} is a crosspost of "${post.crosspostOf}", which doesn't exist.`,
@@ -702,7 +706,6 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
         }
       }
     }
-    const allPosts = new Map(study.posts.map((item) => [item.ref, item]));
     for (const [word, ref] of [
       ["repost", post.repostOf],
       ["quote", post.quoteOf],
@@ -758,17 +761,23 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
       );
     }
     // A chain has to end somewhere, or nothing could be worked out from it.
-    const seen = new Set([post.ref]);
-    for (
-      let above = allPosts.get(post.repostOf ?? post.quoteOf ?? "");
-      above;
-      above = allPosts.get(above.repostOf ?? above.quoteOf ?? "")
-    ) {
-      if (seen.has(above.ref)) {
-        error(`${label} is part of a circle of reposts or quotes.`, post.source);
+    const chain = new Set<string>();
+    let ends = true;
+    let above: typeof post | undefined = post;
+    while (above) {
+      const known = chainEnds.get(above.ref);
+      if (known !== undefined || chain.has(above.ref)) {
+        ends = known ?? false;
         break;
       }
-      seen.add(above.ref);
+      chain.add(above.ref);
+      above = allPosts.get(above.repostOf ?? above.quoteOf ?? "");
+    }
+    for (const ref of chain) {
+      chainEnds.set(ref, ends);
+    }
+    if (!ends) {
+      error(`${label} is part of a circle of reposts or quotes.`, post.source);
     }
     if (
       !post.body &&
@@ -1581,7 +1590,7 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
         item.source,
       );
     }
-    if (item.on !== undefined && !study.posts.some(({ ref }) => ref === item.on)) {
+    if (item.on !== undefined && !allPosts.has(item.on)) {
       error(
         `Watched item "${item.id}" is on post "${item.on}", which isn't in posts.csv.`,
         item.source,

@@ -42,6 +42,23 @@ function settings(overrides: Record<string, unknown> = {}) {
 const messages = (definition: StudyDefinition) =>
   validateStudy(definition).map((issue) => issue.message);
 
+describe("a study with a great many posts", () => {
+  it("is checked in a moment, since the server does nothing else meanwhile", () => {
+    const posts = Array.from({ length: 20_000 }, (_, i) => ({
+      ref: `p${i}`,
+      body: "hello",
+      actor: "ann",
+      timeMs: i,
+      ...(i > 0 ? { quoteOf: `p${i - 1}`, crosspostOf: `p${i - 1}` } : {}),
+    }));
+    const watched = posts.map(({ ref }, i) => ({ id: `w${i}`, actor: "ann", on: ref, body: "x" }));
+    const large = { ...study({ posts }), watched } as unknown as StudyDefinition;
+    const from = performance.now();
+    validateStudy(large);
+    expect(performance.now() - from).toBeLessThan(2000);
+  }, 60_000);
+});
+
 describe("studySettingsSchema", () => {
   it("rejects a misspelled setting", () => {
     const result = studyDefinitionSchema.safeParse({
@@ -50,6 +67,21 @@ describe("studySettingsSchema", () => {
       posts: [],
     });
     expect(result.success).toBe(false);
+  });
+
+  it("takes up to 500 conditions", () => {
+    const withArms = (count: number) =>
+      studyDefinitionSchema.safeParse({
+        settings: settings({
+          conditions: {
+            assignment: { method: "uniform" },
+            arms: Array.from({ length: count }, (_, i) => ({ key: `c${i}` })),
+          },
+        }),
+        actors: [],
+        posts: [],
+      }).success;
+    expect([withArms(500), withArms(501)]).toEqual([true, false]);
   });
 
   it("takes whose reactions count and a score to fold comments below, study-wide and per condition", () => {

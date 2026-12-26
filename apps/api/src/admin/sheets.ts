@@ -28,11 +28,11 @@ const MAX_ZIP_FILES = 20_000;
  * The most of it that can be text: a bundle's study.json, and the sheets. A study's is well under
  * 1 MB. Pictures are only passed on, but text takes many times its size once it's read.
  */
-const MAX_TEXT_BYTES = 10 * 1024 * 1024;
+export const MAX_TEXT_BYTES = 10 * 1024 * 1024;
 const TEXT_TAKES = 20;
 const TEXT = /\.(csv|json|md|txt|ya?ml)$/i;
-/** The most rows one sheet can have, blank ones too, since each takes time to read. */
-const MAX_ROWS = 20_000;
+/** The most lines one sheet can have, blank ones too, since each takes time to read. */
+const MAX_LINES = 20_000;
 const TOO_MUCH_TEXT = `That's more than ${MAX_TEXT_BYTES / 1024 / 1024} MB of text.`;
 
 /**
@@ -45,15 +45,18 @@ export const unzipping = createRoom({ total: MAX_SHEETS_ZIP_BYTES, each: MAX_SHE
 const roomToRead = (bytes: number, text: number) =>
   unzipping.take("zips", Math.min(MAX_SHEETS_ZIP_BYTES, bytes + text * TEXT_TAKES));
 
-/** What a sheet with too many rows is refused with, or null if none has. */
-function tooManyRows(files: ReadonlyMap<string, Uint8Array>) {
+/** What a sheet that's too long is refused with, or null if none is. */
+function tooLong(files: ReadonlyMap<string, Uint8Array>) {
   for (const sheet of UPLOAD_SHEETS) {
-    let rows = 0;
-    for (const byte of files.get(sheet) ?? []) {
-      rows += byte === 0x0a || byte === 0x0d ? 1 : 0;
+    const bytes = files.get(sheet) ?? new Uint8Array();
+    let lines = 0;
+    for (let at = 0; at < bytes.length; at++) {
+      // Windows ends each line with both.
+      const ends = bytes[at] === 0x0a || (bytes[at] === 0x0d && bytes[at + 1] !== 0x0a);
+      lines += ends ? 1 : 0;
     }
-    if (rows > MAX_ROWS) {
-      return `${sheet} has more than ${MAX_ROWS.toLocaleString("en")} rows.`;
+    if (lines > MAX_LINES) {
+      return `${sheet} is longer than ${MAX_LINES.toLocaleString("en")} lines.`;
     }
   }
   return null;
@@ -379,7 +382,7 @@ export function createSheetRoutes({ db, storage }: ParticipantRouteDependencies)
       if (!UPLOAD_SHEETS.some((sheet) => files.has(sheet))) {
         return problems(`There's no ${UPLOAD_SHEETS.join(", ")} in that zip.`);
       }
-      const long = tooManyRows(files);
+      const long = tooLong(files);
       if (long) {
         return problems(long);
       }
