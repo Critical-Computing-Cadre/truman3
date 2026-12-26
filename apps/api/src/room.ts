@@ -1,5 +1,7 @@
 /** What someone's told when there isn't any. */
 export const BUSY = "The server is busy with other uploads. Please try again in a minute.";
+/** The same for a program: when to send it again, in seconds. */
+export const TRY_LATER = { "retry-after": "30" };
 
 /**
  * Room in the server's memory for what it has to hold whole, such as a photo or a zip while it's

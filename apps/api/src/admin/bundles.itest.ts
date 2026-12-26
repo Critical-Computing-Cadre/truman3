@@ -630,6 +630,7 @@ sitePages: true
     const release = unzipping.take("another", MAX_SHEETS_ZIP_BYTES);
     const busy = await load(team.cookie, team.teamId, zip);
     expect(busy.status).toBe(503);
+    expect(busy.headers.get("retry-after")).toBe("30");
     expect(await busy.json()).toEqual({
       error: "The server is busy with other uploads. Please try again in a minute.",
     });

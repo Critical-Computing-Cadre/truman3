@@ -8,6 +8,7 @@ import { detectImageType, MAX_IMAGE_BYTES } from "../actions/images.ts";
 import { isWebVtt, MAX_CAPTIONS_BYTES } from "../actions/videos.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { realClock } from "../participants/session.ts";
+import { TRY_LATER } from "../room.ts";
 import { streamOf } from "../zip.ts";
 import { bundleZip, TOO_BIG_FOR_A_ZIP } from "./bundle-zip.ts";
 import { loadVersion } from "./preview.ts";
@@ -217,7 +218,9 @@ export function createBundleRoutes({
     }
     const unzipped = zipFiles(new Uint8Array(await file.arrayBuffer()));
     if ("error" in unzipped) {
-      return c.json({ error: unzipped.error }, unzipped.busy ? 503 : 400);
+      return unzipped.busy
+        ? c.json({ error: unzipped.error }, 503, TRY_LATER)
+        : c.json({ error: unzipped.error }, 400);
     }
     try {
       const bundle = readBundle(unzipped.files);

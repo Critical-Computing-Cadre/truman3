@@ -9,9 +9,9 @@ import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { exportStudy } from "@truman3/study-export";
 import { importStudyFolder } from "@truman3/study-import";
 import { standInWriter } from "@truman3/writer";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startSimulation } from "./admin/simulations.ts";
+import { giveUpSimulations, simulationsUnderway, startSimulation } from "./admin/simulations.ts";
 import { createApp } from "./app.ts";
 import { findings, simulate } from "./scenarios/simulate.ts";
 
@@ -241,37 +241,68 @@ describe("how many run at once", () => {
     return made?.id as string;
   };
 
+  /** Waits for what this file started, so one test's don't count in the next. */
+  const quiet = () => expect.poll(simulationsUnderway, { timeout: 30_000 }).toBe(0);
+
   it("starts one when several are asked for at the same moment", async () => {
+    await quiet();
     await clear();
     const { versionId } = await importBystander();
-    const answers = await Promise.all(Array.from({ length: 8 }, () => start(versionId)));
+    // With a connection each already open, all four look before any of them has started.
+    await Promise.all(
+      Array.from({ length: 4 }, () => database.db.execute(sql`select pg_sleep(0.1)`)),
+    );
+    const answers = await Promise.all(Array.from({ length: 4 }, () => start(versionId)));
     expect(answers.filter((refused) => refused === null)).toHaveLength(1);
     expect(answers.filter(Boolean)[0]).toBe("Simulated participants are already going through it.");
   });
 
-  it("lets a lab have two going, and the server four", async () => {
+  it("lets a lab have two going", async () => {
+    await quiet();
     await clear();
-    const labs = await Promise.all([importBystander(), importBystander(), importBystander()]);
-    const [first, second, third] = labs.map(({ versionId }) => versionId) as [
-      string,
-      string,
-      string,
-    ];
-    await going(first);
-    await going(await another(first));
-    expect(await start(await another(first, 2))).toBe(
+    const [first, second] = [await importBystander(), await importBystander()];
+    await going(first.versionId);
+    await going(await another(first.versionId));
+    expect(await start(await another(first.versionId, 2))).toBe(
       "Your lab already has 2 simulations going. Start this one when one of them finishes.",
     );
-    await going(second);
-    await going(await another(second));
-    expect(await start(third)).toBe(
-      "This server is running as many simulations as it can. Try again in a few minutes.",
-    );
-    // One the server never finished, as when it restarted, doesn't count for long.
+    expect(await start(second.versionId)).toBeNull();
+    // One the server never finished, as when it lost power, doesn't count for long.
+    await quiet();
     await clear();
-    await going(first, new Date(Date.now() - 31 * 60_000));
-    await going(second);
-    expect(await start(third)).toBeNull();
+    await going(first.versionId, new Date(Date.now() - 31 * 60_000));
+    await going(await another(first.versionId, 3));
+    expect(await start(await another(first.versionId, 4))).toBeNull();
+  });
+
+  it("lets the server have four going, and has room again once they're done", async () => {
+    await quiet();
+    await clear();
+    const versions = await Promise.all(Array.from({ length: 5 }, () => importBystander()));
+    const answers = await Promise.all(versions.map(({ versionId }) => start(versionId)));
+    expect(answers.filter((refused) => refused === null)).toHaveLength(4);
+    expect(answers.filter(Boolean)).toEqual([
+      "This server is running as many simulations as it can. Try again in a few minutes.",
+    ]);
+    await quiet();
+    expect(await start(versions[4]?.versionId as string)).toBeNull();
+  });
+
+  it("doesn't leave any looking like they're going when the server stops", async () => {
+    await quiet();
+    await clear();
+    const [mine, elsewhere] = [await importBystander(), await importBystander()];
+    // Another copy of the API is still running this one.
+    await going(elsewhere.versionId);
+    expect(await start(mine.versionId)).toBeNull();
+    await giveUpSimulations(database.db);
+    const rows = await database.db.select().from(schema.simulationRuns);
+    expect(new Map(rows.map((row) => [row.studyVersionId, row.status]))).toEqual(
+      new Map([
+        [mine.versionId, "error"],
+        [elsewhere.versionId, "running"],
+      ]),
+    );
   });
 });
 

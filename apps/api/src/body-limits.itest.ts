@@ -84,7 +84,7 @@ function start(url: string, cookie: string, bytes: number) {
 }
 
 describe("uploads at once", () => {
-  it("has room for one of a researcher's largest, and keeps participants' room apart", async () => {
+  it("has room for one large zip, and keeps pictures' and participants' room apart", async () => {
     const { teamId, cookie } = await researcher();
     const other = await researcher();
     const slug = `uploads-${randomUUID().slice(0, 8)}`;
@@ -104,6 +104,10 @@ describe("uploads at once", () => {
     expect(second?.status).toBe(503);
     expect(second?.headers.get("retry-after")).toBe("30");
 
+    // Other labs go on adding pictures to their drafts.
+    const picture = start(`/admin/drafts/${randomUUID()}/images`, other.cookie, 10 * MB);
+    expect(await picture.refused()).toBeNull();
+
     // Participants go on posting. One of them can't take all of their room.
     const most = start("/posts", ann, 100 * MB);
     expect(await most.refused()).toBeNull();
@@ -114,8 +118,25 @@ describe("uploads at once", () => {
     });
     const theirs = start("/posts", cal, 10 * MB);
     expect(await theirs.refused()).toBeNull();
+    // With no room left for photos, words still get through.
+    const last = start("/posts", cal, 9 * MB);
+    expect(await last.refused()).toBeNull();
+    expect((await start("/posts", cal, 5 * MB).refused())?.status).toBe(503);
+    const words = new FormData();
+    words.set("clientEventId", randomUUID());
+    words.set("occurredAt", new Date().toISOString());
+    words.set("body", "Only words");
+    const posted = await app.request(
+      new Request("http://api.test/posts", {
+        method: "POST",
+        headers: { cookie: cal },
+        body: words,
+      }),
+    );
+    // It got as far as the route. This study is one where every post has a photo.
+    expect(await posted.json()).toEqual({ error: "Add a photo to your post." });
 
-    await Promise.all([large.stop(), most.stop(), theirs.stop()]);
+    await Promise.all([large, picture, most, theirs, last].map((each) => each.stop()));
     const after = start("/admin/bundles", other.cookie, 200 * MB);
     expect(await after.refused()).toBeNull();
     await after.stop();

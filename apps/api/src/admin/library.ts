@@ -400,39 +400,50 @@ export function createLibraryRoutes({
     // Listed at once where nobody runs the place, or when the person who does is publishing.
     const { operator } = await standingOf(db, researcher.id);
     const status = hosted && !operator ? ("waiting" as const) : ("listed" as const);
-    const [created] = await db
-      .insert(schema.libraryStudies)
-      .values({
-        id,
-        teamId: study.study.teamId as string,
-        title: made.bundle.title,
-        summary: input.summary,
-        paper: input.paper,
-        license: input.license,
-        bundleKey,
-        contentHash: made.bundle.contentHash,
-        about: aboutOf(made.bundle),
-        status,
-        open: input.open,
-        publishedBy: researcher.email,
-        ...(status === "listed" ? { decidedBy: researcher.email, decidedAt: clock() } : {}),
-      })
-      .onConflictDoNothing()
-      .returning({ id: schema.libraryStudies.id });
-    if (!created) {
-      return c.json({ error: "This version is already in the library." }, 409);
-    }
-    try {
-      await storage.putStream(
-        bundleKey,
-        Readable.from(zip.pieces()),
-        zip.length,
-        "application/zip",
+    const already = { error: "This version is already in the library." };
+    const [there] = await db
+      .select({ id: schema.libraryStudies.id })
+      .from(schema.libraryStudies)
+      .where(
+        and(
+          eq(schema.libraryStudies.teamId, study.study.teamId as string),
+          eq(schema.libraryStudies.contentHash, made.bundle.contentHash),
+        ),
       );
-    } catch (error) {
-      // Nobody could copy it without its file, and it would keep them from publishing it again.
-      await db.delete(schema.libraryStudies).where(eq(schema.libraryStudies.id, id));
-      throw error;
+    if (there) {
+      return c.json(already, 409);
+    }
+    // Its file first, which can take a while, so nobody's shown a study they can't copy yet.
+    await storage.putStream(bundleKey, Readable.from(zip.pieces()), zip.length, "application/zip");
+    let listed = false;
+    try {
+      const created = await db
+        .insert(schema.libraryStudies)
+        .values({
+          id,
+          teamId: study.study.teamId as string,
+          title: made.bundle.title,
+          summary: input.summary,
+          paper: input.paper,
+          license: input.license,
+          bundleKey,
+          contentHash: made.bundle.contentHash,
+          about: aboutOf(made.bundle),
+          status,
+          open: input.open,
+          publishedBy: researcher.email,
+          ...(status === "listed" ? { decidedBy: researcher.email, decidedAt: clock() } : {}),
+        })
+        .onConflictDoNothing()
+        .returning({ id: schema.libraryStudies.id });
+      listed = created.length > 0;
+    } finally {
+      if (!listed) {
+        await storage.delete(bundleKey);
+      }
+    }
+    if (!listed) {
+      return c.json(already, 409);
     }
     return c.json({ id, status }, 200);
   });

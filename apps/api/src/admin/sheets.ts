@@ -17,19 +17,47 @@ import {
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { MAX_IMAGE_BYTES, storeStudyImageBytes } from "../actions/images.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
-import { BUSY, createRoom } from "../room.ts";
+import { BUSY, createRoom, TRY_LATER } from "../room.ts";
 import { researcherFromRequest } from "./session.ts";
 
 /** The most an upload can be, zipped and unzipped, so one can't fill the server's memory. */
 export const MAX_SHEETS_ZIP_BYTES = 200 * 1024 * 1024;
 /** Far more than any study has. Each takes some memory, even an empty one. */
 const MAX_ZIP_FILES = 20_000;
+/**
+ * The most of it that can be text: a bundle's study.json, and the sheets. A study's is well under
+ * 1 MB. Pictures are only passed on, but text takes many times its size once it's read.
+ */
+const MAX_TEXT_BYTES = 10 * 1024 * 1024;
+const TEXT_TAKES = 20;
+const TEXT = /\.(csv|json|md|txt|ya?ml)$/i;
+/** The most rows one sheet can have, blank ones too, since each takes time to read. */
+const MAX_ROWS = 20_000;
+const TOO_MUCH_TEXT = `That's more than ${MAX_TEXT_BYTES / 1024 / 1024} MB of text.`;
 
 /**
  * Room for what's unzipped and still being worked on: one of the largest, or several smaller. A
  * small upload can unzip to a great deal, so counting uploads isn't enough (ADR 136).
  */
 export const unzipping = createRoom({ total: MAX_SHEETS_ZIP_BYTES, each: MAX_SHEETS_ZIP_BYTES });
+
+/** Takes room to read this much, of which some is text. Null if there isn't any now. */
+const roomToRead = (bytes: number, text: number) =>
+  unzipping.take("zips", Math.min(MAX_SHEETS_ZIP_BYTES, bytes + text * TEXT_TAKES));
+
+/** What a sheet with too many rows is refused with, or null if none has. */
+function tooManyRows(files: ReadonlyMap<string, Uint8Array>) {
+  for (const sheet of UPLOAD_SHEETS) {
+    let rows = 0;
+    for (const byte of files.get(sheet) ?? []) {
+      rows += byte === 0x0a || byte === 0x0d ? 1 : 0;
+    }
+    if (rows > MAX_ROWS) {
+      return `${sheet} has more than ${MAX_ROWS.toLocaleString("en")} rows.`;
+    }
+  }
+  return null;
+}
 
 const errorSchema = z.object({ error: z.string() });
 const errorResponse = (description: string) => ({
@@ -151,6 +179,7 @@ export function zipFiles(
   bytes: Uint8Array,
 ): { files: Map<string, Uint8Array>; release: () => void } | { error: string; busy?: true } {
   let total = 0;
+  let text = 0;
   let count = 0;
   const unopenable = { error: "That isn't a zip file that can be opened." };
   try {
@@ -159,7 +188,9 @@ export function zipFiles(
       filter: (file) => {
         // A zip says two sizes for each, and either can be made up. A file stored as it is comes
         // out at its size in the zip, whatever it says it'll be, so the larger is what it can take.
-        total += Math.max(file.size, file.originalSize);
+        const most = Math.max(file.size, file.originalSize);
+        total += most;
+        text += TEXT.test(file.name) ? most : 0;
         count += 1;
         return false;
       },
@@ -173,7 +204,10 @@ export function zipFiles(
   if (total > MAX_SHEETS_ZIP_BYTES) {
     return { error: `That's more than ${MAX_SHEETS_ZIP_BYTES / 1024 / 1024} MB unzipped.` };
   }
-  const release = unzipping.take("zips", total);
+  if (text > MAX_TEXT_BYTES) {
+    return { error: TOO_MUCH_TEXT };
+  }
+  const release = roomToRead(total, text);
   if (!release) {
     return { error: BUSY, busy: true };
   }
@@ -317,23 +351,37 @@ export function createSheetRoutes({ db, storage }: ParticipantRouteDependencies)
       return problems(`That's more than ${MAX_SHEETS_ZIP_BYTES / 1024 / 1024} MB.`);
     }
     let files: Map<string, Uint8Array>;
-    let release = () => {};
+    let release: () => void;
     if (sheet !== undefined) {
       // One sheet on its own, as a preview page's items are uploaded from its page in the builder.
       if (!(UPLOAD_SHEETS as readonly string[]).includes(sheet)) {
         return problems(`"${sheet}" isn't a sheet that can be uploaded.`);
       }
+      if (upload.size > MAX_TEXT_BYTES) {
+        return problems(TOO_MUCH_TEXT);
+      }
+      const room = roomToRead(upload.size, upload.size);
+      if (!room) {
+        return c.json({ error: BUSY }, 503, TRY_LATER);
+      }
+      release = room;
       files = new Map([[sheet, new Uint8Array(await upload.arrayBuffer())]]);
     } else {
       const unzipped = zipFiles(new Uint8Array(await upload.arrayBuffer()));
       if ("error" in unzipped) {
-        return unzipped.busy ? c.json({ error: unzipped.error }, 503) : problems(unzipped.error);
+        return unzipped.busy
+          ? c.json({ error: unzipped.error }, 503, TRY_LATER)
+          : problems(unzipped.error);
       }
       ({ files, release } = unzipped);
     }
     try {
       if (!UPLOAD_SHEETS.some((sheet) => files.has(sheet))) {
         return problems(`There's no ${UPLOAD_SHEETS.join(", ")} in that zip.`);
+      }
+      const long = tooManyRows(files);
+      if (long) {
+        return problems(long);
       }
 
       // Pictures come in the zip, even if the study's other media is hosted somewhere else.

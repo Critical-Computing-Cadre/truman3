@@ -463,7 +463,7 @@ beats:
     do: { action: comment, actor: bob, on: trigger, text: You made it to the end }
 `;
 
-  it("happens once the mark is passed, over several spells, and only once", async () => {
+  const watchable = async () => {
     const { imported, slug } = await studyWithVideo(
       "id,actor,time,body,video\nclip,ann,-0:10,Watch this,clip.mp4\nother,ann,-0:20,Another,other.mp4\n",
       { "clip.mp4": path.join(VIDEOS, "h264.mp4"), "other.mp4": path.join(VIDEOS, "silent.mp4") },
@@ -471,6 +471,27 @@ beats:
       { "beats.yaml": beats, "actors.csv": "username,name\nann,Ann\nbob,Bob\n" },
     );
     expect(imported.status).toBe("imported");
+    return slug;
+  };
+  const spell = (contentId: string, playedMs: number, ended = 0) => ({
+    clientEventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    type: "video.watched",
+    targetContentId: contentId,
+    payload: {
+      playedMs,
+      seconds: 2,
+      furthestSeconds: 2,
+      ended,
+      plays: 1,
+      pauses: 0,
+      seeks: 0,
+      soundOn: false,
+      surface: "feed",
+    },
+  });
+  /** Someone new in the study, the two videos, and what's been said under the first. */
+  const viewer = async (slug: string) => {
     const entered = await app.request(`/studies/${slug}/enter`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -479,46 +500,58 @@ beats:
     const cookie = (entered.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
     const feed = async () =>
       ((await (await call(cookie, "GET", "/feed")).json()) as FeedResponse).posts;
-    const said = async (body: string) =>
-      (byBody(await feed(), body)?.comments ?? []).map((comment) => comment.body);
-    const clip = byBody(await feed(), "Watch this") as FeedPost;
-    const other = byBody(await feed(), "Another") as FeedPost;
-    const spell = (contentId: string, playedMs: number, ended = 0) => ({
-      clientEventId: randomUUID(),
-      occurredAt: new Date().toISOString(),
-      type: "video.watched",
-      targetContentId: contentId,
-      payload: {
-        playedMs,
-        seconds: 2,
-        furthestSeconds: 2,
-        ended,
-        plays: 1,
-        pauses: 0,
-        seeks: 0,
-        soundOn: false,
-        surface: "feed",
-      },
-    });
-    const report = (events: ReturnType<typeof spell>[]) =>
-      call(cookie, "POST", "/events", { events });
-    const watch = (contentId: string, playedMs: number, ended = 0) =>
-      report([spell(contentId, playedMs, ended)]);
+    return {
+      clip: byBody(await feed(), "Watch this") as FeedPost,
+      other: byBody(await feed(), "Another") as FeedPost,
+      said: async () =>
+        (byBody(await feed(), "Watch this")?.comments ?? []).map((comment) => comment.body),
+      report: (events: ReturnType<typeof spell>[]) => call(cookie, "POST", "/events", { events }),
+    };
+  };
+
+  it("happens once the mark is passed, over several spells, and only once", async () => {
+    const { clip, other, said, report } = await viewer(await watchable());
 
     // Two seconds isn't three, and the other video doesn't count toward this one.
-    await watch(clip.id, 2000);
-    await watch(other.id, 5000);
-    expect(await said("Watch this")).toEqual([]);
+    await report([spell(clip.id, 2000)]);
+    await report([spell(other.id, 5000)]);
+    expect(await said()).toEqual([]);
     // One sent twice, as when an answer is lost, counts once.
     const again = spell(clip.id, 400);
     await report([again, again, again]);
-    expect(await said("Watch this")).toEqual([]);
+    expect(await said()).toEqual([]);
     // More spells take them past three seconds, reported together.
     await report([spell(clip.id, 400), spell(clip.id, 1100), spell(clip.id, 100)]);
-    expect(await said("Watch this")).toEqual(["Three seconds in"]);
+    expect(await said()).toEqual(["Three seconds in"]);
     // More watching doesn't say it again. Reaching the end sets off the other beat, on any video.
-    await watch(clip.id, 4000, 1);
-    expect(await said("Watch this")).toEqual(["Three seconds in", "You made it to the end"]);
+    await report([spell(clip.id, 4000, 1)]);
+    expect(await said()).toEqual(["Three seconds in", "You made it to the end"]);
+  });
+
+  it("isn't missed when two reports are saved at the same moment", async () => {
+    const slug = await watchable();
+    const viewers = await Promise.all(Array.from({ length: 6 }, () => viewer(slug)));
+    for (const { clip, said, report } of viewers) {
+      // Neither passes the mark by itself.
+      await Promise.all([1600, 1600].map((playedMs) => report([spell(clip.id, playedMs)])));
+      expect(await said()).toEqual(["Three seconds in"]);
+    }
+  });
+
+  it("isn't missed when one report is saved partway through another", async () => {
+    const slug = await watchable();
+    for (let person = 0; person < 3; person++) {
+      const { clip, other, said, report } = await viewer(slug);
+      // Neither passes the mark by itself.
+      const first = report([
+        spell(clip.id, 1000),
+        ...Array.from({ length: 60 }, () => spell(other.id, 1)),
+        spell(clip.id, 1200),
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      await Promise.all([first, report([spell(clip.id, 1000)])]);
+      expect(await said()).toEqual(["Three seconds in"]);
+    }
   });
 
   it("is checked when the study is read", async () => {

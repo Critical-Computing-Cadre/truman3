@@ -5,6 +5,7 @@ import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { SHOWN_TO_PARTICIPANTS } from "./actions/notifications.ts";
 import { catchUp } from "./director/director.ts";
+import { describeError } from "./errors.ts";
 import { type ParticipantContext, participantFromRequest } from "./participants/session.ts";
 
 /**
@@ -36,14 +37,14 @@ export type LiveEvent =
 interface Listener {
   context: ParticipantContext;
   send: (event: LiveEvent) => void;
-  /** Ends their connection. */
+  /** Ends their connection, telling the page why. */
   close: () => void;
 }
 
 /**
  * How many pages one participant can have listening at once. Opening another closes the oldest,
  * which is most likely one that was lost without anyone hearing about it. A page that's still there
- * connects again by itself.
+ * is told, and connects again when someone looks at it. If it did at once, it would close another.
  */
 const MOST_FOR_ONE = 5;
 /** How often a quiet connection is reminded it's open, so nothing between closes it. */
@@ -329,22 +330,34 @@ export async function liveStream(
       },
       () => {
         open = false;
-        void stream.close();
+        void stream.writeSSE({ event: "replaced", data: "{}" }).then(() => stream.close());
       },
     );
     stream.onAbort(stop);
-    let checked = Date.now();
-    while (open && !stream.aborted) {
-      await stream.sleep(live.heartbeatMs);
-      if (open && !stream.aborted) {
-        await stream.write(": still here\n\n");
+    // Whether they're still signed in. If that can't be told right now, it's asked again next time.
+    const stillIn = async () => {
+      try {
+        return (await participantFromRequest(c, db, clock())) !== null;
+      } catch (error) {
+        console.error("Checking a live connection failed:", describeError(error));
+        return true;
       }
-      if (Date.now() - checked >= live.recheckMs) {
-        checked = Date.now();
-        // Finished the study, or signed out. The page asks again, and is told so.
-        open = open && (await participantFromRequest(c, db, clock())) !== null;
+    };
+    try {
+      let checked = Date.now();
+      while (open && !stream.aborted) {
+        await stream.sleep(live.heartbeatMs);
+        if (open && !stream.aborted) {
+          await stream.write(": still here\n\n");
+        }
+        if (Date.now() - checked >= live.recheckMs) {
+          checked = Date.now();
+          // Finished the study, or signed out. The page asks again, and is told so.
+          open = open && (await stillIn());
+        }
       }
+    } finally {
+      stop();
     }
-    stop();
   });
 }

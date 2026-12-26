@@ -12,7 +12,7 @@ import { loadStudyFolder } from "@truman3/study-files";
 import { importStudyFolder, withdrawParticipant } from "@truman3/study-import";
 import { parse } from "csv-parse/sync";
 import { and, eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { createLive, type LiveEvent } from "./live.ts";
 import { loadWorldContext } from "./participants/session.ts";
@@ -445,6 +445,8 @@ describe("live updates", () => {
     // Five of hers, and his, which hers don't count against.
     await expect.poll(() => live.listenersIn(worldId)).toBe(6);
     const [his, oldest, next] = readers;
+    // It's told why, so the page doesn't connect again at once and close another.
+    expect(new TextDecoder().decode((await oldest?.read())?.value)).toContain("event: replaced");
     expect((await oldest?.read())?.done).toBe(true);
     await cal.post("Hello Ann");
     await ann.post("Hello Cal");
@@ -453,6 +455,44 @@ describe("live updates", () => {
     expect(new TextDecoder().decode((await his?.read())?.value)).toContain("event: feed");
     await Promise.all(readers.map((reader) => reader.cancel()));
     await expect.poll(() => live.listenersIn(worldId)).toBe(0);
+  });
+
+  it("goes on when it can't check on them, and isn't left listening after", async () => {
+    let away = false;
+    const db = new Proxy(database.db, {
+      get: (real, key) => {
+        if (away && key === "select") {
+          throw new Error("The database is away");
+        }
+        return Reflect.get(real, key);
+      },
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const quick = createLive({ db, writer: null, heartbeatMs: 20, recheckMs: 20 });
+    const quickApp = createApp({
+      live: quick,
+      pingDatabase: database.ping,
+      db,
+      storage,
+      mediaPublicUrl: "http://media.test",
+      getClientIp: () => undefined,
+      secureCookies: false,
+    });
+    const slug = await study();
+    const ann = await join(slug);
+    await join(slug);
+    const { worldId } = await placeOf(ann.externalId);
+    const { body } = await quickApp.request("/live", { headers: { cookie: ann.cookie } });
+    const reader = (body as ReadableStream<Uint8Array>).getReader();
+    await reader.read();
+    away = true;
+    await expect.poll(() => logged.mock.calls.length).toBeGreaterThan(0);
+    away = false;
+    logged.mockRestore();
+    expect(quick.listenersIn(worldId)).toBe(1);
+    expect((await reader.read()).done).toBe(false);
+    await reader.cancel();
+    await expect.poll(() => quick.listenersIn(worldId)).toBe(0);
   });
 
   it("closes once they're no longer in the study", async () => {

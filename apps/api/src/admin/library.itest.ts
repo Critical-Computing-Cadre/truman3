@@ -252,6 +252,36 @@ describe("the library, on your own Truman", () => {
     expect(fetched).toEqual([]);
   });
 
+  it("isn't listed until its file is stored, and leaves none behind if it's already there", async () => {
+    const author = await lab(own);
+    const versionId = await bystanderIn(author);
+    const stored: string[] = [];
+    const seen: number[] = [];
+    const watched = appWith({
+      putStream: async (key, ...rest) => {
+        await storage.putStream(key, ...rest);
+        stored.push(key);
+        seen.push((await listFor(author)).studies.filter(({ mine }) => mine).length);
+      },
+    });
+    const cookie = await signIn(watched, author.email, author.password);
+    const ask = () =>
+      watched.request(`/admin/versions/${versionId}/publish`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify(details),
+      });
+    const statuses = (await Promise.all([ask(), ask()])).map(({ status }) => status);
+    expect(statuses.sort()).toEqual([200, 409]);
+    expect(seen[0]).toBe(0);
+    const kept = await Promise.all(stored.map((key) => storage.size(key)));
+    expect(kept.filter((size) => size !== null)).toHaveLength(1);
+    // Asked again later, it's refused before anything's sent to storage.
+    const sent = stored.length;
+    expect((await ask()).status).toBe(409);
+    expect(stored).toHaveLength(sent);
+  });
+
   it("isn't left in the list if its file couldn't be stored", async () => {
     const author = await lab(own);
     const versionId = await bystanderIn(author);

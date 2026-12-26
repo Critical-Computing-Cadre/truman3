@@ -63,6 +63,28 @@ const bundleSchema = z.object({
 });
 export type Bundle = z.infer<typeof bundleSchema>;
 
+/** The most values a bundle can hold: each post has about fifteen, so more than 16,000 posts. */
+const MAX_VALUES = 250_000;
+
+/** Whether there's more than this many values in something, however deep they are. */
+function holdsMoreThan(most: number, value: unknown) {
+  const waiting = [value];
+  let count = 0;
+  while (waiting.length > 0) {
+    const next = waiting.pop();
+    if (next && typeof next === "object") {
+      for (const inner of Object.values(next)) {
+        count += 1;
+        if (count > most) {
+          return true;
+        }
+        waiting.push(inner);
+      }
+    }
+  }
+  return false;
+}
+
 /** Every stored picture named anywhere in a value. */
 export function storedKeysIn(value: unknown, found = new Set<string>()): Set<string> {
   if (typeof value === "string") {
@@ -356,6 +378,9 @@ export function readBundle(
   }
   if ((raw as { formatVersion?: unknown }).formatVersion !== BUNDLE_FORMAT_VERSION) {
     return no("This bundle was made by a newer Truman than this one, which can't read it.");
+  }
+  if (holdsMoreThan(MAX_VALUES, raw)) {
+    return no("This bundle has far more in it than a study can.");
   }
   const parsed = bundleSchema.safeParse(raw);
   if (!parsed.success) {

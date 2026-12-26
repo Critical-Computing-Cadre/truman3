@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { zipFiles } from "./sheets.ts";
+import { unzipping, zipFiles } from "./sheets.ts";
 
 const MB = 1024 * 1024;
 
@@ -24,6 +24,7 @@ describe("unzipping what a researcher uploads", () => {
     });
     const result = zipFiles(zip);
     expect("files" in result && [...result.files.keys()]).toEqual(["posts.csv", "media/lake.jpg"]);
+    "files" in result && result.release();
   });
 
   it("refuses one that lists the same data as many files, and says each is empty", () => {
@@ -47,6 +48,28 @@ describe("unzipping what a researcher uploads", () => {
       view.setUint16(entry + 10, view.getUint16(first + 10, true), true);
     }
     expect(zipFiles(zip)).toEqual({ error: "That's more than 200 MB unzipped." });
+  });
+
+  it("refuses one with more text than can be read safely, though it's small zipped", () => {
+    // Read as JSON or a sheet, text takes many times its size.
+    for (const name of ["study.json", "posts.csv", "folder/checksums.txt"]) {
+      const zip = zipSync({ [name]: new Uint8Array(11 * MB).fill(0x20) });
+      expect(zip.length).toBeLessThan(MB);
+      expect(zipFiles(zip)).toEqual({ error: "That's more than 10 MB of text." });
+    }
+    // A picture that size is fine.
+    const picture = zipFiles(zipSync({ "media/lake.png": new Uint8Array(11 * MB) }));
+    expect("files" in picture).toBe(true);
+    "files" in picture && picture.release();
+  });
+
+  it("counts what text takes to read, so two large ones aren't read at once", () => {
+    const large = zipSync({ "study.json": new Uint8Array(9 * MB) });
+    const first = zipFiles(large);
+    expect("files" in first).toBe(true);
+    expect(zipFiles(large)).toMatchObject({ busy: true });
+    "files" in first && first.release();
+    expect(unzipping.held()).toBe(0);
   });
 
   it("refuses one with far more files than a study has", () => {

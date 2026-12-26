@@ -26,7 +26,7 @@ import {
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { feedSettingsFor } from "@truman3/feed";
 import { deleteParticipant } from "@truman3/study-import";
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, eq, gt, sql } from "drizzle-orm";
 import { deleteCookie } from "hono/cookie";
 import { actionMetaSchema } from "../actions/request.ts";
 import { findVisibleContent } from "../actions/routes.ts";
@@ -314,12 +314,37 @@ const reportedEventSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-/** How much of a video someone has watched so far, over every spell recorded. */
-async function watchedSoFar(tx: Transaction, context: PersonContext, contentId: string) {
+/** How much of a video someone has watched, and the last report that's counted in it. */
+interface Watched {
+  playedMs: number;
+  ended: number;
+  upTo: number;
+}
+
+/**
+ * How much of a video someone has watched so far, over every spell recorded. Given what was counted
+ * before, it adds only what's been recorded since.
+ *
+ * It holds up their other reports until this one is saved. Two at once would each miss the other,
+ * and a beat that waits for a mark only the two together pass would never happen.
+ */
+async function watchedSoFar(
+  tx: Transaction,
+  context: PersonContext,
+  contentId: string,
+  counted: Watched = { playedMs: 0, ended: 0, upTo: 0 },
+): Promise<Watched> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`watched ${context.participantId}`}))`,
+  );
   const total = (field: "playedMs" | "ended") =>
     sql<number>`coalesce(sum((${schema.events.payload}->>${sql.raw(`'${field}'`)})::float8), 0)::float8`;
-  const [watched] = await tx
-    .select({ playedMs: total("playedMs"), ended: total("ended") })
+  const [since] = await tx
+    .select({
+      playedMs: total("playedMs"),
+      ended: total("ended"),
+      upTo: sql<number>`coalesce(max(${schema.events.id}), 0)::float8`,
+    })
     .from(schema.events)
     .where(
       and(
@@ -327,9 +352,16 @@ async function watchedSoFar(tx: Transaction, context: PersonContext, contentId: 
         eq(schema.events.participantId, context.participantId),
         eq(schema.events.type, "video.watched"),
         eq(schema.events.targetContentId, contentId),
+        gt(schema.events.id, counted.upTo),
       ),
     );
-  return watched ?? { playedMs: 0, ended: 0 };
+  return since
+    ? {
+        playedMs: counted.playedMs + since.playedMs,
+        ended: counted.ended + since.ended,
+        upTo: Math.max(counted.upTo, since.upTo),
+      }
+    : counted;
 }
 
 const reportRoute = createRoute({
@@ -650,8 +682,8 @@ export function createFlowRoutes({
       return versionPages;
     };
 
-    // How much of each video they've watched, added up once and then kept as this is recorded.
-    const watched = new Map<string, { playedMs: number; ended: number }>();
+    // How much of each video they've watched, added up once and then added to.
+    const watched = new Map<string, Watched>();
     let recorded = 0;
     for (const event of c.req.valid("json").events) {
       const meta = {
@@ -695,8 +727,11 @@ export function createFlowRoutes({
         const stored = await db.transaction(async (tx) => {
           const before =
             event.type === "video.watched"
-              ? (watched.get(targetContentId) ?? (await watchedSoFar(tx, context, targetContentId)))
+              ? await watchedSoFar(tx, context, targetContentId, watched.get(targetContentId))
               : null;
+          if (before) {
+            watched.set(targetContentId, before);
+          }
           const result = await recordEvent(tx, {
             ...meta,
             type: event.type,
@@ -708,6 +743,7 @@ export function createFlowRoutes({
             const after = {
               playedMs: before.playedMs + event.payload.playedMs,
               ended: before.ended + event.payload.ended,
+              upTo: result.id,
             };
             watched.set(targetContentId, after);
             const [video] = await tx

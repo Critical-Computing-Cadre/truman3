@@ -3,7 +3,7 @@ import type { Storage } from "@truman3/storage";
 import { DrizzleQueryError } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
-import { describeError } from "./errors.ts";
+import { describeError, inBackground } from "./errors.ts";
 
 const RECRUITMENT_ID = "PROLIFIC-ID-123";
 
@@ -50,6 +50,21 @@ const enter = (app: ReturnType<typeof appWith>) =>
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ externalId: RECRUITMENT_ID }),
   });
+
+describe("inBackground", () => {
+  it("logs what goes wrong, without the values, and lets the server go on", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const uncaught = vi.fn();
+    process.on("unhandledRejection", uncaught);
+    const error = queryError();
+    inBackground("Writing a draft", Promise.reject(error));
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off("unhandledRejection", uncaught);
+    expect(uncaught).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledExactlyOnceWith("Writing a draft failed:", describeError(error));
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(RECRUITMENT_ID);
+  });
+});
 
 describe("describeError", () => {
   it("keeps the kind of error and where it happened, and leaves out the values", () => {
