@@ -139,6 +139,7 @@ export function draftToDefinition(
   const tests = scenariosText ? parseScenarios(scenariosText) : null;
   const personasText = pages[PERSONAS_FILE];
   const cast = personasText ? parsePersonas(personasText) : null;
+  const stepPages = new Set(settings.flow.map((step) => ("page" in step ? step.page : null)));
   const beatIssues = [...(read?.issues ?? []), ...(tests?.issues ?? []), ...(cast?.issues ?? [])];
   const definition = studyDefinitionSchema.parse({
     settings,
@@ -156,7 +157,7 @@ export function draftToDefinition(
           key === settings.site.privacy ||
           // Written site pages, such as About and Help.
           key.startsWith("site-pages/") ||
-          settings.flow.some((step) => "page" in step && step.page === key),
+          stepPages.has(key),
       ),
     ),
     beats,

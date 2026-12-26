@@ -5,6 +5,7 @@ import { parseSecretKey } from "@truman3/recruit";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { anthropicWriter } from "@truman3/writer";
 import { startReminding } from "./admin/reminders.ts";
+import { giveUpSimulations } from "./admin/simulations.ts";
 import { createAi } from "./ai.ts";
 import { createApp } from "./app.ts";
 import { forwardedAddress } from "./client-address.ts";
@@ -12,7 +13,7 @@ import { worldClock } from "./commons/world-clock.ts";
 import { hasSimulatedWorlds } from "./commons/worlds.ts";
 import { offerExamples, setUpDemos, startClearingDemoVisits } from "./demos.ts";
 import { parseServerEnv } from "./env.ts";
-import { describeError } from "./errors.ts";
+import { describeError, inBackground } from "./errors.ts";
 import { createLabKeys } from "./lab-keys.ts";
 import { kmsKeyService } from "./lab-keys-kms.ts";
 import { createLive } from "./live.ts";
@@ -189,6 +190,8 @@ function shutdown() {
   stopReminding();
   stopLive();
   stopClearingDemos();
+  // Before waiting for what's still connected, which can outlast the time there is to stop.
+  inBackground("Marking simulations as stopped", giveUpSimulations(database.db));
   server.close(async () => {
     storage.close();
     await database.close();

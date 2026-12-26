@@ -13,6 +13,7 @@ import { eq } from "drizzle-orm";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
+import { MAX_SHEETS_ZIP_BYTES, unzipping } from "./sheets.ts";
 
 // A replication bundle (ADR 91): a saved version, whole, in one zip. The test that matters is the
 // round trip: bundle a study, load the bundle in another lab, save it, bundle that, and compare.
@@ -559,6 +560,83 @@ sitePages: true
     // A viewer can read the study, so can take a bundle of it, but can't start a study.
     expect((await download(viewer, versionId)).status).toBe(200);
     expect((await load(viewer, team.teamId, zip)).status).toBe(403);
+  });
+
+  it("is sent as it's read from storage, one picture at a time", async () => {
+    const team = await lab();
+    const { versionId } = await bystanderIn(team);
+    const read: string[] = [];
+    const watched = createApp({
+      pingDatabase: database.ping,
+      db: database.db,
+      storage: {
+        ...storage,
+        get: (key) => {
+          read.push(key);
+          return storage.get(key);
+        },
+      },
+      mediaPublicUrl: "http://media.test",
+      getClientIp: () => undefined,
+      secureCookies: false,
+    });
+    const response = await watched.request(`/admin/versions/${versionId}/bundle`, {
+      method: "POST",
+      headers: { cookie: team.cookie },
+    });
+    expect(response.status).toBe(200);
+    expect(read.length).toBeLessThanOrEqual(1);
+    const zip = new Uint8Array(await response.arrayBuffer());
+    expect(read.length).toBeGreaterThan(1);
+    expect(response.headers.get("content-length")).toBe(String(zip.length));
+  });
+
+  it("refuses one too large for a zip, before it reads any of it", async () => {
+    const team = await lab();
+    const { versionId } = await bystanderIn(team);
+    const vast = createApp({
+      pingDatabase: database.ping,
+      db: database.db,
+      storage: { ...storage, size: async () => 3 * 1024 ** 3 },
+      mediaPublicUrl: "http://media.test",
+      getClientIp: () => undefined,
+      secureCookies: false,
+    });
+    const ask = (url: string, body: object) =>
+      vast.request(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: team.cookie },
+        body: JSON.stringify(body),
+      });
+    for (const response of [
+      await ask(`/admin/versions/${versionId}/bundle`, {}),
+      await ask(`/admin/versions/${versionId}/publish`, {
+        summary: "A study with a great deal of video in it, too much for one file.",
+        license: "CC BY 4.0",
+        mayShare: true,
+      }),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: "This study's pictures and videos are more than 4 GB, too much for one zip file.",
+      });
+    }
+  });
+
+  it("isn't unzipped while another large one is", async () => {
+    const team = await lab();
+    const { versionId } = await bystanderIn(team);
+    const { zip } = await bundleOf(team.cookie, versionId);
+    const release = unzipping.take("another", MAX_SHEETS_ZIP_BYTES);
+    const busy = await load(team.cookie, team.teamId, zip);
+    expect(busy.status).toBe(503);
+    expect(busy.headers.get("retry-after")).toBe("30");
+    expect(await busy.json()).toEqual({
+      error: "The server is busy with other uploads. Please try again in a minute.",
+    });
+    release?.();
+    expect((await load(team.cookie, team.teamId, zip)).status).toBe(200);
+    expect(unzipping.held()).toBe(0);
   });
 
   it("says so when the link name is taken", async () => {

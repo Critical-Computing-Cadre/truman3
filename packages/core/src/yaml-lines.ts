@@ -1,13 +1,5 @@
-import {
-  type Document,
-  isAlias,
-  isMap,
-  isNode,
-  isScalar,
-  isSeq,
-  LineCounter,
-  parseDocument,
-} from "yaml";
+import { type Document, isAlias, isMap, isNode, isScalar, isSeq, LineCounter } from "yaml";
+import { readYaml } from "./yaml.ts";
 
 /** As much of a schema problem as finding its line needs: a Zod issue has these. */
 interface Problem {
@@ -54,6 +46,6 @@ export function yamlProblemLine(
 /** Finds the lines of schema problems in a YAML file that's already been read without an error. */
 export function yamlLines(file: string): (problem: Problem) => number | undefined {
   const lineCounter = new LineCounter();
-  const doc = parseDocument(file, { lineCounter });
+  const doc = readYaml(file, { lineCounter });
   return (problem) => yamlProblemLine(doc, lineCounter, problem) ?? undefined;
 }

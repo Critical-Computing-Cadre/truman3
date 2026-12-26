@@ -38,6 +38,15 @@ const writer: Writer = {
         await request.onStep?.({ tool: name, input, text: String(error), error: true }, 0.1);
       }
     };
+    if (request.prompt === "Half an emoji") {
+      // What the writer keeps of a tool's answer can be cut in the middle of one.
+      const half = "🎨".slice(0, 1);
+      await request.onStep?.(
+        { tool: "read_draft", input: { draftId, half }, text: `a\0${half}` },
+        0.1,
+      );
+      return { summary: `Done ${half}`, model: "stand-in", costUsd: 0.1, stopped: "done" };
+    }
     await use("read_draft", { draftId });
     const page = /kind previewItem, page ([a-z]+)\./.exec(request.prompt)?.[1];
     if (page) {
@@ -179,6 +188,15 @@ describe("Draft from a brief", () => {
     // Its token was revoked when it finished.
     const tokens = await database.db.select().from(schema.researcherTokens);
     expect(tokens.filter(({ revokedAt }) => revokedAt === null)).toEqual([]);
+  });
+
+  it("keeps steps the database would refuse, such as half an emoji", async () => {
+    const { call, draftId } = await researcherWithDraft();
+    await call("POST", `/admin/drafts/${draftId}/agent`, { brief: "Half an emoji" });
+    const latest = async () =>
+      ((await (await call("GET", `/admin/drafts/${draftId}/agent`)).json()) as Runs).runs[0];
+    await expect.poll(async () => (await latest())?.status).toBe("done");
+    expect(await latest()).toMatchObject({ summary: "Done \ufffd", steps: [{ text: "a\ufffd" }] });
   });
 
   it("drafts a preview page's items from the builder's request, on the page it names", async () => {

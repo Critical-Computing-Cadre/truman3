@@ -369,7 +369,8 @@ export const studySettingsSchema = z.strictObject({
   conditions: z.strictObject({
     /** Required, with no default: this is a design decision for the researcher. */
     assignment: assignmentSchema,
-    arms: z.array(armSchema).min(1),
+    /** Far more than any study has. Each means working out what it shows (ADR 136). */
+    arms: z.array(armSchema).min(1).max(500),
   }),
   platform: z
     .strictObject({

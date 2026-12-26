@@ -1,9 +1,9 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { roleOnStudy } from "@truman3/accounts";
-import { BEATS_FILE, type Persona, personaSchema } from "@truman3/core";
+import { BEATS_FILE, type Persona, personaSchema, readYaml } from "@truman3/core";
 import { type ActorData, loadDraft, pageSection, saveSection } from "@truman3/drafts";
 import { parseBeats } from "@truman3/study-files";
-import { isMap, parseDocument } from "yaml";
+import { isMap } from "yaml";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { researcherFromRequest } from "./session.ts";
 
@@ -74,7 +74,7 @@ function tidy(card: Persona): Partial<Persona> {
 
 /** beats.yaml with one person's card set or taken away, and everything else as it was. */
 export function withPersonaCard(text: string, username: string, card: Persona): string {
-  const document = parseDocument(text.trim() ? text : "beats: []\n");
+  const document = readYaml(text.trim() ? text : "beats: []\n");
   const kept = tidy(card);
   const cast = document.get("cast");
   if (Object.keys(kept).length === 0) {

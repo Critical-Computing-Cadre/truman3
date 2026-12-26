@@ -2,10 +2,11 @@ import {
   BEATS_FILE,
   type BeatsFile,
   beatsFileSchema,
+  parseYaml,
   type StudyIssue,
   yamlLines,
 } from "@truman3/core";
-import { parse as parseYaml } from "yaml";
+import { MOST_PROBLEMS } from "./problems.ts";
 
 /**
  * Reads beats.yaml. Problems come back as issues that name the beat, by its place in the list and
@@ -34,7 +35,7 @@ export function parseBeats(text: string): BeatsFile & { issues: StudyIssue[] } {
   const listed = raw as { beats?: { id?: unknown }[]; decide?: { id?: unknown }[] } | null;
   return {
     ...empty,
-    issues: parsed.error.issues.map((issue) => {
+    issues: parsed.error.issues.slice(0, MOST_PROBLEMS).map((issue) => {
       const [top, index, ...rest] = issue.path;
       if ((top === "beats" || top === "decide") && typeof index === "number") {
         const id = listed?.[top]?.[index]?.id;

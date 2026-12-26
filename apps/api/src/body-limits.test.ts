@@ -5,17 +5,19 @@ import type { Database } from "@truman3/db";
 import type { Storage } from "@truman3/storage";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
-import { MAX_JSON_BYTES } from "./body-limits.ts";
+import { BIG_REQUEST_BYTES, MAX_JSON_BYTES } from "./body-limits.ts";
 
 /** None of these get as far as the database: they're refused first, or nobody's signed in. */
-const app = createApp({
-  pingDatabase: async () => {},
-  db: {} as Database,
-  storage: {} as Storage,
-  mediaPublicUrl: "http://media.test",
-  getClientIp: () => undefined,
-  secureCookies: true,
-});
+const appFor = (getClientIp: () => string | undefined) =>
+  createApp({
+    pingDatabase: async () => {},
+    db: {} as Database,
+    storage: {} as Storage,
+    mediaPublicUrl: "http://media.test",
+    getClientIp,
+    secureCookies: true,
+  });
+const app = appFor(() => undefined);
 
 const MB = 1024 * 1024;
 const draft = "/admin/drafts/00000000-0000-4000-8000-000000000000";
@@ -137,5 +139,83 @@ describe("over a real connection", () => {
       socket.once("error", reject);
     });
     expect(answer).toMatch(/^HTTP\/1\.1 413 /);
+  });
+});
+
+describe("how much the API holds of many requests at once", () => {
+  let from = "";
+  /** Starts requests that say how big they are and never finish, all from one address. */
+  function start(app: ReturnType<typeof appFor>, address: string, count: number, bytes: number) {
+    from = address;
+    const off = new AbortController();
+    const answers = Array.from({ length: count }, () => {
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) =>
+          off.signal.addEventListener("abort", () => controller.error(new Error("gone"))),
+      });
+      return Promise.resolve(
+        app.request("/admin/login", {
+          method: "POST",
+          headers: { "content-type": "application/json", "content-length": String(bytes) },
+          body,
+          duplex: "half",
+        } as RequestInit),
+      ).catch(() => null);
+    });
+    return { answers, stop: () => off.abort() };
+  }
+  const small = (app: ReturnType<typeof appFor>, address: string, bytes = 2) => {
+    from = address;
+    return app.request("/admin/login", {
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": String(bytes) },
+      body: "{}",
+    });
+  };
+
+  it("asks one address to wait, and not the others or anyone sending a little", async () => {
+    const app = appFor(() => from);
+    const held = start(app, "1.1.1.1", 4, MAX_JSON_BYTES);
+    const refused = await small(app, "1.1.1.1", MAX_JSON_BYTES);
+    expect(refused.status).toBe(503);
+    expect(refused.headers.get("retry-after")).toBe("30");
+    expect(await refused.json()).toEqual({
+      error: "The server is busy with other uploads. Please try again in a minute.",
+    });
+    // Both get as far as the route, which says what's wrong with an empty sign-in.
+    expect((await small(app, "1.1.1.1", BIG_REQUEST_BYTES)).status).toBe(400);
+    expect((await small(app, "2.2.2.2", MAX_JSON_BYTES)).status).toBe(400);
+    held.stop();
+    await Promise.all(held.answers);
+    // Once they're gone, there's room again.
+    expect((await small(app, "1.1.1.1", MAX_JSON_BYTES)).status).toBe(400);
+  });
+
+  it("says so in the commons API's own form", async () => {
+    const app = appFor(() => from);
+    const held = start(app, "1.1.1.1", 4, MAX_JSON_BYTES);
+    const response = await app.request("/commons/v0/worlds", {
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": String(MAX_JSON_BYTES) },
+      body: "{}",
+    });
+    expect(response.status).toBe(429);
+    expect(Refusal.parse(await response.json()).error).toBe("too-many-calls");
+    held.stop();
+    await Promise.all(held.answers);
+  });
+
+  it("counts a request that doesn't say its size as the most it could be", async () => {
+    const app = appFor(() => from);
+    const held = start(app, "1.1.1.1", 4, MAX_JSON_BYTES);
+    const response = await app.request("/admin/login", {
+      method: "POST",
+      headers: { "content-type": "application/json", "transfer-encoding": "chunked" },
+      body: new Blob(["{}"]).stream(),
+      duplex: "half",
+    } as RequestInit);
+    expect(response.status).toBe(503);
+    held.stop();
+    await Promise.all(held.answers);
   });
 });

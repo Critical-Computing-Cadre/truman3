@@ -66,6 +66,20 @@ describe("draftToDefinition", () => {
     expect(validateStudy(draftToDefinition(settings, {}, ITEMS).definition)).toEqual([]);
   });
 
+  it("finds the pages its steps use in a moment, however many there are", () => {
+    const pages = Object.fromEntries(
+      Array.from({ length: 50_000 }, (_, i) => [`pages/${i}.md`, "Hello"]),
+    );
+    const flow = Array.from({ length: 20_000 }, (_, i) => ({
+      step: "page" as const,
+      page: `pages/${i}.md`,
+    }));
+    const from = performance.now();
+    const { definition } = draftToDefinition({ ...settings, flow } as StudySettings, pages, ITEMS);
+    expect(Object.keys(definition.pages)).toHaveLength(20_000);
+    expect(performance.now() - from).toBeLessThan(1000);
+  }, 60_000);
+
   it("gets caught by those checks when something's wrong", () => {
     const twoAnns = [
       ...ITEMS,

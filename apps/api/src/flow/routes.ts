@@ -26,12 +26,13 @@ import {
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { feedSettingsFor } from "@truman3/feed";
 import { deleteParticipant } from "@truman3/study-import";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, gt, sql } from "drizzle-orm";
 import { deleteCookie } from "hono/cookie";
 import { actionMetaSchema } from "../actions/request.ts";
 import { findVisibleContent } from "../actions/routes.ts";
 import { onParticipantAct } from "../director/director.ts";
 import { captionsUrl, mediaUrl } from "../feed/build.ts";
+import { createTurns } from "../in-turn.ts";
 import { isSealed } from "../lab-keys.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import {
@@ -314,10 +315,37 @@ const reportedEventSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-/** How much of a video someone has watched so far, over every spell recorded. */
-async function watchedSoFar(tx: Transaction, context: PersonContext, contentId: string) {
-  const rows = await tx
-    .select({ payload: schema.events.payload })
+/** How much of a video someone has watched, and the last report that's counted in it. */
+interface Watched {
+  playedMs: number;
+  ended: number;
+  upTo: number;
+}
+
+/**
+ * How much of a video someone has watched so far, over every spell recorded. Given what was counted
+ * before, it adds only what's been recorded since.
+ *
+ * It holds up their other reports until this one is saved. Two at once would each miss the other,
+ * and a beat that waits for a mark only the two together pass would never happen.
+ */
+async function watchedSoFar(
+  tx: Transaction,
+  context: PersonContext,
+  contentId: string,
+  counted: Watched = { playedMs: 0, ended: 0, upTo: 0 },
+): Promise<Watched> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`watched ${context.participantId}`}))`,
+  );
+  const total = (field: "playedMs" | "ended") =>
+    sql<number>`coalesce(sum((${schema.events.payload}->>${sql.raw(`'${field}'`)})::float8), 0)::float8`;
+  const [since] = await tx
+    .select({
+      playedMs: total("playedMs"),
+      ended: total("ended"),
+      upTo: sql<number>`coalesce(max(${schema.events.id}), 0)::float8`,
+    })
     .from(schema.events)
     .where(
       and(
@@ -325,16 +353,16 @@ async function watchedSoFar(tx: Transaction, context: PersonContext, contentId: 
         eq(schema.events.participantId, context.participantId),
         eq(schema.events.type, "video.watched"),
         eq(schema.events.targetContentId, contentId),
+        gt(schema.events.id, counted.upTo),
       ),
     );
-  let playedMs = 0;
-  let ended = 0;
-  for (const { payload } of rows) {
-    const spell = payload as { playedMs?: number; ended?: number };
-    playedMs += spell.playedMs ?? 0;
-    ended += spell.ended ?? 0;
-  }
-  return { playedMs, ended };
+  return since
+    ? {
+        playedMs: counted.playedMs + since.playedMs,
+        ended: counted.ended + since.ended,
+        upTo: Math.max(counted.upTo, since.upTo),
+      }
+    : counted;
 }
 
 const reportRoute = createRoute({
@@ -460,6 +488,9 @@ async function advance(
     return { outcome: "moved" as const, finished: false, redirectUrl: null };
   });
 }
+
+/** One video report at a time for each participant, since they'd wait for each other anyway. */
+const inTurn = createTurns();
 
 export function createFlowRoutes({
   db,
@@ -655,6 +686,8 @@ export function createFlowRoutes({
       return versionPages;
     };
 
+    // How much of each video they've watched, added up once and then added to.
+    const watched = new Map<string, Watched>();
     let recorded = 0;
     for (const event of c.req.valid("json").events) {
       const meta = {
@@ -695,43 +728,55 @@ export function createFlowRoutes({
           continue;
         }
         const { targetContentId } = event;
-        const stored = await db.transaction(async (tx) => {
-          const before =
-            event.type === "video.watched"
-              ? await watchedSoFar(tx, context, targetContentId)
-              : null;
-          const result = await recordEvent(tx, {
-            ...meta,
-            type: event.type,
-            payload: event.payload,
-            targetContentId,
-          });
-          // Beats that wait for watching (ADR 100), in the same step as the record of it.
-          if (result && before && event.type === "video.watched") {
-            const [video] = await tx
-              .select({ authorActorId: schema.content.authorActorId })
-              .from(schema.content)
-              .where(eq(schema.content.id, targetContentId));
-            await onParticipantAct(
-              tx,
-              context,
-              {
-                action: "watch",
-                contentId: targetContentId,
-                ...(video ? { targetActorId: video.authorActorId } : {}),
-                nth: 0,
-                watched: {
-                  beforeMs: before.playedMs,
-                  nowMs: before.playedMs + event.payload.playedMs,
-                  endedBefore: before.ended,
-                  endedNow: before.ended + event.payload.ended,
+        const save = () =>
+          db.transaction(async (tx) => {
+            const before =
+              event.type === "video.watched"
+                ? await watchedSoFar(tx, context, targetContentId, watched.get(targetContentId))
+                : null;
+            if (before) {
+              watched.set(targetContentId, before);
+            }
+            const result = await recordEvent(tx, {
+              ...meta,
+              type: event.type,
+              payload: event.payload,
+              targetContentId,
+            });
+            // Beats that wait for watching (ADR 100), in the same step as the record of it.
+            if (result && before && event.type === "video.watched") {
+              const after = {
+                playedMs: before.playedMs + event.payload.playedMs,
+                ended: before.ended + event.payload.ended,
+                upTo: result.id,
+              };
+              watched.set(targetContentId, after);
+              const [video] = await tx
+                .select({ authorActorId: schema.content.authorActorId })
+                .from(schema.content)
+                .where(eq(schema.content.id, targetContentId));
+              await onParticipantAct(
+                tx,
+                context,
+                {
+                  action: "watch",
+                  contentId: targetContentId,
+                  ...(video ? { targetActorId: video.authorActorId } : {}),
+                  nth: 0,
+                  watched: {
+                    beforeMs: before.playedMs,
+                    nowMs: after.playedMs,
+                    endedBefore: before.ended,
+                    endedNow: after.ended,
+                  },
                 },
-              },
-              now,
-            );
-          }
-          return result;
-        });
+                now,
+              );
+            }
+            return result;
+          });
+        const stored =
+          event.type === "video.watched" ? await inTurn(context.participantId, save) : await save();
         recorded += stored ? 1 : 0;
       } else if (event.type === "ad.why_opened") {
         // Only where the control is: the condition has the `ad-why` page (hiding it removes the

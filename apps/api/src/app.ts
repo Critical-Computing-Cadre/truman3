@@ -107,6 +107,15 @@ export function createApp({
     return c.json({ error: "Something went wrong." }, 500);
   });
 
+  // A HEAD request is answered like a GET, without what would have been sent. That has to be closed,
+  // or a live stream or a file being read from storage stays open with nobody reading it.
+  app.use("*", async (c, next) => {
+    await next();
+    if (c.req.method === "HEAD") {
+      await c.res.body?.cancel();
+    }
+  });
+
   app.openapi(healthRoute, (c) => c.json({ status: "ok" as const }, 200));
 
   app.openapi(readinessRoute, async (c) => {

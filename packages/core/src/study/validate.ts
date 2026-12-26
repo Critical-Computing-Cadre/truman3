@@ -44,6 +44,30 @@ type Source = { file: string; row: number } | undefined;
 const SAYS_OTHERS_ARE_REAL = /\b(other|real|fellow)\s+(participants?|people|users|humans?)\b/i;
 
 /**
+ * Makes a check for whether the chain from a post or comment ends, or goes in a circle. It remembers
+ * the ones it's followed, so a long chain isn't gone through again for everything on it.
+ */
+function chainFollower<Item extends { ref: string }>(above: (item: Item) => Item | undefined) {
+  const known = new Map<string, boolean>();
+  return (from: Item): boolean => {
+    const chain = new Set<string>();
+    let ends = true;
+    for (let item: Item | undefined = from; item; item = above(item)) {
+      const answer = chain.has(item.ref) ? false : known.get(item.ref);
+      if (answer !== undefined) {
+        ends = answer;
+        break;
+      }
+      chain.add(item.ref);
+    }
+    for (const ref of chain) {
+      known.set(ref, ends);
+    }
+    return ends;
+  };
+}
+
+/**
  * Checks the rules that span more than one item, such as whether a post's actor exists.
  * Messages are written for researchers, and this has no file handling, so a visual builder
  * can use the same checks as the command line.
@@ -585,6 +609,11 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   }
 
   const posts = new Map<string, StudyDefinition["posts"][number]>();
+  /** Every post, by its ID, for looking up one that comes later in the list. */
+  const allPosts = new Map(study.posts.map((item) => [item.ref, item]));
+  const postChainEnds = chainFollower((post: (typeof study.posts)[number]) =>
+    allPosts.get(post.repostOf ?? post.quoteOf ?? ""),
+  );
   for (const post of study.posts) {
     const label = `Post "${post.ref}"`;
     if (!post.stream && siteLayout === "live") {
@@ -667,7 +696,7 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
       );
     }
     if (post.crosspostOf) {
-      const original = study.posts.find(({ ref }) => ref === post.crosspostOf);
+      const original = allPosts.get(post.crosspostOf);
       if (!original) {
         error(
           `${label} is a crosspost of "${post.crosspostOf}", which doesn't exist.`,
@@ -702,7 +731,6 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
         }
       }
     }
-    const allPosts = new Map(study.posts.map((item) => [item.ref, item]));
     for (const [word, ref] of [
       ["repost", post.repostOf],
       ["quote", post.quoteOf],
@@ -758,17 +786,8 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
       );
     }
     // A chain has to end somewhere, or nothing could be worked out from it.
-    const seen = new Set([post.ref]);
-    for (
-      let above = allPosts.get(post.repostOf ?? post.quoteOf ?? "");
-      above;
-      above = allPosts.get(above.repostOf ?? above.quoteOf ?? "")
-    ) {
-      if (seen.has(above.ref)) {
-        error(`${label} is part of a circle of reposts or quotes.`, post.source);
-        break;
-      }
-      seen.add(above.ref);
+    if (!postChainEnds(post)) {
+      error(`${label} is part of a circle of reposts or quotes.`, post.source);
     }
     if (
       !post.body &&
@@ -878,6 +897,9 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   }
 
   const commentsByRef = new Map(study.comments.map((comment) => [comment.ref, comment]));
+  const replyChainEnds = chainFollower((comment: (typeof study.comments)[number]) =>
+    commentsByRef.get(comment.replyTo ?? ""),
+  );
   for (const comment of study.comments) {
     if (!comment.replyTo) {
       continue;
@@ -904,17 +926,8 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
         );
       }
     }
-    const seen = new Set([comment.ref]);
-    for (
-      let above = parent;
-      above;
-      above = commentsByRef.get(above.replyTo ?? "") as typeof parent
-    ) {
-      if (seen.has(above.ref)) {
-        error(`${label} is part of a circle of replies.`, comment.source);
-        break;
-      }
-      seen.add(above.ref);
+    if (!replyChainEnds(comment)) {
+      error(`${label} is part of a circle of replies.`, comment.source);
     }
   }
 
@@ -1581,7 +1594,7 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
         item.source,
       );
     }
-    if (item.on !== undefined && !study.posts.some(({ ref }) => ref === item.on)) {
+    if (item.on !== undefined && !allPosts.has(item.on)) {
       error(
         `Watched item "${item.id}" is on post "${item.on}", which isn't in posts.csv.`,
         item.source,

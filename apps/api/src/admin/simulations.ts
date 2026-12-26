@@ -5,8 +5,9 @@ import { type Database, schema } from "@truman3/db";
 import type { Storage } from "@truman3/storage";
 import { parsePersonas } from "@truman3/study-files";
 import type { Writer } from "@truman3/writer";
-import { and, desc, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { whyNoModel } from "../ai.ts";
+import { describeError, inBackground } from "../errors.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import {
   findings,
@@ -25,6 +26,32 @@ import { researcherFromRequest } from "./session.ts";
 
 /** A run that's been going this long is taken to have stopped, such as in a restart. */
 const STALE_MS = 30 * 60_000;
+/** How many can be going at once: for one lab, and on this copy of the API. */
+const MOST_FOR_A_LAB = 2;
+const MOST_HERE = 4;
+
+/** How many this copy of the API is starting or running, and the ones that are running. */
+let underway = 0;
+const running = new Set<string>();
+export const simulationsUnderway = () => underway;
+
+/**
+ * Says the ones running here have stopped, for when the server's about to. Otherwise they'd look
+ * like they're going until they're stale, and take their lab's turns.
+ */
+export async function giveUpSimulations(db: Database) {
+  if (running.size > 0) {
+    await db
+      .update(schema.simulationRuns)
+      .set({ status: "error", finishedAt: new Date() })
+      .where(
+        and(
+          inArray(schema.simulationRuns.id, [...running]),
+          eq(schema.simulationRuns.status, "running"),
+        ),
+      );
+  }
+}
 
 const errorSchema = z.object({ error: z.string() });
 const errorResponse = (description: string) => ({
@@ -162,7 +189,7 @@ const runRoute = createRoute({
     401: errorResponse("Not signed in"),
     403: errorResponse("This researcher can only view"),
     404: errorResponse("No such version on this researcher's teams"),
-    409: errorResponse("A run is already going"),
+    409: errorResponse("A run is already going, or as many as there can be"),
   },
 });
 
@@ -206,44 +233,100 @@ async function latestRun(db: Database, versionId: string) {
 }
 
 /**
- * Starts simulated participants through a version in the background. Returns false if a run is
- * already going there.
+ * Starts simulated participants through a version in the background. Returns null once it's started,
+ * or why it can't be, in words for whoever asked.
+ *
+ * Each one sends the API thousands of requests, so a lab can have a couple going, and each copy of
+ * the API a few (ADR 136).
  */
 export async function startSimulation(
   { db, storage, writer = null }: { db: Database; storage: Storage; writer?: Writer | null },
   versionId: string,
   settings: SimulationSettings,
   startedBy: string,
-): Promise<boolean> {
-  const [running] = await db
-    .select({ id: schema.simulationRuns.id })
-    .from(schema.simulationRuns)
-    .where(
-      and(
-        eq(schema.simulationRuns.studyVersionId, versionId),
-        eq(schema.simulationRuns.status, "running"),
-        gt(schema.simulationRuns.startedAt, new Date(Date.now() - STALE_MS)),
-      ),
-    );
-  if (running) {
-    return false;
+): Promise<string | null> {
+  if (underway >= MOST_HERE) {
+    return "This server is running as many simulations as it can. Try again in a few minutes.";
   }
-  const [row] = await db
-    .insert(schema.simulationRuns)
-    .values({ studyVersionId: versionId, status: "running", settings, startedBy })
-    .returning({ id: schema.simulationRuns.id });
+  underway += 1;
+  let id: string | undefined;
+  const done = () => {
+    underway -= 1;
+    running.delete(id ?? "");
+  };
+  try {
+    const started = await claimRun(db, versionId, settings, startedBy);
+    if ("refused" in started) {
+      done();
+      return started.refused;
+    }
+    id = started.id;
+  } catch (error) {
+    done();
+    throw error;
+  }
+  running.add(id);
   const finish = (values: Partial<typeof schema.simulationRuns.$inferInsert>) =>
     db
       .update(schema.simulationRuns)
       .set({ ...values, finishedAt: new Date() })
-      .where(eq(schema.simulationRuns.id, row?.id as string));
-  void simulate({ db, storage, versionId, settings, cleanUp: true, writer })
-    .then((report) => finish({ status: "done", report }))
-    .catch((error: unknown) => {
-      console.error("Simulated participants failed to run:", error);
-      return finish({ status: "error" });
-    });
-  return true;
+      .where(eq(schema.simulationRuns.id, id));
+  inBackground(
+    "Saving a simulation's result",
+    simulate({ db, storage, versionId, settings, cleanUp: true, writer })
+      .then((report) => finish({ status: "done", report }))
+      .catch((error: unknown) => {
+        console.error("Simulated participants failed to run:", describeError(error));
+        return finish({ status: "error" });
+      })
+      .finally(done),
+  );
+  return null;
+}
+
+/** Writes down that a run has started, or says why it can't. */
+async function claimRun(
+  db: Database,
+  versionId: string,
+  settings: SimulationSettings,
+  startedBy: string,
+): Promise<{ id: string } | { refused: string }> {
+  return db.transaction(async (tx) => {
+    // One at a time, on any copy of the API, so two asked for at once can't both find there's room.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('simulations'))`);
+    const [study] = await tx
+      .select({ teamId: schema.studies.teamId })
+      .from(schema.studyVersions)
+      .innerJoin(schema.studies, eq(schema.studies.id, schema.studyVersions.studyId))
+      .where(eq(schema.studyVersions.id, versionId));
+    const going = await tx
+      .select({ versionId: schema.simulationRuns.studyVersionId, teamId: schema.studies.teamId })
+      .from(schema.simulationRuns)
+      .innerJoin(
+        schema.studyVersions,
+        eq(schema.studyVersions.id, schema.simulationRuns.studyVersionId),
+      )
+      .innerJoin(schema.studies, eq(schema.studies.id, schema.studyVersions.studyId))
+      .where(
+        and(
+          eq(schema.simulationRuns.status, "running"),
+          gt(schema.simulationRuns.startedAt, new Date(Date.now() - STALE_MS)),
+        ),
+      );
+    if (going.some((run) => run.versionId === versionId)) {
+      return { refused: "Simulated participants are already going through it." };
+    }
+    if (going.filter((run) => run.teamId === study?.teamId).length >= MOST_FOR_A_LAB) {
+      return {
+        refused: `Your lab already has ${MOST_FOR_A_LAB} simulations going. Start this one when one of them finishes.`,
+      };
+    }
+    const [row] = await tx
+      .insert(schema.simulationRuns)
+      .values({ studyVersionId: versionId, status: "running", settings, startedBy })
+      .returning({ id: schema.simulationRuns.id });
+    return { id: row?.id as string };
+  });
 }
 
 /** The personas saved with a version, and the model that plays them. */
@@ -354,10 +437,14 @@ export function createSimulationRoutes({
       ...(playing ? { personas: playing, budgetUsd } : {}),
       ...(keep ? { keep } : {}),
     };
-    if (
-      !(await startSimulation({ db, storage, writer }, versionId, settings, found.researcher.name))
-    ) {
-      return c.json({ error: "Simulated participants are already going through it." }, 409);
+    const refused = await startSimulation(
+      { db, storage, writer },
+      versionId,
+      settings,
+      found.researcher.name,
+    );
+    if (refused) {
+      return c.json({ error: refused }, 409);
     }
     return c.json(await state(found, versionId), 202);
   });

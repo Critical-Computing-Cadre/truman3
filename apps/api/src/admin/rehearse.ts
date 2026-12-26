@@ -1,10 +1,10 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { roleOnStudy } from "@truman3/accounts";
-import { BEATS_FILE } from "@truman3/core";
+import { BEATS_FILE, readYaml } from "@truman3/core";
 import { type ActorData, loadDraft, pageSection, saveSection } from "@truman3/drafts";
 import { parseBeats } from "@truman3/study-files";
 import { NothingWritten, type Writer } from "@truman3/writer";
-import { isMap, isSeq, parseDocument } from "yaml";
+import { isMap, isSeq } from "yaml";
 import { whyNoModel, writerFor } from "../ai.ts";
 import { rehearsalPrompt, saysSomething } from "../director/wording.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
@@ -215,7 +215,7 @@ export function createRehearseRoutes({ db, writer }: ParticipantRouteDependencie
 
 /** beats.yaml with one beat's `lines` set, and everything else, comments included, as it was. */
 export function withLines(text: string, beatId: string, lines: string[]): string {
-  const document = parseDocument(text);
+  const document = readYaml(text);
   const beats = document.get("beats");
   const beat = isSeq(beats)
     ? beats.items.find((item) => isMap(item) && item.get("id") === beatId)

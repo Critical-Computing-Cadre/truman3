@@ -17,6 +17,9 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   reporter: [["list"]],
+  // The page sends what someone does every five seconds, so waiting for it takes longer than the
+  // five that Playwright allows by itself.
+  expect: { timeout: 10_000 },
   use: {
     baseURL: `http://localhost:${APP_PORT}`,
     screenshot: "only-on-failure",

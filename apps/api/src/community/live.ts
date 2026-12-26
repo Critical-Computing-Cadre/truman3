@@ -5,6 +5,7 @@ import { and, desc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { whyNoModel, writerFor } from "../ai.ts";
 import { scriptFor } from "../director/director.ts";
 import { spentOn } from "../director/wording.ts";
+import { inBackground } from "../errors.ts";
 import {
   communitySystem,
   dayPrompt,
@@ -24,6 +25,8 @@ const MINUTE = 60_000;
 export const DAY = 24 * 60 * MINUTE;
 /** A day not heard from in this long was being written by a server that died, and is taken over. */
 const STALE_MS = 20 * MINUTE;
+/** What's logged about it if writing in the background fails. */
+const WRITING = "Writing a live community";
 /** How long a day that failed waits before it's tried again. */
 const RETRY_MS = 10 * MINUTE;
 
@@ -548,12 +551,15 @@ export async function keepCommunityAhead(
   const day = Math.max(0, Math.floor((now.getTime() - context.worldStartedAt.getTime()) / DAY));
   if (!community.own) {
     await bringIntoWorld(db, context, [condition], day);
-    void writeCommunityThrough(
-      db,
-      writer,
-      context.studyVersionId,
-      { key: condition },
-      Math.min(day + 1, community.daysDuring - 1),
+    inBackground(
+      WRITING,
+      writeCommunityThrough(
+        db,
+        writer,
+        context.studyVersionId,
+        { key: condition },
+        Math.min(day + 1, community.daysDuring - 1),
+      ),
     );
     return;
   }
@@ -561,14 +567,20 @@ export async function keepCommunityAhead(
   // them as they come back each day, so it can take in what they've posted.
   const key = ownKey(context.worldId);
   await bringIntoWorld(db, context, [condition, key], day);
-  void writeCommunityThrough(db, writer, context.studyVersionId, { key: condition }, 0);
+  inBackground(
+    WRITING,
+    writeCommunityThrough(db, writer, context.studyVersionId, { key: condition }, 0),
+  );
   if (day >= 1) {
-    void writeCommunityThrough(
-      db,
-      writer,
-      context.studyVersionId,
-      { key, own: { worldId: context.worldId, actorId: context.actorId, condition } },
-      day,
+    inBackground(
+      WRITING,
+      writeCommunityThrough(
+        db,
+        writer,
+        context.studyVersionId,
+        { key, own: { worldId: context.worldId, actorId: context.actorId, condition } },
+        day,
+      ),
     );
   }
 }

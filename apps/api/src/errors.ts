@@ -40,3 +40,11 @@ export function describeError(error: unknown): Described {
       .map((line) => line.trim()),
   };
 }
+
+/**
+ * For work that goes on after its request is answered. Nothing waits for it, so if it fails, that's
+ * logged. An error nothing catches would stop the whole server (ADR 136).
+ */
+export function inBackground(what: string, work: Promise<unknown>) {
+  work.catch((error: unknown) => console.error(`${what} failed:`, describeError(error)));
+}

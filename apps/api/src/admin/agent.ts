@@ -6,6 +6,7 @@ import { type Database, schema } from "@truman3/db";
 import type { AgentStep, Writer } from "@truman3/writer";
 import { desc, eq } from "drizzle-orm";
 import { whyNoModel, writerFor } from "../ai.ts";
+import { inBackground } from "../errors.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { hashSessionToken } from "../participants/session.ts";
 import { researcherFromRequest, TOKEN_PREFIX } from "./session.ts";
@@ -138,6 +139,28 @@ ${GUIDE}`;
 }
 
 /**
+ * The same, with any text the database would refuse to hold made good: half of an emoji, which
+ * shortening a tool's answer can leave, and null characters.
+ */
+function storable<T>(value: T): T {
+  const clean = (item: unknown): unknown => {
+    if (typeof item === "string") {
+      return item.toWellFormed().replaceAll("\0", "");
+    }
+    if (Array.isArray(item)) {
+      return item.map(clean);
+    }
+    if (item && typeof item === "object") {
+      return Object.fromEntries(
+        Object.entries(item).map(([key, inner]) => [clean(key), clean(inner)]),
+      );
+    }
+    return item;
+  };
+  return clean(value) as T;
+}
+
+/**
  * Runs the agent on a draft, in the background. It uses a token made for this run, so the server's
  * limits on agents apply, and revokes it when done.
  */
@@ -197,7 +220,7 @@ async function runAgent({
         },
       })),
       onStep: async (step, spentUsd) => {
-        steps.push(step);
+        steps.push(storable(step));
         await record({ steps: steps.slice(-MAX_STEPS_KEPT), costUsd: spentUsd });
       },
     });
@@ -205,7 +228,7 @@ async function runAgent({
       status: "done",
       steps: steps.slice(-MAX_STEPS_KEPT),
       costUsd: result.costUsd,
-      summary: result.summary,
+      summary: storable(result.summary),
       stopped: result.stopped,
       model: result.model,
       finishedAt: new Date(),
@@ -331,7 +354,10 @@ export function createAgentRoutes({
       throw new Error("The run wasn't saved.");
     }
     const studyTitle = (found.draft.settings as { title?: string }).title ?? "Untitled";
-    void runAgent({ db, writer, selfRequest, run, researcherId: researcher.id, studyTitle });
+    inBackground(
+      "An agent run",
+      runAgent({ db, writer, selfRequest, run, researcherId: researcher.id, studyTitle }),
+    );
     return c.json({ id: run.id }, 202);
   });
 

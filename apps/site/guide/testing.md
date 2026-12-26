@@ -76,6 +76,8 @@ Scenarios check the paths you wrote down. Simulated participants look for the on
 2. Leave **At random** chosen, and set **How many participants**, up to 200.
 3. Press **Simulate**.
 
+Your lab can have two simulations going at once, on two versions. Everyone shares the server, so if it's already running as many as it can, wait a few minutes and try again.
+
 The report starts with **Worth a look:** beats that never happened for anyone who could have had them, beats that happened in a condition they aren't in, decision points never reached, and errors. With nothing to report it says "Nothing stood out." Below that is each beat, with how many participants it happened for in each condition.
 
 A beat that's rare isn't necessarily wrong. Run more participants, or write a scenario for that path.

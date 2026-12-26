@@ -42,6 +42,65 @@ function settings(overrides: Record<string, unknown> = {}) {
 const messages = (definition: StudyDefinition) =>
   validateStudy(definition).map((issue) => issue.message);
 
+describe("a study with a great many posts", () => {
+  it("is checked in a moment, since the server does nothing else meanwhile", () => {
+    const posts = Array.from({ length: 20_000 }, (_, i) => ({
+      ref: `p${i}`,
+      body: "hello",
+      actor: "ann",
+      timeMs: i,
+      ...(i > 0 ? { quoteOf: `p${i - 1}`, crosspostOf: `p${i - 1}` } : {}),
+    }));
+    const watched = posts.map(({ ref }, i) => ({ id: `w${i}`, actor: "ann", on: ref, body: "x" }));
+    const large = { ...study({ posts }), watched } as unknown as StudyDefinition;
+    const from = performance.now();
+    validateStudy(large);
+    expect(performance.now() - from).toBeLessThan(2000);
+  }, 60_000);
+
+  it("is checked in a moment when each comment replies to the last", () => {
+    const comments = Array.from({ length: 20_000 }, (_, i) => ({
+      ref: `c${i}`,
+      post: "1",
+      body: "hi",
+      actor: "ann",
+      timeMs: i,
+      ...(i > 0 ? { replyTo: `c${i - 1}` } : {}),
+    }));
+    const large = study({ comments });
+    const from = performance.now();
+    validateStudy(large);
+    expect(performance.now() - from).toBeLessThan(2000);
+  }, 60_000);
+});
+
+describe("circles of replies", () => {
+  it("are reported for each comment in one, and each that leads to one", () => {
+    const reply = (ref: string, replyTo?: string) => ({
+      ref,
+      post: "1",
+      body: "hi",
+      actor: "ann",
+      timeMs: 0,
+      ...(replyTo ? { replyTo } : {}),
+    });
+    const comments = [
+      reply("leads", "a"),
+      reply("a", "b"),
+      reply("b", "a"),
+      reply("itself", "itself"),
+      reply("fine"),
+      reply("also-fine", "fine"),
+    ];
+    const circles = messages(study({ comments })).filter((message) => message.includes("circle"));
+    expect(circles).toEqual(
+      ["leads", "a", "b", "itself"].map(
+        (ref) => `Comment "${ref}" is part of a circle of replies.`,
+      ),
+    );
+  });
+});
+
 describe("studySettingsSchema", () => {
   it("rejects a misspelled setting", () => {
     const result = studyDefinitionSchema.safeParse({
@@ -50,6 +109,21 @@ describe("studySettingsSchema", () => {
       posts: [],
     });
     expect(result.success).toBe(false);
+  });
+
+  it("takes up to 500 conditions", () => {
+    const withArms = (count: number) =>
+      studyDefinitionSchema.safeParse({
+        settings: settings({
+          conditions: {
+            assignment: { method: "uniform" },
+            arms: Array.from({ length: count }, (_, i) => ({ key: `c${i}` })),
+          },
+        }),
+        actors: [],
+        posts: [],
+      }).success;
+    expect([withArms(500), withArms(501)]).toEqual([true, false]);
   });
 
   it("takes whose reactions count and a score to fold comments below, study-wide and per condition", () => {

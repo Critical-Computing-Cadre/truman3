@@ -1,11 +1,20 @@
+import { Readable } from "node:stream";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { type StudySettings, withoutTrailing } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
-import { type Bundle, bundleVersion, loadBundle, readBundle } from "@truman3/drafts";
+import {
+  BUNDLE_CHECKSUMS_FILE,
+  BUNDLE_STUDY_FILE,
+  type Bundle,
+  describeBundle,
+  loadBundle,
+  readBundle,
+} from "@truman3/drafts";
 import { and, desc, eq, ne, or } from "drizzle-orm";
-import { unzipSync, zipSync } from "fflate";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { realClock } from "../participants/session.ts";
+import { readFromZip } from "../zip.ts";
+import { bundleZip } from "./bundle-zip.ts";
 import { loadVersion } from "./preview.ts";
 import { studiesForResearcher } from "./routes.ts";
 import { researcherFromRequest } from "./session.ts";
@@ -292,11 +301,6 @@ export function createLibraryRoutes({
     return { teams: new Set(teams.map(({ id }) => id)), operator: who?.operator ?? false };
   };
 
-  const read = async (key: string) => {
-    const stream = await storage.get(key);
-    return stream ? new Uint8Array(await new Response(stream).arrayBuffer()) : null;
-  };
-
   /** A study someone may see: listed, or their own lab's, or anything if they decide. */
   const visible = async (id: string, researcherId: string) => {
     const [entry] = await db
@@ -375,7 +379,7 @@ export function createLibraryRoutes({
       return c.json({ error: "Viewers can't publish a study." }, 403);
     }
     const input = c.req.valid("json");
-    const made = await bundleVersion(db, storage, versionId, clock());
+    const made = await describeBundle(db, storage, versionId, clock());
     if (!made) {
       return c.json(notAvailable, 404);
     }
@@ -387,45 +391,60 @@ export function createLibraryRoutes({
         400,
       );
     }
+    const zip = bundleZip(storage, made);
+    if ("error" in zip) {
+      return c.json({ error: zip.error }, 400);
+    }
     const id = crypto.randomUUID();
     const bundleKey = `library/${id}.zip`;
     // Listed at once where nobody runs the place, or when the person who does is publishing.
     const { operator } = await standingOf(db, researcher.id);
     const status = hosted && !operator ? ("waiting" as const) : ("listed" as const);
-    const [created] = await db
-      .insert(schema.libraryStudies)
-      .values({
-        id,
-        teamId: study.study.teamId as string,
-        title: made.bundle.title,
-        summary: input.summary,
-        paper: input.paper,
-        license: input.license,
-        bundleKey,
-        contentHash: made.bundle.contentHash,
-        about: aboutOf(made.bundle),
-        status,
-        open: input.open,
-        publishedBy: researcher.email,
-        ...(status === "listed" ? { decidedBy: researcher.email, decidedAt: clock() } : {}),
-      })
-      .onConflictDoNothing()
-      .returning({ id: schema.libraryStudies.id });
-    if (!created) {
-      return c.json({ error: "This version is already in the library." }, 409);
-    }
-    await storage.put(
-      bundleKey,
-      zipSync(
-        Object.fromEntries(
-          [...made.files].map(([name, bytes]) => [
-            name,
-            [bytes, { level: name.startsWith("media/") ? 0 : 6 }] as [Uint8Array, { level: 0 | 6 }],
-          ]),
+    const already = { error: "This version is already in the library." };
+    const [there] = await db
+      .select({ id: schema.libraryStudies.id })
+      .from(schema.libraryStudies)
+      .where(
+        and(
+          eq(schema.libraryStudies.teamId, study.study.teamId as string),
+          eq(schema.libraryStudies.contentHash, made.bundle.contentHash),
         ),
-      ),
-      "application/zip",
-    );
+      );
+    if (there) {
+      return c.json(already, 409);
+    }
+    // Its file first, which can take a while, so nobody's shown a study they can't copy yet.
+    await storage.putStream(bundleKey, Readable.from(zip.pieces()), zip.length, "application/zip");
+    let listed = false;
+    try {
+      const created = await db
+        .insert(schema.libraryStudies)
+        .values({
+          id,
+          teamId: study.study.teamId as string,
+          title: made.bundle.title,
+          summary: input.summary,
+          paper: input.paper,
+          license: input.license,
+          bundleKey,
+          contentHash: made.bundle.contentHash,
+          about: aboutOf(made.bundle),
+          status,
+          open: input.open,
+          publishedBy: researcher.email,
+          ...(status === "listed" ? { decidedBy: researcher.email, decidedAt: clock() } : {}),
+        })
+        .onConflictDoNothing()
+        .returning({ id: schema.libraryStudies.id });
+      listed = created.length > 0;
+    } finally {
+      if (!listed) {
+        await storage.delete(bundleKey);
+      }
+    }
+    if (!listed) {
+      return c.json(already, 409);
+    }
     return c.json({ id, status }, 200);
   });
 
@@ -442,12 +461,14 @@ export function createLibraryRoutes({
     if (!found.standing.teams.has(teamId)) {
       return c.json({ error: "You can't start studies on that team." }, 403);
     }
-    const zip = await read(found.entry.bundleKey);
-    if (!zip) {
+    const files = await readFromZip(storage, found.entry.bundleKey, [
+      BUNDLE_STUDY_FILE,
+      BUNDLE_CHECKSUMS_FILE,
+    ]);
+    if (!files) {
       return c.json({ error: "The published study's file is missing." }, 400);
     }
-    const files = new Map(Object.entries(unzipSync(zip)));
-    const bundle = readBundle(files);
+    const bundle = readBundle(files, { picturesElsewhere: true });
     if ("problem" in bundle) {
       return c.json({ error: bundle.message }, 400);
     }
@@ -477,19 +498,15 @@ export function createLibraryRoutes({
       return c.json(pleaseSignIn, 401);
     }
     const found = await visible(c.req.valid("param").id, researcher.id);
-    const zip = found ? await read(found.entry.bundleKey) : null;
-    if (!found || !zip) {
+    const stream = found ? await storage.get(found.entry.bundleKey) : null;
+    if (!found || !stream) {
       return c.json(notAvailable, 404);
     }
-    const name = found.entry.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-    return new Response(zip as Uint8Array<ArrayBuffer>, {
+    return new Response(stream, {
       status: 200,
       headers: {
         "content-type": "application/zip",
-        "content-disposition": `attachment; filename="${name || "study"}-replication.zip"`,
+        "content-disposition": `attachment; filename="${fileName(found.entry.title)}"`,
       },
     }) as never;
   });

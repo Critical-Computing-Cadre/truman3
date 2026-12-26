@@ -7,6 +7,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
+import { unzipping } from "./sheets.ts";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let app: ReturnType<typeof createApp>;
@@ -421,5 +422,42 @@ describe("preview pages' item sheets", () => {
     wrong.set("file", new File(["id\n"], "x.csv"));
     wrong.set("sheet", "../study.yaml");
     expect((await team.upload(`/admin/drafts/${draftId}/sheets`, wrong)).status).toBe(400);
+  });
+
+  it("takes as long a sheet as it says it does, however its lines end", async () => {
+    const team = await lab();
+    const draftId = await team.draft("classic");
+    const form = new FormData();
+    const rows = Array.from({ length: 19_000 }, (_, i) => `p${i},ann,0:01,Post ${i}`);
+    form.set("file", new File([["id,actor,time,body", ...rows].join("\r\n")], "posts.csv"));
+    form.set("sheet", "posts.csv");
+    const response = await team.upload(`/admin/drafts/${draftId}/sheets`, form);
+    // Everyone else waits while it's checked, so that can't take many seconds.
+    expect(await response.json()).not.toMatchObject({ error: expect.stringContaining("lines") });
+  }, 15_000);
+
+  it("refuses a sheet with far more rows than a study has, however it's sent", async () => {
+    const team = await lab();
+    const draftId = await team.draft("classic");
+    const sheet = `id,actor,time,body\n${",,,\n".repeat(20_001)}`;
+    const alone = new FormData();
+    alone.set("file", new File([sheet], "posts.csv"));
+    alone.set("sheet", "posts.csv");
+    const zipped = new FormData();
+    zipped.set("file", new File([zipSync({ "posts.csv": strToU8(sheet) })], "sheets.zip"));
+    const long = new FormData();
+    long.set("file", new File([" ".repeat(11 * 1024 * 1024)], "posts.csv"));
+    long.set("sheet", "posts.csv");
+    for (const [form, error] of [
+      [alone, "posts.csv is longer than 20,000 lines."],
+      [zipped, "posts.csv is longer than 20,000 lines."],
+      [long, "That's more than 10 MB of text."],
+    ] as const) {
+      const response = await team.upload(`/admin/drafts/${draftId}/sheets`, form);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error, issues: [] });
+    }
+    // Whatever came of them, their room is given back.
+    expect(unzipping.held()).toBe(0);
   });
 });
