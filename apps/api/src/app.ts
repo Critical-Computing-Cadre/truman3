@@ -31,6 +31,7 @@ import { createSheetRoutes } from "./admin/sheets.ts";
 import { createSimulationRoutes } from "./admin/simulations.ts";
 import { createTeamAiRoutes } from "./admin/team-ai.ts";
 import { agentLimits, createTokenRoutes } from "./admin/tokens.ts";
+import { limitBodies } from "./body-limits.ts";
 import { createCommonsRoutes } from "./commons/routes.ts";
 import { describeError } from "./errors.ts";
 import { createFeedRoutes } from "./feed/routes.ts";
@@ -118,6 +119,8 @@ export function createApp({
     }
   });
 
+  // Before every route that takes a body, since a route's body is read before the route runs.
+  app.use("*", limitBodies(participantDependencies));
   app.route("/", createParticipantRoutes(participantDependencies));
   // Streams, so it isn't in the OpenAPI document.
   app.get("/live", async (c) => {

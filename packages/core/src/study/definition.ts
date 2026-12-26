@@ -283,6 +283,12 @@ const flowStepSchema = z.discriminatedUnion("step", [
 
 const likeDistributionSchema = z.array(z.number().int().nonnegative()).min(1);
 
+/**
+ * The longest a study can be. Checked by validateStudy rather than here, so a version saved before
+ * there was a limit still loads for the people in it (ADR 135).
+ */
+export const MAX_STUDY_DAYS = 365;
+
 /** The settings for a study: everything that isn't a list of actors or content. */
 export const studySettingsSchema = z.strictObject({
   schemaVersion: z.literal(1),

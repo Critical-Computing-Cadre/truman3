@@ -58,7 +58,7 @@ flow:
   - { step: exit }
 ```
 
-A few of these are worth pointing out. `slug` is the study's address: participants join at `/join/<slug>`. `entry.idParam` is the query parameter that carries the recruitment ID. `flow` is the steps in order. `platform.template` is the kind of site, and `platform` can also carry `theme` (`light`, `dark`, or `device`) and `accent`, the site's main color as `#rrggbb`, for a study that doesn't want the color its kind comes with.
+A few of these are worth pointing out. `slug` is the study's address: participants join at `/join/<slug>`. `entry.idParam` is the query parameter that carries the recruitment ID. `flow` is the steps in order. `length.days` can be part of a day, and up to 365. `platform.template` is the kind of site, and `platform` can also carry `theme` (`light`, `dark`, or `device`) and `accent`, the site's main color as `#rrggbb`, for a study that doesn't want the color its kind comes with.
 
 Here are the first rows of its `posts.csv`:
 

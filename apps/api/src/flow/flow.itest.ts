@@ -7,7 +7,7 @@ import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder } from "@truman3/study-import";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 
@@ -109,11 +109,41 @@ function advance(person: Person, position: number, extra: object = {}) {
   });
 }
 
+const decline = (person: Person, position = 0) =>
+  app.request("/me/flow/decline", {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: person.cookie },
+    body: JSON.stringify({ position }),
+  });
+
 const startedAgo = (person: Person, ms: number) =>
   database.db
     .update(schema.worlds)
     .set({ startedAt: new Date(Date.now() - ms) })
     .where(eq(schema.worlds.id, person.worldId));
+
+/** Changes the links in a saved version, which nothing else can, to stand for one saved long ago. */
+async function rewriteSavedLinks(slug: string, link: string) {
+  await database.ownerDb.transaction(async (tx) => {
+    await tx.execute(sql`alter table study_versions disable trigger user`);
+    const [version] = await tx
+      .select({ id: schema.studyVersions.id, settings: schema.studyVersions.settings })
+      .from(schema.studyVersions)
+      .innerJoin(schema.studies, eq(schema.studies.id, schema.studyVersions.studyId))
+      .where(eq(schema.studies.slug, slug));
+    const settings = version?.settings as { flow: Record<string, unknown>[] };
+    const flow = settings.flow.map((step) => ({
+      ...step,
+      ...("redirect" in step ? { redirect: link } : {}),
+      ...("declineRedirect" in step ? { declineRedirect: link } : {}),
+    }));
+    await tx
+      .update(schema.studyVersions)
+      .set({ settings: { ...settings, flow } })
+      .where(eq(schema.studyVersions.id, version!.id));
+    await tx.execute(sql`alter table study_versions enable trigger user`);
+  });
+}
 
 const eventsOf = (person: Person) =>
   database.db.select().from(schema.events).where(eq(schema.events.worldId, person.worldId));
@@ -320,6 +350,31 @@ flow:
     expect(params.get("USER_ID")).toBe(person.participantId);
   });
 
+  it("isn't given to the browser if it could run a script, in a version saved before that was checked", async () => {
+    const slug = await importStudy(`
+flow:
+  - { step: consent, page: pages/consent.md, declineRedirect: "https://x.example/no" }
+  - { step: feed }
+  - { step: exit, redirect: "https://survey.example.com/s?id={externalId}" }
+`);
+    await rewriteSavedLinks(slug, "javascript:alert(1)//{externalId}");
+
+    const finishes = await enter(slug);
+    await advance(finishes, 0);
+    await startedAgo(finishes, 2 * DAY);
+    expect(await (await advance(finishes, 2)).json()).toEqual({
+      finished: true,
+      redirectUrl: null,
+    });
+    expect(await statusOf(finishes)).toBe("completed");
+
+    const declines = await enter(slug);
+    expect(await (await decline(declines)).json()).toEqual({
+      message: expect.stringContaining("chosen not to take part"),
+      redirectUrl: null,
+    });
+  });
+
   it("isn't shown to the browser until they finish", async () => {
     const slug = await studyWithExit("https://survey.example.com/s?PROLIFIC_PID={externalId}");
     const person = await enter(slug);
@@ -352,13 +407,6 @@ flow:
   - { step: consent, page: pages/consent.md, declineMessage: "Please return your submission." }
   - { step: feed }
 `;
-  const decline = (person: Person, position = 0) =>
-    app.request("/me/flow/decline", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: person.cookie },
-      body: JSON.stringify({ position }),
-    });
-
   it("works like a withdrawal: their data is gone, and they can't come back", async () => {
     const slug = await importStudy(CONSENT);
     const person = await enter(slug);

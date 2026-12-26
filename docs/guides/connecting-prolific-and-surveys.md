@@ -122,7 +122,7 @@ flow:
     declineMessage: "Thanks for considering this. Please return your submission on Prolific."
 ```
 
-Use `declineRedirect` instead to send them to a link.
+Use `declineRedirect` instead to send them to a link. It has to be a full `http` or `https` address, as the exit step's `redirect` does.
 
 ## Check it before launching
 

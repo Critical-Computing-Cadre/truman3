@@ -5,6 +5,7 @@ import { ApiError, type FlowState, get, meQuery, post, postForm } from "../api.t
 import { startAppBridge } from "../app-bridge.ts";
 import { ProfileForm } from "../components/ProfileForm.tsx";
 import { Shell, useSkin } from "../components/Shell.tsx";
+import { goToStudyLink } from "../study-link.ts";
 import { startTracking } from "../tracking.ts";
 import { AppJoin, insideApp } from "./AppJoin.tsx";
 import { Message } from "./Message.tsx";
@@ -25,9 +26,7 @@ function ConsentStep({
         position: flow.position,
       }),
     onSuccess: ({ message, redirectUrl }) => {
-      if (redirectUrl) {
-        window.location.assign(redirectUrl);
-      } else {
+      if (!goToStudyLink(redirectUrl)) {
         onDeclined(message);
       }
     },
@@ -265,9 +264,7 @@ export function FlowGate() {
         <ExitStep
           flow={flow.data}
           onFinished={(redirectUrl) => {
-            if (redirectUrl) {
-              window.location.assign(redirectUrl);
-            } else {
+            if (!goToStudyLink(redirectUrl)) {
               setFinished(true);
             }
           }}

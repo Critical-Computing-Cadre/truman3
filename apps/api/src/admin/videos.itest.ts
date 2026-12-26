@@ -1,14 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import net, { type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { serve } from "@hono/node-server";
 import { setUpTeam } from "@truman3/accounts";
 import type { FeedPost, FeedResponse } from "@truman3/core";
 import { schema } from "@truman3/db";
 import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder } from "@truman3/study-import";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 
@@ -230,6 +232,60 @@ describe("a video uploaded in the builder", () => {
     });
   });
 
+  it("is refused if the connection drops partway, and the API carries on", async () => {
+    const { imported, cookie } = await studyWithVideo("id,actor,time,body\nt,ann,-0:10,Hi\n", {});
+    if (imported.status === "failed") throw new Error("import");
+    const { draftId } = (await (
+      await call(cookie, "POST", `/admin/versions/${imported.studyVersionId}/draft`)
+    ).json()) as { draftId: string };
+
+    // Told when the API is done with the upload, since whoever sent it has gone.
+    let done: (response: Response) => void = () => {};
+    const answered = new Promise<Response>((resolve) => {
+      done = resolve;
+    });
+    const server = serve({
+      fetch: async (request, env) => {
+        const response = await app.fetch(request, env);
+        if (request.method === "POST") done(response.clone());
+        return response;
+      },
+      port: 0,
+      hostname: "127.0.0.1",
+    });
+    try {
+      await new Promise((resolve) => server.once("listening", resolve));
+      const { port } = server.address() as AddressInfo;
+      const socket = net.connect(port, "127.0.0.1");
+      socket.write(
+        `POST /admin/drafts/${draftId}/videos HTTP/1.1\r\nHost: x\r\nCookie: ${cookie}\r\nContent-Type: video/mp4\r\nContent-Length: 100000000\r\n\r\n`,
+      );
+      socket.write(Buffer.alloc(300_000));
+      setTimeout(() => socket.destroy(), 1000);
+
+      // An uncaught error here fails the run, as it ends the real server.
+      const response = await answered;
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: "That video can't be used. It didn't arrive whole. Try again.",
+      });
+      expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(200);
+    } finally {
+      server.close();
+    }
+  }, 15_000);
+
+  it("isn't held to what other requests can be", async () => {
+    const { imported, cookie } = await studyWithVideo("id,actor,time,body\nt,ann,-0:10,Hi\n", {});
+    if (imported.status === "failed") throw new Error("import");
+    const { draftId } = (await (
+      await call(cookie, "POST", `/admin/versions/${imported.studyVersionId}/draft`)
+    ).json()) as { draftId: string };
+    const response = await upload(cookie, draftId, new Uint8Array(5 * 1024 * 1024));
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toContain("isn't an MP4");
+  });
+
   it("refuses what isn't a playable MP4, or claims a video it didn't upload", async () => {
     const { imported, cookie } = await studyWithVideo(
       "id,actor,time,body\nt,ann,-0:10,Words\n",
@@ -345,6 +401,32 @@ platform:
       ],
     });
     expect(((await reported.json()) as { recorded: number }).recorded).toBe(1);
+  });
+
+  it("have no link if theirs could run a script, in a version saved before that was checked", async () => {
+    const { imported, slug } = await studyWithVideo(
+      "id,actor,time,title,body,video,preroll\nclip,ann,-0:10,A clip,Watch this,clip.mp4,always\n",
+      { "clip.mp4": path.join(VIDEOS, "silent.mp4"), "ad.mp4": path.join(VIDEOS, "h264.mp4") },
+      platform,
+      { "media/posts/ad.vtt": "WEBVTT\n\n00:00.000 --> 00:02.000\nSlow mornings.\n" },
+    );
+    if (imported.status === "failed") throw new Error("import");
+    await database.ownerDb.transaction(async (tx) => {
+      await tx.execute(sql`alter table study_versions disable trigger user`);
+      await tx.execute(
+        sql`update study_versions set settings = replace(settings::text, 'https://example.com/c', 'javascript:alert(1)')::jsonb where id = ${imported.studyVersionId}`,
+      );
+      await tx.execute(sql`alter table study_versions enable trigger user`);
+    });
+
+    const entered = await app.request(`/studies/${slug}/enter`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ externalId: randomUUID() }),
+    });
+    const cookie = (entered.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const flow = await (await call(cookie, "GET", "/me/flow")).json();
+    expect(flow).toMatchObject({ prerolls: { ads: [{ id: "coffee", link: null }, {}] } });
   });
 
   it("refuse an ad whose video isn't a playable MP4", async () => {
@@ -543,6 +625,14 @@ describe("captions (ADR 101)", () => {
     expect(srt.status).toBe(400);
     expect(((await srt.json()) as { error: string }).error).toContain("isn't a WebVTT");
     expect((await send("", VTT)).status).toBe(401);
+    // Whatever refuses it, the limit it's told is the one for captions.
+    for (const megabytes of [1.5, 3]) {
+      const big = await send(cookie, VTT.padEnd(megabytes * 1024 * 1024));
+      expect(big.status).toBeGreaterThanOrEqual(400);
+      expect(await big.json()).toEqual({
+        error: "Those captions can't be used. Captions can be up to 1 MB.",
+      });
+    }
 
     const { captions } = (await (await send(cookie, VTT)).json()) as { captions: string };
     expect(captions).toMatch(/^media\/[0-9a-f]{64}\.vtt$/);

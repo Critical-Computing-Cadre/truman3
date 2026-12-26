@@ -11,6 +11,7 @@ import {
   fillAdWhy,
   fillLinkTemplate,
   hiddenPreviewPagesFor,
+  isWebLink,
   LAYOUT_KEYS,
   layoutFor,
   maxPostLengthFor,
@@ -393,6 +394,15 @@ async function finishStudy(
   await tx.delete(schema.sessions).where(eq(schema.sessions.participantId, context.participantId));
 }
 
+/**
+ * Where a study sends someone, or null if that isn't a web address. New versions can't have one
+ * that isn't, but one saved before that was checked could (ADR 135).
+ */
+function studyLink(template: string, values: Parameters<typeof fillLinkTemplate>[1]) {
+  const link = fillLinkTemplate(template, values);
+  return isWebLink(link) ? link : null;
+}
+
 async function advance(
   db: Database,
   context: PersonContext,
@@ -425,7 +435,7 @@ async function advance(
         outcome: "moved" as const,
         finished: true,
         redirectUrl: template
-          ? fillLinkTemplate(template, linkValues(context))
+          ? studyLink(template, linkValues(context))
           : await prolificFinishUrl(tx, context),
       };
     }
@@ -540,7 +550,7 @@ export function createFlowRoutes({
                   captionsUrl: ad.captions ? captionsUrl(ad.captions, mediaPublicUrl) : null,
                   advertiser: ad.advertiser,
                   label: ad.label,
-                  link: ad.link ?? null,
+                  link: ad.link && isWebLink(ad.link) ? ad.link : null,
                   seconds: ad.videoDetails?.seconds ?? null,
                   why: ad.why ? fillAdWhy(ad.why, site.name) : null,
                 })),
@@ -598,7 +608,7 @@ export function createFlowRoutes({
 
     // Worked out first, since deleting removes what they're based on.
     const redirectUrl = step.declineRedirect
-      ? fillLinkTemplate(step.declineRedirect, linkValues(await withOpenId(context)))
+      ? studyLink(step.declineRedirect, linkValues(await withOpenId(context)))
       : await prolificDeclineUrl(db, context);
     await deleteParticipant(db, storage, context.participantId, "declined consent", "participant");
     deleteCookie(c, SESSION_COOKIE, { path: "/" });

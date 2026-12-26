@@ -15,13 +15,14 @@ import { hasPlaceholderConsent } from "./consent.ts";
 import {
   MAX_CHAT_LINES,
   MAX_LABEL_LENGTH,
+  MAX_STUDY_DAYS,
   madeOnRequest,
   PARTICIPANT_TAG,
   type StudyDefinition,
   scheduledOn,
   worldsOnArrival,
 } from "./definition.ts";
-import { LINK_PLACEHOLDERS } from "./links.ts";
+import { isWebLink, LINK_PLACEHOLDERS } from "./links.ts";
 import { PERSONAS_FILE } from "./personas.ts";
 import { featuresFor, layoutFor } from "./platform.ts";
 import { SCENARIOS_FILE, type ScenarioTarget } from "./scenarios.ts";
@@ -71,6 +72,9 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   if (prerolls) {
     const seen = new Set<string>();
     for (const ad of prerolls.ads) {
+      if (ad.link && !isWebLink(ad.link)) {
+        error(`The link on the pre-roll ad "${ad.id}" has to be a full http or https address.`);
+      }
       if (seen.has(ad.id)) {
         error(`Two pre-roll ads are called "${ad.id}". Give each its own.`);
       }
@@ -1108,6 +1112,9 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
   }
 
   const checkLink = (link: string, label: string) => {
+    if (!isWebLink(link)) {
+      error(`${label} has to be a full http or https address.`);
+    }
     for (const [, name] of link.matchAll(/\{(\w*)\}/g)) {
       if (!LINK_PLACEHOLDERS.includes(name as (typeof LINK_PLACEHOLDERS)[number])) {
         error(
@@ -1148,6 +1155,11 @@ export function validateStudy(study: StudyDefinition): StudyIssue[] {
     warning("seenLast does nothing unless a condition uses the shuffle ranker.");
   }
 
+  if (settings.length.days > MAX_STUDY_DAYS) {
+    error(
+      `The study is ${settings.length.days} days long. A study can be up to ${MAX_STUDY_DAYS} days.`,
+    );
+  }
   const lengthMs = settings.length.days * 24 * HOUR_MS;
   const windows = [settings.feed.windowHours];
   for (const arm of settings.conditions.arms) {

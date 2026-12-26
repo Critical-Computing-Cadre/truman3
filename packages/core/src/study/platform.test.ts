@@ -5,7 +5,7 @@ import { TEMPLATES } from "../features/templates.ts";
 import { linkDomain, MAX_LINK_LENGTH, safeLink } from "../post-extras.ts";
 import type { StudySettings } from "./definition.ts";
 import { studySettingsSchema } from "./definition.ts";
-import { fillLinkTemplate } from "./links.ts";
+import { fillLinkTemplate, isWebLink } from "./links.ts";
 import {
   accentFor,
   checkNewPost,
@@ -300,6 +300,27 @@ describe("fillLinkTemplate", () => {
         participantId: "x",
       }),
     ).toBe("https://x.example/s?id=a%20b%26c%3Dd");
+  });
+});
+
+describe("isWebLink", () => {
+  it("takes http and https, with placeholders in them", () => {
+    expect(isWebLink("https://x.example/s?id={externalId}")).toBe(true);
+    expect(isWebLink("http://x.example")).toBe(true);
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    "JavaScript:alert(1)",
+    " \tjava\nscript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "vbscript:x",
+    "file:///etc/passwd",
+    "/admin",
+    "not a link",
+    "",
+  ])("refuses %j", (link) => {
+    expect(isWebLink(link)).toBe(false);
   });
 });
 

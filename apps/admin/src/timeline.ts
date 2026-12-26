@@ -1,3 +1,5 @@
+import { MAX_STUDY_DAYS } from "@truman3/core";
+
 export interface TimelinePost {
   offsetMs: number;
   conditions: string[];
@@ -9,6 +11,12 @@ const MAX_BARS = 96;
 
 const appliesTo = (post: TimelinePost, condition: string) =>
   post.conditions.length === 0 || post.conditions.includes(condition);
+
+/** The days marked along a study, from 0. A draft can say any length until it's saved. */
+export function dayMarks(lengthMs: number) {
+  const days = Math.min(Math.floor(lengthMs / (24 * HOUR_MS)), MAX_STUDY_DAYS);
+  return Array.from({ length: days + 1 }, (_, day) => day);
+}
 
 /** How many posts start appearing in each stretch of a study, in this condition. */
 export function postsPerBar(posts: readonly TimelinePost[], condition: string, lengthMs: number) {

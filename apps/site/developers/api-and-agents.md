@@ -31,6 +31,8 @@ Routes fall into two groups:
 
 Every admin route checks the researcher's role on the team that owns the study: owner, editor, or viewer.
 
+A request can be up to 2 MB. Photos, sheets, replication bundles, and videos can be bigger, once you're signed in. Anything over its limit is refused with a 413 or a 400, and what the limit is ([ADR 135](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/adr/0135-limits-on-what-the-api-takes-in.md)).
+
 ## Personal access tokens
 
 A token lets a script or an agent act as a researcher without a browser ([ADR 64](https://github.com/Critical-Computing-Cadre/truman3/blob/main/docs/adr/0064-agents-work-through-tokens-and-an-mcp-server.md)).
