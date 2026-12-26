@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { Readable, Transform } from "node:stream";
+import { pipeline, Readable, Transform } from "node:stream";
 import {
   MAX_STREAM_BYTES,
   MAX_VIDEO_BYTES,
@@ -83,10 +83,12 @@ export async function storeStudyVideo(
       done(null, chunk);
     },
   });
-  const passing = Readable.fromWeb(body as never).pipe(counting);
+  // Unlike pipe(), this passes on an error from the body, such as the connection being cut, so
+  // putStream fails with it below. With pipe() nothing would catch it, and the server would stop.
+  pipeline(Readable.fromWeb(body as never), counting, () => {});
 
   try {
-    await storage.putStream(waiting, passing, length, "application/octet-stream");
+    await storage.putStream(waiting, counting, length, "application/octet-stream");
   } catch {
     await storage.delete(waiting).catch(() => {});
     return { ok: false, reason: "It didn't arrive whole. Try again." };

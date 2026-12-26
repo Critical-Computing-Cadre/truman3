@@ -5,6 +5,7 @@ import { beatSchema } from "./beats.ts";
 import {
   civicOn,
   communityPageName,
+  MAX_STUDY_DAYS,
   madeOnRequest,
   prerollAdSchema,
   type StudyDefinition,
@@ -217,6 +218,61 @@ describe("validateStudy", () => {
 
     expect(exitTo("https://survey.example.com/s").join()).toContain("{externalId}");
     expect(exitTo("https://survey.example.com/s?PROLIFIC_PID={externalId}")).toEqual([]);
+  });
+
+  it("refuses a link that isn't a web address, which could run a script on this site", () => {
+    const errors = (overrides: Record<string, unknown>) =>
+      validateStudy(study({ settings: settings(overrides), pages: { "consent.md": "Agree?" } }))
+        .filter(({ severity }) => severity === "error")
+        .map(({ message }) => message);
+    const exit = (redirect: string) => ({ flow: [{ step: "feed" }, { step: "exit", redirect }] });
+    const decline = (declineRedirect: string) => ({
+      flow: [{ step: "consent", page: "consent.md", declineRedirect }, { step: "feed" }],
+    });
+
+    for (const link of ["javascript:alert('{externalId}')", "data:text/html,{externalId}"]) {
+      expect(errors(exit(link))).toEqual(["The exit link has to be a full http or https address."]);
+      expect(errors(decline(link))).toEqual([
+        "The decline link has to be a full http or https address.",
+      ]);
+    }
+    expect(errors(exit("http://survey.example.com/s?id={externalId}"))).toEqual([]);
+    expect(errors(decline("https://survey.example.com/no"))).toEqual([]);
+  });
+
+  it("refuses a pre-roll ad whose link isn't a web address", () => {
+    const withLink = (link: string) =>
+      messages(
+        study({
+          settings: settings({
+            platform: {
+              style: "mixed",
+              template: "videoPlatform",
+              prerolls: {
+                every: 2,
+                ads: [{ id: "coffee", video: "a.mp4", advertiser: "Co", link }],
+              },
+            },
+          }),
+        }),
+      ).join();
+
+    expect(withLink("javascript:alert(1)")).toContain(
+      'The link on the pre-roll ad "coffee" has to be a full http or https address.',
+    );
+    expect(withLink("https://example.com")).not.toContain("http or https");
+  });
+
+  it("refuses a study longer than a year, and takes one that's exactly that", () => {
+    const lasting = (days: number) =>
+      validateStudy(study({ settings: settings({ length: { days } }) })).filter(
+        ({ severity }) => severity === "error",
+      );
+
+    expect(lasting(MAX_STUDY_DAYS)).toEqual([]);
+    expect(lasting(MAX_STUDY_DAYS + 1).map(({ message }) => message)).toEqual([
+      "The study is 366 days long. A study can be up to 365 days.",
+    ]);
   });
 
   it("warns when reshuffling is asked for but nothing shuffles", () => {

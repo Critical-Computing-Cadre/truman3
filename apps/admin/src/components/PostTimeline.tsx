@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  dayMarks,
   describeOffset,
   layoutMarkers,
   postPlacement,
@@ -83,7 +84,7 @@ export function PostTimeline({
   };
 
   const shown = placed.find(({ id }) => id === (dragging?.id ?? hovered));
-  const days = Array.from({ length: Math.floor(lengthMs / 86_400_000) + 1 }, (_, day) => day);
+  const days = dayMarks(lengthMs);
 
   return (
     <div className="pt-2 text-xs">

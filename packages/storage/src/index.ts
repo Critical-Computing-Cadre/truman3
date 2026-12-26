@@ -1,4 +1,4 @@
-import type { Readable } from "node:stream";
+import { finished, PassThrough, type Readable } from "node:stream";
 import {
   CopyObjectCommand,
   CreateBucketCommand,
@@ -185,15 +185,33 @@ export function createStorage(config: StorageConfig) {
      * such as videos.
      */
     putStream: async (key: string, body: Readable, length: number, contentType: string) => {
-      await client.send(
-        new PutObjectCommand({
-          Bucket,
-          Key: key,
-          Body: body,
-          ContentLength: length,
-          ContentType: contentType,
-        }),
-      );
+      // The S3 client can't be given a stream that might break, such as an upload whose connection
+      // is cut. It copies the stream to add a checksum, and raises the error on its copy, where
+      // nothing can catch it and the process ends. So it gets one that never breaks, and when the
+      // real one does, the request is called off.
+      const sent = body.pipe(new PassThrough());
+      const broken = new AbortController();
+      finished(body, { writable: false }, (error) => {
+        if (error) {
+          broken.abort();
+        }
+      });
+      try {
+        await client.send(
+          new PutObjectCommand({
+            Bucket,
+            Key: key,
+            Body: sent,
+            ContentLength: length,
+            ContentType: contentType,
+          }),
+          { abortSignal: broken.signal },
+        );
+      } finally {
+        // If storage refused it, whoever is still sending can stop.
+        body.destroy();
+        sent.destroy();
+      }
     },
 
     /** Copies a file within storage, giving the copy its own content type. */

@@ -171,16 +171,6 @@ export function createBundleRoutes({
     return Boolean(membership);
   };
 
-  // Who's asking comes first, before anything about the upload is looked at, so someone who
-  // isn't signed in can't make the server read a large file, or learn anything from how it's
-  // refused.
-  app.use("/admin/bundles", async (c, next) => {
-    if (!(await researcherFromRequest(c, db))) {
-      return c.json(pleaseSignIn, 401);
-    }
-    await next();
-  });
-
   app.openapi(downloadRoute, async (c) => {
     const researcher = await researcherFromRequest(c, db);
     if (!researcher) {

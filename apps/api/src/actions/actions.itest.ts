@@ -363,6 +363,34 @@ describe("posting", () => {
     expect(await eventTypes(person)).toEqual([]);
   });
 
+  it("takes a photo up to 10 MB, and refuses more than a post could need before reading it", async () => {
+    const person = await enter(await importStudy());
+    const photo = (bytes: number) => {
+      const image = new Uint8Array(bytes);
+      image.set(JPEG);
+      return new File([image], "photo.jpg", { type: "image/jpeg" });
+    };
+
+    const biggest = await sendPost(person, { body: "big", image: photo(10 * 1024 * 1024) });
+    expect(biggest.status).toBe(200);
+
+    // A little over is told what a photo can be.
+    const over = await sendPost(person, { body: "over", image: photo(10 * 1024 * 1024 + 1) });
+    expect(over.status).toBe(400);
+    expect(((await over.json()) as { error: string }).error).toContain("under 10 MB");
+
+    const story = new FormData();
+    for (const [key, value] of Object.entries(meta())) story.append(key, value);
+    story.append("image", photo(12 * 1024 * 1024));
+    const refused = await app.request("/stories", {
+      method: "POST",
+      headers: { cookie: person.cookie },
+      body: story,
+    });
+    expect(refused.status).toBe(413);
+    expect(await refused.json()).toEqual({ error: "That's too big. A photo can be up to 10 MB." });
+  });
+
   it("creates one post when retried", async () => {
     const person = await enter(await importStudy());
     const same = meta();

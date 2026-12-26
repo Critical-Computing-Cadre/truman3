@@ -397,7 +397,7 @@ export function createCommonsRoutes(
   });
   const allow = createRateLimiter(db, { name: "commons", max: CALLS_PER_MINUTE, windowMs: 60_000 });
 
-  // Every route needs a grant, checked before anything else is looked at.
+  // Every route needs a grant, checked before anything but the size of the request.
   const needsGrant: MiddlewareHandler<CommonsEnv> = async (c, next) => {
     const now = clock();
     const grant = await grantFromRequest(c, db, now, hosted);

@@ -5,6 +5,7 @@ import {
   type FeedResponse,
   featureOn,
   featuresFor,
+  MAX_STUDY_DAYS,
   madeOnRequest,
   PERSONAS_FILE,
   pickFrom,
@@ -137,9 +138,12 @@ export function randomBehavior(random: () => number): Behavior {
  * of a day or more, a few more each day. Each visit has the times they look within it.
  */
 export function visitTimes(settings: StudySettings, random: () => number): number[] {
-  const lengthMs = settings.length.days * 24 * HOUR_MS;
+  // A version saved before there was a longest study can say any length, and this would go through
+  // every day of it without stopping for anyone else's requests (ADR 135).
+  const days = Math.min(settings.length.days, MAX_STUDY_DAYS);
+  const lengthMs = days * 24 * HOUR_MS;
   const starts = [0];
-  for (let day = 0; day < Math.floor(settings.length.days); day++) {
+  for (let day = 0; day < Math.floor(days); day++) {
     const extra = Math.floor(random() * 4);
     for (let i = 0; i < extra; i++) {
       starts.push(day * 24 * HOUR_MS + random() * 24 * HOUR_MS);

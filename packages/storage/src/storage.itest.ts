@@ -47,6 +47,52 @@ describe("storage, for videos", () => {
     await storage.copy(`${prefix}streamed`, `${prefix}copied.mp4`, "video/mp4");
     expect(await storage.getRange(`${prefix}copied.mp4`, 0, 1000)).toEqual(bytes);
   });
+
+  it("gives up on a stream that breaks partway, rather than wait for the rest of it", async () => {
+    const breaks = Readable.from(
+      (async function* () {
+        yield bytes.slice(0, 600);
+        throw new Error("The connection was cut.");
+      })(),
+    );
+    await expect(
+      storage.putStream(`${prefix}broken`, breaks, 1000, "application/octet-stream"),
+    ).rejects.toThrow();
+    expect(await storage.exists(`${prefix}broken`)).toBe(false);
+  }, 10_000);
+
+  it("stops reading a stream when storage can't be reached", async () => {
+    let given = 0;
+    const endless = new Readable({
+      read() {
+        given += 1;
+        this.push(bytes);
+      },
+    });
+    // Nothing listens on this port.
+    const nowhere = createStorage({ ...storageConfigFromEnv(), endpoint: "http://127.0.0.1:9" });
+    try {
+      await expect(
+        nowhere.putStream("file", endless, 1000, "application/octet-stream"),
+      ).rejects.toThrow();
+    } finally {
+      nowhere.close();
+    }
+    expect(endless.destroyed).toBe(true);
+    const then = given;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(given).toBe(then);
+  }, 10_000);
+
+  it("doesn't wait on a stream that had already broken", async () => {
+    const broken = new Readable({ read() {} });
+    broken.on("error", () => {});
+    broken.destroy(new Error("The connection was cut."));
+    await new Promise((resolve) => setImmediate(resolve));
+    await expect(
+      storage.putStream(`${prefix}broken`, broken, 1000, "application/octet-stream"),
+    ).rejects.toThrow();
+  }, 10_000);
 });
 
 describe("storage's bucket", () => {

@@ -53,6 +53,7 @@ export {
   MAX_CHAT_LINES,
   MAX_LABEL_LENGTH,
   MAX_PLACE_LENGTH,
+  MAX_STUDY_DAYS,
   MAX_TITLE_LENGTH,
   madeOnRequest,
   PARTICIPANT_TAG,
@@ -82,7 +83,7 @@ export {
   type WatchedDefinition,
   worldsOnArrival,
 } from "./definition.ts";
-export { fillLinkTemplate, LINK_PLACEHOLDERS } from "./links.ts";
+export { fillLinkTemplate, isWebLink, LINK_PLACEHOLDERS } from "./links.ts";
 export {
   PERSONAS_FILE,
   type PersonasFile,

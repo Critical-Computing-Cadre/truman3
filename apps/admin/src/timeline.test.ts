@@ -1,5 +1,7 @@
+import { MAX_STUDY_DAYS } from "@truman3/core";
 import { describe, expect, it } from "vitest";
 import {
+  dayMarks,
   describeOffset,
   describeTime,
   layoutMarkers,
@@ -14,6 +16,17 @@ const HOUR = 3_600_000;
 const post = (hours: number, conditions: string[] = []) => ({
   offsetMs: hours * HOUR,
   conditions,
+});
+
+describe("dayMarks", () => {
+  it("has one for each day, and the end", () => {
+    expect(dayMarks(48 * HOUR)).toEqual([0, 1, 2]);
+    expect(dayMarks(12 * HOUR)).toEqual([0]);
+  });
+
+  it("stops at the longest a study can be, whatever a draft says", () => {
+    expect(dayMarks(5000 * 24 * HOUR)).toHaveLength(MAX_STUDY_DAYS + 1);
+  });
 });
 
 describe("postsPerBar", () => {

@@ -1,6 +1,18 @@
 /** What can be filled into a link in a study's settings. */
 export const LINK_PLACEHOLDERS = ["externalId", "participantId"] as const;
 
+/**
+ * Whether a link goes to a web page. A study's links are opened on the participant site's own
+ * address, where one like `javascript:` would run as a script instead of going anywhere.
+ */
+export function isWebLink(link: string): boolean {
+  try {
+    return ["http:", "https:"].includes(new URL(link).protocol);
+  } catch {
+    return false;
+  }
+}
+
 type LinkValues = Record<(typeof LINK_PLACEHOLDERS)[number], string>;
 
 /**
