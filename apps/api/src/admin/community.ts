@@ -23,6 +23,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { parseDocument } from "yaml";
 import { whyNoModel, writerFor } from "../ai.ts";
 import { communitySystem, dayPrompt, earlierLine, writeCheckedDay } from "../community/write.ts";
+import { inBackground } from "../errors.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { researcherFromRequest } from "./session.ts";
 
@@ -431,14 +432,17 @@ export function createCommunityRoutes({ db, writer }: ParticipantRouteDependenci
     if (!run) {
       return c.json({ error: "That didn't start. Try again." }, 409);
     }
-    void draftCommunity({
-      db,
-      writer,
-      runId: run.id,
-      draftId,
-      researcherId: checked.researcher.id,
-      request,
-    });
+    inBackground(
+      "Drafting a community",
+      draftCommunity({
+        db,
+        writer,
+        runId: run.id,
+        draftId,
+        researcherId: checked.researcher.id,
+        request,
+      }),
+    );
     return c.json({ id: run.id }, 202);
   });
 

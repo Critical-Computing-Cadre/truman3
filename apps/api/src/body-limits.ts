@@ -7,6 +7,7 @@ import { researcherFromRequest } from "./admin/session.ts";
 import { MAX_SHEETS_ZIP_BYTES } from "./admin/sheets.ts";
 import type { ParticipantRouteDependencies } from "./participants/routes.ts";
 import { participantFromRequest, realClock } from "./participants/session.ts";
+import { BUSY, createRoom, type Room } from "./room.ts";
 
 /**
  * How much of a request the API takes in (ADR 135). A route's body is read into memory before the
@@ -20,6 +21,22 @@ export const MAX_JSON_BYTES = 2 * MB;
 
 /** Room for what comes with an upload's files, such as a post's words. */
 const OTHER_FIELDS = MB;
+
+/**
+ * How much the server holds of everyone's requests at once (ADR 136). An upload takes up to five
+ * times its size in memory while it's read and checked, and the server has 2 GB.
+ *
+ * Participants and researchers have room of their own, so a researcher's large file never keeps a
+ * participant from posting. One participant can't take all of theirs, and a zip can take all of a
+ * researcher's.
+ */
+const PARTICIPANTS_AT_ONCE = 120 * MB;
+const RESEARCHERS_AT_ONCE = MAX_SHEETS_ZIP_BYTES + OTHER_FIELDS;
+
+/** Any other request this small isn't counted, so signing in and posting words always get through. */
+export const BIG_REQUEST_BYTES = 100 * 1024;
+/** The rest are counted by address, since they're read before anyone's asked to sign in. */
+const REQUESTS_AT_ONCE = { total: 32 * MB, each: 4 * MAX_JSON_BYTES };
 
 const PHOTO_TOO_BIG = `That's too big. A photo can be up to ${MAX_IMAGE_BYTES / MB} MB.`;
 const ZIP_TOO_BIG = `That's more than ${MAX_SHEETS_ZIP_BYTES / MB} MB.`;
@@ -85,10 +102,43 @@ const COMMONS = /^\/(api\/)?commons\//;
 const upTo = (maxSize: number, error: string) =>
   bodyLimit({ maxSize, onError: (c) => c.json({ error }, 413) });
 
+/** How big a request says it is, or the most it could be if it doesn't say. */
+function sizeOf(c: Context, most: number) {
+  if (c.req.header("transfer-encoding")) {
+    return most;
+  }
+  // With neither header, there's nothing in it.
+  return Number(c.req.header("content-length") ?? 0);
+}
+
 export function limitBodies({
   db,
+  getClientIp,
   clock = realClock,
 }: ParticipantRouteDependencies): MiddlewareHandler {
+  const rooms = {
+    participant: createRoom({
+      total: PARTICIPANTS_AT_ONCE,
+      each: MAX_ATTACHMENTS * MAX_IMAGE_BYTES + OTHER_FIELDS,
+    }),
+    researcher: createRoom({ total: RESEARCHERS_AT_ONCE, each: RESEARCHERS_AT_ONCE }),
+    anyone: createRoom(REQUESTS_AT_ONCE),
+  };
+  /** Goes on if there's room for this much, which is given back once it's been answered. */
+  const within = async (room: Room, who: string, bytes: number, c: Context, go: () => unknown) => {
+    const release = room.take(who, bytes);
+    if (!release) {
+      const later = { "retry-after": "30" };
+      return COMMONS.test(c.req.path)
+        ? c.json({ error: "too-many-calls", message: BUSY } satisfies Refusal, 429, later)
+        : c.json({ error: BUSY }, 503, later);
+    }
+    try {
+      return (await go()) as Response | undefined;
+    } finally {
+      release();
+    }
+  };
   const message = `That's too big. This can take up to ${MAX_JSON_BYTES / MB} MB.`;
   const usual = upTo(MAX_JSON_BYTES, message);
   const commons = bodyLimit({
@@ -99,8 +149,10 @@ export function limitBodies({
     ...upload,
     limit: upTo(upload.maxBytes + OTHER_FIELDS, upload.tooBig),
   }));
-  const signedIn = (c: Context, from: "participant" | "researcher") =>
-    from === "participant" ? participantFromRequest(c, db, clock()) : researcherFromRequest(c, db);
+  const signedIn = async (c: Context, from: "participant" | "researcher") =>
+    from === "participant"
+      ? (await participantFromRequest(c, db, clock()))?.actorId
+      : (await researcherFromRequest(c, db))?.id;
 
   return async (c, next) => {
     const { method, path } = c.req;
@@ -109,11 +161,21 @@ export function limitBodies({
     }
     const upload = method === "POST" ? uploads.find((each) => each.path.test(path)) : undefined;
     if (!upload) {
-      return COMMONS.test(path) ? commons(c, next) : usual(c, next);
+      const limit = COMMONS.test(path) ? commons : usual;
+      const size = sizeOf(c, MAX_JSON_BYTES);
+      // One that's too big is refused by its size, without being read.
+      return size <= BIG_REQUEST_BYTES || size > MAX_JSON_BYTES
+        ? limit(c, next)
+        : within(rooms.anyone, getClientIp(c) ?? "unknown", size, c, () => limit(c, next));
     }
-    if (!(await signedIn(c, upload.from))) {
+    const who = await signedIn(c, upload.from);
+    if (!who) {
       return c.json({ error: "Please sign in." }, 401);
     }
-    return upload.limit(c, next);
+    const most = upload.maxBytes + OTHER_FIELDS;
+    const size = sizeOf(c, most);
+    return size > most
+      ? upload.limit(c, next)
+      : within(rooms[upload.from], who, size, c, () => upload.limit(c, next));
   };
 }

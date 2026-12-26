@@ -17,10 +17,19 @@ import {
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { MAX_IMAGE_BYTES, storeStudyImageBytes } from "../actions/images.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
+import { BUSY, createRoom } from "../room.ts";
 import { researcherFromRequest } from "./session.ts";
 
 /** The most an upload can be, zipped and unzipped, so one can't fill the server's memory. */
 export const MAX_SHEETS_ZIP_BYTES = 200 * 1024 * 1024;
+/** Far more than any study has. Each takes some memory, even an empty one. */
+const MAX_ZIP_FILES = 20_000;
+
+/**
+ * Room for what's unzipped and still being worked on: one of the largest, or several smaller. A
+ * small upload can unzip to a great deal, so counting uploads isn't enough (ADR 136).
+ */
+export const unzipping = createRoom({ total: MAX_SHEETS_ZIP_BYTES, each: MAX_SHEETS_ZIP_BYTES });
 
 const errorSchema = z.object({ error: z.string() });
 const errorResponse = (description: string) => ({
@@ -102,6 +111,7 @@ const uploadRoute = createRoute({
       },
     },
     409: errorResponse("The draft is already saved as a version"),
+    503: errorResponse("Too many large files are being unzipped at once"),
     ...commonErrors,
   },
 });
@@ -134,32 +144,49 @@ have yet. A column left out, or left empty, uses the study's default.
 /**
  * The files in an uploaded zip, by their path in it. If everything is inside one folder, as when
  * someone zips the folder itself, that folder is left off. Files a Mac adds are ignored.
+ *
+ * Call `release` when they're done with, so there's room for the next.
  */
 export function zipFiles(
   bytes: Uint8Array,
-): { files: Map<string, Uint8Array> } | { error: string } {
+): { files: Map<string, Uint8Array>; release: () => void } | { error: string; busy?: true } {
   let total = 0;
-  let entries: Record<string, Uint8Array>;
+  let count = 0;
+  const unopenable = { error: "That isn't a zip file that can be opened." };
   try {
-    entries = unzipSync(bytes, {
+    // Once through its list of files, unzipping none, to see how much they'd take.
+    unzipSync(bytes, {
       filter: (file) => {
-        total += file.originalSize;
-        if (total > MAX_SHEETS_ZIP_BYTES) {
-          throw new Error("too big");
-        }
-        return (
-          !file.name.endsWith("/") &&
-          !file.name.split("/").some((part) => part === "__MACOSX" || part.startsWith("._"))
-        );
+        // A zip says two sizes for each, and either can be made up. A file stored as it is comes
+        // out at its size in the zip, whatever it says it'll be, so the larger is what it can take.
+        total += Math.max(file.size, file.originalSize);
+        count += 1;
+        return false;
       },
     });
   } catch {
-    return {
-      error:
-        total > MAX_SHEETS_ZIP_BYTES
-          ? `That's more than ${MAX_SHEETS_ZIP_BYTES / 1024 / 1024} MB unzipped.`
-          : "That isn't a zip file that can be opened.",
-    };
+    return unopenable;
+  }
+  if (count > MAX_ZIP_FILES) {
+    return { error: `That's more than ${MAX_ZIP_FILES.toLocaleString("en")} files.` };
+  }
+  if (total > MAX_SHEETS_ZIP_BYTES) {
+    return { error: `That's more than ${MAX_SHEETS_ZIP_BYTES / 1024 / 1024} MB unzipped.` };
+  }
+  const release = unzipping.take("zips", total);
+  if (!release) {
+    return { error: BUSY, busy: true };
+  }
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(bytes, {
+      filter: (file) =>
+        !file.name.endsWith("/") &&
+        !file.name.split("/").some((part) => part === "__MACOSX" || part.startsWith("._")),
+    });
+  } catch {
+    release();
+    return unopenable;
   }
   const names = Object.keys(entries).filter((name) => path.posix.basename(name) !== ".DS_Store");
   const [first] = names;
@@ -169,6 +196,7 @@ export function zipFiles(
     files: new Map(
       names.map((name) => [name.slice(prefix.length), entries[name] as Uint8Array] as const),
     ),
+    release,
   };
 }
 
@@ -289,6 +317,7 @@ export function createSheetRoutes({ db, storage }: ParticipantRouteDependencies)
       return problems(`That's more than ${MAX_SHEETS_ZIP_BYTES / 1024 / 1024} MB.`);
     }
     let files: Map<string, Uint8Array>;
+    let release = () => {};
     if (sheet !== undefined) {
       // One sheet on its own, as a preview page's items are uploaded from its page in the builder.
       if (!(UPLOAD_SHEETS as readonly string[]).includes(sheet)) {
@@ -298,59 +327,63 @@ export function createSheetRoutes({ db, storage }: ParticipantRouteDependencies)
     } else {
       const unzipped = zipFiles(new Uint8Array(await upload.arrayBuffer()));
       if ("error" in unzipped) {
-        return problems(unzipped.error);
+        return unzipped.busy ? c.json({ error: unzipped.error }, 503) : problems(unzipped.error);
       }
-      files = unzipped.files;
+      ({ files, release } = unzipped);
     }
-    if (!UPLOAD_SHEETS.some((sheet) => files.has(sheet))) {
-      return problems(`There's no ${UPLOAD_SHEETS.join(", ")} in that zip.`);
-    }
-
-    // Pictures come in the zip, even if the study's other media is hosted somewhere else.
-    const settings = { ...loaded.settings, media: {} };
-    const read = readStudyTables(asStudyFiles(files), settings, UPLOAD_SHEETS);
-    const { pages: _pages, ...sheets } = read.tables;
-    const issues = read.issues.some(({ severity }) => severity === "error")
-      ? read.issues
-      : [
-          ...read.issues,
-          ...checkSheets(loaded.settings, loaded.pages, loaded.items as DraftItem[], sheets),
-        ];
-    if (issues.some(({ severity }) => severity === "error")) {
-      return problems("Nothing was added. Fix these and upload it again.", issues);
-    }
-
-    const mediaKeys = new Map<string, string>();
-    const unusable: StudyIssue[] = [];
-    for (const picture of picturesIn(sheets)) {
-      const key = await storeStudyImageBytes(storage, files.get(picture) as Uint8Array);
-      if (key) {
-        mediaKeys.set(picture, key);
-      } else {
-        unusable.push({
-          severity: "error",
-          message: `"${picture}" can't be used. Use a JPEG, PNG, GIF, or WebP under ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`,
-        });
+    try {
+      if (!UPLOAD_SHEETS.some((sheet) => files.has(sheet))) {
+        return problems(`There's no ${UPLOAD_SHEETS.join(", ")} in that zip.`);
       }
-    }
-    if (unusable.length > 0) {
-      return problems("Nothing was added. Fix these and upload it again.", unusable);
-    }
 
-    const result = await addSheets(db, draftId, researcher.id, sheets, mediaKeys);
-    if ("problem" in result) {
-      return c.json({ error: result.message }, 409);
+      // Pictures come in the zip, even if the study's other media is hosted somewhere else.
+      const settings = { ...loaded.settings, media: {} };
+      const read = readStudyTables(asStudyFiles(files), settings, UPLOAD_SHEETS);
+      const { pages: _pages, ...sheets } = read.tables;
+      const issues = read.issues.some(({ severity }) => severity === "error")
+        ? read.issues
+        : [
+            ...read.issues,
+            ...checkSheets(loaded.settings, loaded.pages, loaded.items as DraftItem[], sheets),
+          ];
+      if (issues.some(({ severity }) => severity === "error")) {
+        return problems("Nothing was added. Fix these and upload it again.", issues);
+      }
+
+      const mediaKeys = new Map<string, string>();
+      const unusable: StudyIssue[] = [];
+      for (const picture of picturesIn(sheets)) {
+        const key = await storeStudyImageBytes(storage, files.get(picture) as Uint8Array);
+        if (key) {
+          mediaKeys.set(picture, key);
+        } else {
+          unusable.push({
+            severity: "error",
+            message: `"${picture}" can't be used. Use a JPEG, PNG, GIF, or WebP under ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`,
+          });
+        }
+      }
+      if (unusable.length > 0) {
+        return problems("Nothing was added. Fix these and upload it again.", unusable);
+      }
+
+      const result = await addSheets(db, draftId, researcher.id, sheets, mediaKeys);
+      if ("problem" in result) {
+        return c.json({ error: result.message }, 409);
+      }
+      if ("issues" in result) {
+        return problems("Nothing was added. Fix these and upload it again.", result.issues);
+      }
+      return c.json(
+        {
+          added: result.added as Record<string, number>,
+          warnings: [...read.issues, ...result.warnings].map(issueFields),
+        },
+        200,
+      );
+    } finally {
+      release();
     }
-    if ("issues" in result) {
-      return problems("Nothing was added. Fix these and upload it again.", result.issues);
-    }
-    return c.json(
-      {
-        added: result.added as Record<string, number>,
-        warnings: [...read.issues, ...result.warnings].map(issueFields),
-      },
-      200,
-    );
   });
 
   return app;

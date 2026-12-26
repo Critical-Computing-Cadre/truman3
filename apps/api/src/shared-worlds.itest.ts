@@ -124,6 +124,7 @@ async function join(slug: string) {
   };
   return {
     externalId,
+    cookie,
     username: me.username,
     call,
     json,
@@ -398,6 +399,94 @@ describe("live updates", () => {
 
     const nobody = await app.request("/live");
     expect(nobody.status).toBe(401);
+  });
+
+  it("keeps telling someone who came after the last one left, however late that one's gone", async () => {
+    const slug = await study();
+    const ann = await join(slug);
+    const cal = await join(slug);
+    const { worldId, actorId } = await placeOf(ann.externalId);
+    const context = await loadWorldContext(database.db, worldId, actorId);
+    const listen = () => live.listen(context as NonNullable<typeof context>, () => {});
+    const leave = listen();
+    leave();
+    const { body } = await cal.call("GET", "/live");
+    const reader = (body as ReadableStream<Uint8Array>).getReader();
+    await expect.poll(() => live.listenersIn(worldId)).toBe(1);
+    // A connection that's cut is cleared up when it's cut, and again when its next reminder is due.
+    leave();
+    expect(live.listenersIn(worldId)).toBe(1);
+    await reader.cancel();
+  });
+
+  it("isn't left listening by a request that only asks whether it's there", async () => {
+    const slug = await study();
+    const ann = await join(slug);
+    await join(slug);
+    const { worldId } = await placeOf(ann.externalId);
+    expect((await ann.call("HEAD", "/live")).status).toBe(200);
+    await expect.poll(() => live.listenersIn(worldId)).toBe(0);
+  });
+
+  it("keeps one participant's newest few open, and closes the oldest", async () => {
+    const slug = await study();
+    const ann = await join(slug);
+    const cal = await join(slug);
+    const { worldId } = await placeOf(ann.externalId);
+    const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
+    const open = async (who: typeof ann) => {
+      const { body } = await who.call("GET", "/live");
+      readers.push((body as ReadableStream<Uint8Array>).getReader());
+    };
+    await open(cal);
+    for (let count = 0; count < 6; count++) {
+      await open(ann);
+    }
+    // Five of hers, and his, which hers don't count against.
+    await expect.poll(() => live.listenersIn(worldId)).toBe(6);
+    const [his, oldest, next] = readers;
+    expect((await oldest?.read())?.done).toBe(true);
+    await cal.post("Hello Ann");
+    await ann.post("Hello Cal");
+    await live.tick(new Date());
+    expect(new TextDecoder().decode((await next?.read())?.value)).toContain("event: feed");
+    expect(new TextDecoder().decode((await his?.read())?.value)).toContain("event: feed");
+    await Promise.all(readers.map((reader) => reader.cancel()));
+    await expect.poll(() => live.listenersIn(worldId)).toBe(0);
+  });
+
+  it("closes once they're no longer in the study", async () => {
+    const quick = createLive({ db: database.db, writer: null, heartbeatMs: 20, recheckMs: 20 });
+    const quickApp = createApp({
+      live: quick,
+      pingDatabase: database.ping,
+      db: database.db,
+      storage,
+      mediaPublicUrl: "http://media.test",
+      getClientIp: () => undefined,
+      secureCookies: false,
+    });
+    const slug = await study();
+    const ann = await join(slug);
+    await join(slug);
+    const { worldId } = await placeOf(ann.externalId);
+    const { body } = await quickApp.request("/live", { headers: { cookie: ann.cookie } });
+    const reader = (body as ReadableStream<Uint8Array>).getReader();
+    await reader.read();
+    await reader.read();
+    expect(quick.listenersIn(worldId)).toBe(1);
+    const [participant] = await database.db
+      .select({ id: schema.participants.id })
+      .from(schema.participants)
+      .where(eq(schema.participants.externalId, ann.externalId));
+    await database.db
+      .delete(schema.sessions)
+      .where(eq(schema.sessions.participantId, participant?.id as string));
+    await expect.poll(() => quick.listenersIn(worldId)).toBe(0);
+    let ended = false;
+    while (!ended) {
+      ended = (await reader.read()).done;
+    }
   });
 });
 

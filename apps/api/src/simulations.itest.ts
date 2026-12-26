@@ -11,6 +11,7 @@ import { importStudyFolder } from "@truman3/study-import";
 import { standInWriter } from "@truman3/writer";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startSimulation } from "./admin/simulations.ts";
 import { createApp } from "./app.ts";
 import { findings, simulate } from "./scenarios/simulate.ts";
 
@@ -205,6 +206,72 @@ describe("simulated participants", () => {
       report: { participants: 3 },
       startedBy: "Tester",
     });
+  });
+});
+
+describe("how many run at once", () => {
+  const start = (versionId: string) =>
+    startSimulation(
+      { db: database.db, storage },
+      versionId,
+      { participants: 1, seed: 1 },
+      "Tester",
+    );
+  /** Marks a version's run as still going, so these don't depend on how fast one is. */
+  const going = (versionId: string, startedAt = new Date()) =>
+    database.db.insert(schema.simulationRuns).values({
+      studyVersionId: versionId,
+      status: "running",
+      settings: {},
+      startedBy: "T",
+      startedAt,
+    });
+  const clear = () => database.db.delete(schema.simulationRuns);
+  /** Another version of the same lab's, which only has to exist. */
+  const another = async (versionId: string, after = 1) => {
+    const [version] = await database.db
+      .select()
+      .from(schema.studyVersions)
+      .where(eq(schema.studyVersions.id, versionId));
+    const { id: _, ...rest } = version as NonNullable<typeof version>;
+    const [made] = await database.db
+      .insert(schema.studyVersions)
+      .values({ ...rest, version: rest.version + after, contentHash: randomUUID() })
+      .returning({ id: schema.studyVersions.id });
+    return made?.id as string;
+  };
+
+  it("starts one when several are asked for at the same moment", async () => {
+    await clear();
+    const { versionId } = await importBystander();
+    const answers = await Promise.all(Array.from({ length: 8 }, () => start(versionId)));
+    expect(answers.filter((refused) => refused === null)).toHaveLength(1);
+    expect(answers.filter(Boolean)[0]).toBe("Simulated participants are already going through it.");
+  });
+
+  it("lets a lab have two going, and the server four", async () => {
+    await clear();
+    const labs = await Promise.all([importBystander(), importBystander(), importBystander()]);
+    const [first, second, third] = labs.map(({ versionId }) => versionId) as [
+      string,
+      string,
+      string,
+    ];
+    await going(first);
+    await going(await another(first));
+    expect(await start(await another(first, 2))).toBe(
+      "Your lab already has 2 simulations going. Start this one when one of them finishes.",
+    );
+    await going(second);
+    await going(await another(second));
+    expect(await start(third)).toBe(
+      "This server is running as many simulations as it can. Try again in a few minutes.",
+    );
+    // One the server never finished, as when it restarted, doesn't count for long.
+    await clear();
+    await going(first, new Date(Date.now() - 31 * 60_000));
+    await going(second);
+    expect(await start(third)).toBeNull();
   });
 });
 

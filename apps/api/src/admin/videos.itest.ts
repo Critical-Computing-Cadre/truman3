@@ -483,35 +483,38 @@ beats:
       (byBody(await feed(), body)?.comments ?? []).map((comment) => comment.body);
     const clip = byBody(await feed(), "Watch this") as FeedPost;
     const other = byBody(await feed(), "Another") as FeedPost;
+    const spell = (contentId: string, playedMs: number, ended = 0) => ({
+      clientEventId: randomUUID(),
+      occurredAt: new Date().toISOString(),
+      type: "video.watched",
+      targetContentId: contentId,
+      payload: {
+        playedMs,
+        seconds: 2,
+        furthestSeconds: 2,
+        ended,
+        plays: 1,
+        pauses: 0,
+        seeks: 0,
+        soundOn: false,
+        surface: "feed",
+      },
+    });
+    const report = (events: ReturnType<typeof spell>[]) =>
+      call(cookie, "POST", "/events", { events });
     const watch = (contentId: string, playedMs: number, ended = 0) =>
-      call(cookie, "POST", "/events", {
-        events: [
-          {
-            clientEventId: randomUUID(),
-            occurredAt: new Date().toISOString(),
-            type: "video.watched",
-            targetContentId: contentId,
-            payload: {
-              playedMs,
-              seconds: 2,
-              furthestSeconds: 2,
-              ended,
-              plays: 1,
-              pauses: 0,
-              seeks: 0,
-              soundOn: false,
-              surface: "feed",
-            },
-          },
-        ],
-      });
+      report([spell(contentId, playedMs, ended)]);
 
     // Two seconds isn't three, and the other video doesn't count toward this one.
     await watch(clip.id, 2000);
     await watch(other.id, 5000);
     expect(await said("Watch this")).toEqual([]);
-    // Another spell takes them past three seconds.
-    await watch(clip.id, 1500);
+    // One sent twice, as when an answer is lost, counts once.
+    const again = spell(clip.id, 400);
+    await report([again, again, again]);
+    expect(await said("Watch this")).toEqual([]);
+    // More spells take them past three seconds, reported together.
+    await report([spell(clip.id, 400), spell(clip.id, 1100), spell(clip.id, 100)]);
     expect(await said("Watch this")).toEqual(["Three seconds in"]);
     // More watching doesn't say it again. Reaching the end sets off the other beat, on any video.
     await watch(clip.id, 4000, 1);

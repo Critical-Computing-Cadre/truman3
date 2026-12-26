@@ -7,7 +7,7 @@ import { createTestDatabase } from "@truman3/db/testing";
 import { createStorage, storageConfigFromEnv } from "@truman3/storage";
 import { importStudyFolder } from "@truman3/study-import";
 import { eq } from "drizzle-orm";
-import { unzipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 
@@ -72,7 +72,7 @@ async function lab(app: App) {
       headers: { "content-type": "application/json", cookie },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-  return { id, email, teamId, teamSlug: `lab-${id}`, call };
+  return { id, email, password: password as string, teamId, teamSlug: `lab-${id}`, call };
 }
 type Lab = Awaited<ReturnType<typeof lab>>;
 
@@ -203,6 +203,71 @@ describe("the library, on your own Truman", () => {
       expect.arrayContaining(["README.md", "study.json", "checksums.txt"]),
     );
     expect((await own.request(`/admin/library/${id}/bundle`, { method: "POST" })).status).toBe(401);
+  });
+
+  /** The app, with storage that does something else for some of what it's asked. */
+  const appWith = (changed: Partial<typeof storage>) =>
+    createApp({
+      pingDatabase: database.ping,
+      db: database.db,
+      storage: { ...storage, ...changed },
+      mediaPublicUrl: "http://media.test",
+      getClientIp: () => undefined,
+      secureCookies: false,
+    });
+
+  it("copies one without fetching its pictures, however its file was made", async () => {
+    const author = await lab(own);
+    const reader = await lab(own);
+    const { id } = (await (await publish(author, await bystanderIn(author))).json()) as {
+      id: string;
+    };
+    const fetched: string[] = [];
+    const watched = appWith({
+      get: (key) => {
+        fetched.push(key);
+        return storage.get(key);
+      },
+    });
+    const login = await signIn(watched, reader.email, reader.password);
+    const copy = async () => {
+      const response = await watched.request(`/admin/library/${id}/copy`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: login },
+        body: JSON.stringify({
+          teamId: reader.teamId,
+          title: "A copy",
+          slug: `copy-${randomUUID().slice(0, 8)}`,
+        }),
+      });
+      expect(response.status).toBe(200);
+    };
+    await copy();
+    // Studies published before this were made in memory, with their pictures first.
+    const key = `library/${id}.zip`;
+    const zip = await storage.get(key);
+    const files = unzipSync(new Uint8Array(await new Response(zip).arrayBuffer()));
+    await storage.put(key, zipSync(files), "application/zip");
+    await copy();
+    expect(fetched).toEqual([]);
+  });
+
+  it("isn't left in the list if its file couldn't be stored", async () => {
+    const author = await lab(own);
+    const versionId = await bystanderIn(author);
+    const failing = appWith({
+      put: () => Promise.reject(new Error("storage is away")),
+      putStream: () => Promise.reject(new Error("storage is away")),
+    });
+    const cookie = await signIn(failing, author.email, author.password);
+    const response = await failing.request(`/admin/versions/${versionId}/publish`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify(details),
+    });
+    expect(response.status).toBe(500);
+    expect((await listFor(author)).studies.filter(({ mine }) => mine)).toEqual([]);
+    expect((await publish(author, versionId)).status).toBe(200);
   });
 
   it("needs a summary, a license, and their word that they may share it", async () => {

@@ -165,15 +165,23 @@ If you use this, cite the paper it came with. To describe it:
 `;
 }
 
+/** A bundle before its pictures are read: what it says, and the files that are written for it. */
+export interface BundleParts {
+  bundle: Bundle;
+  /** Everything in it but the pictures in `bundle.media`, by path. */
+  files: Map<string, Uint8Array>;
+}
+
 /**
- * One saved version as a bundle's files, by path. Null if there's no such version.
+ * What a bundle of one saved version holds, without reading its pictures and videos, which can be
+ * larger than a server's memory (ADR 136). Null if there's no such version.
  */
-export async function bundleVersion(
+export async function describeBundle(
   db: Database,
-  storage: Storage,
+  storage: Pick<Storage, "size">,
   versionId: string,
   now = new Date(),
-): Promise<{ files: Map<string, Uint8Array>; bundle: Bundle } | null> {
+): Promise<BundleParts | null> {
   const [found] = await db
     .select({ version: schema.studyVersions, slug: schema.studies.slug })
     .from(schema.studyVersions)
@@ -211,16 +219,14 @@ export async function bundleVersion(
     }
   }
 
-  const files = new Map<string, Uint8Array>();
   const media: Bundle["media"] = [];
   const missingMedia: string[] = [];
   for (const key of [...storedKeysIn([settings, items])].sort()) {
-    const bytes = await read(storage, key);
-    if (bytes) {
-      files.set(key, bytes);
-      media.push({ key, bytes: bytes.length });
-    } else {
+    const bytes = await storage.size(key);
+    if (bytes === null) {
       missingMedia.push(key);
+    } else {
+      media.push({ key, bytes });
     }
   }
 
@@ -241,18 +247,50 @@ export async function bundleVersion(
     media,
     missingMedia,
   };
-  files.set(BUNDLE_STUDY_FILE, text(`${JSON.stringify(bundle, null, 2)}\n`));
-  files.set(BUNDLE_README_FILE, text(bundleReadme(bundle)));
+  const files = new Map([
+    [BUNDLE_STUDY_FILE, text(`${JSON.stringify(bundle, null, 2)}\n`)],
+    [BUNDLE_README_FILE, text(bundleReadme(bundle))],
+  ]);
+  const checksums = [
+    ...[...files].map(([name, bytes]) => [name, sha256(bytes)] as const),
+    // A picture's name is its checksum.
+    ...media.map(({ key }) => [key, STORED_KEY.exec(key)?.[1] as string] as const),
+  ];
   files.set(
     BUNDLE_CHECKSUMS_FILE,
     text(
-      `${[...files]
+      `${checksums
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([name, bytes]) => `${sha256(bytes)}  ${name}`)
+        .map(([name, sum]) => `${sum}  ${name}`)
         .join("\n")}\n`,
     ),
   );
   return { files, bundle };
+}
+
+/**
+ * One saved version as a bundle's files, by path, with its pictures. It holds them all in memory,
+ * so it's for the command line and not the server. Null if there's no such version.
+ */
+export async function bundleVersion(
+  db: Database,
+  storage: Storage,
+  versionId: string,
+  now = new Date(),
+): Promise<BundleParts | null> {
+  const described = await describeBundle(db, storage, versionId, now);
+  if (!described) {
+    return null;
+  }
+  const { bundle, files } = described;
+  for (const { key } of bundle.media) {
+    const bytes = await read(storage, key);
+    if (!bytes) {
+      throw new Error("A picture went missing while a bundle was being made.");
+    }
+    files.set(key, bytes);
+  }
+  return { bundle, files };
 }
 
 /** The newest saved version of a study, for a bundle of "the study" with no version named. */
@@ -294,8 +332,14 @@ export function settingsProblems(error: z.ZodError): string {
  * Reads a bundle's files and checks them: that it's a bundle, that nothing in it has changed since
  * it was made, and that what it holds is a study this Truman understands. It trusts nothing in it,
  * since a bundle is a file from somewhere else.
+ *
+ * With `picturesElsewhere`, its pictures aren't among the files, and aren't checked: whoever calls
+ * this has them already, as when a study published here is copied.
  */
-export function readBundle(files: ReadonlyMap<string, Uint8Array>): Bundle | BundleProblem {
+export function readBundle(
+  files: ReadonlyMap<string, Uint8Array>,
+  { picturesElsewhere = false } = {},
+): Bundle | BundleProblem {
   const no = (message: string): BundleProblem => ({ problem: "not-a-bundle", message });
   const study = files.get(BUNDLE_STUDY_FILE);
   if (!study) {
@@ -326,6 +370,9 @@ export function readBundle(files: ReadonlyMap<string, Uint8Array>): Bundle | Bun
   }
   for (const line of new TextDecoder().decode(checksums).split("\n").filter(Boolean)) {
     const [sum, name] = line.split(/\s+/, 2) as [string, string | undefined];
+    if (picturesElsewhere && name && !files.has(name)) {
+      continue;
+    }
     const bytes = name ? files.get(name) : undefined;
     if (!name || !bytes) {
       return no(`The bundle lists ${name ?? "a file"}, which isn't in it.`);
@@ -335,7 +382,7 @@ export function readBundle(files: ReadonlyMap<string, Uint8Array>): Bundle | Bun
     }
   }
   // And each picture is what its name says it is.
-  for (const { key } of bundle.media) {
+  for (const { key } of picturesElsewhere ? [] : bundle.media) {
     const bytes = files.get(key);
     const named = STORED_KEY.exec(key)?.[1];
     if (!bytes || !named || sha256(bytes) !== named) {

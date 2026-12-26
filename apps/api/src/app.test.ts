@@ -37,6 +37,18 @@ describe("the /api address", () => {
   });
 });
 
+describe("a HEAD request", () => {
+  it("closes what the page would have been sent, since nobody will read it", async () => {
+    const cancel = vi.fn();
+    const app = healthyApp();
+    app.get("/endless", () => new Response(new ReadableStream({ cancel })));
+    const response = await app.request("/endless", { method: "HEAD" });
+    expect(response.status).toBe(200);
+    expect(response.body).toBeNull();
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+});
+
 describe("API health", () => {
   afterEach(() => {
     vi.restoreAllMocks();

@@ -26,7 +26,7 @@ import {
 import { type Database, recordEvent, schema, type Transaction } from "@truman3/db";
 import { feedSettingsFor } from "@truman3/feed";
 import { deleteParticipant } from "@truman3/study-import";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { deleteCookie } from "hono/cookie";
 import { actionMetaSchema } from "../actions/request.ts";
 import { findVisibleContent } from "../actions/routes.ts";
@@ -316,8 +316,10 @@ const reportedEventSchema = z.discriminatedUnion("type", [
 
 /** How much of a video someone has watched so far, over every spell recorded. */
 async function watchedSoFar(tx: Transaction, context: PersonContext, contentId: string) {
-  const rows = await tx
-    .select({ payload: schema.events.payload })
+  const total = (field: "playedMs" | "ended") =>
+    sql<number>`coalesce(sum((${schema.events.payload}->>${sql.raw(`'${field}'`)})::float8), 0)::float8`;
+  const [watched] = await tx
+    .select({ playedMs: total("playedMs"), ended: total("ended") })
     .from(schema.events)
     .where(
       and(
@@ -327,14 +329,7 @@ async function watchedSoFar(tx: Transaction, context: PersonContext, contentId: 
         eq(schema.events.targetContentId, contentId),
       ),
     );
-  let playedMs = 0;
-  let ended = 0;
-  for (const { payload } of rows) {
-    const spell = payload as { playedMs?: number; ended?: number };
-    playedMs += spell.playedMs ?? 0;
-    ended += spell.ended ?? 0;
-  }
-  return { playedMs, ended };
+  return watched ?? { playedMs: 0, ended: 0 };
 }
 
 const reportRoute = createRoute({
@@ -655,6 +650,8 @@ export function createFlowRoutes({
       return versionPages;
     };
 
+    // How much of each video they've watched, added up once and then kept as this is recorded.
+    const watched = new Map<string, { playedMs: number; ended: number }>();
     let recorded = 0;
     for (const event of c.req.valid("json").events) {
       const meta = {
@@ -698,7 +695,7 @@ export function createFlowRoutes({
         const stored = await db.transaction(async (tx) => {
           const before =
             event.type === "video.watched"
-              ? await watchedSoFar(tx, context, targetContentId)
+              ? (watched.get(targetContentId) ?? (await watchedSoFar(tx, context, targetContentId)))
               : null;
           const result = await recordEvent(tx, {
             ...meta,
@@ -708,6 +705,11 @@ export function createFlowRoutes({
           });
           // Beats that wait for watching (ADR 100), in the same step as the record of it.
           if (result && before && event.type === "video.watched") {
+            const after = {
+              playedMs: before.playedMs + event.payload.playedMs,
+              ended: before.ended + event.payload.ended,
+            };
+            watched.set(targetContentId, after);
             const [video] = await tx
               .select({ authorActorId: schema.content.authorActorId })
               .from(schema.content)
@@ -722,9 +724,9 @@ export function createFlowRoutes({
                 nth: 0,
                 watched: {
                   beforeMs: before.playedMs,
-                  nowMs: before.playedMs + event.payload.playedMs,
+                  nowMs: after.playedMs,
                   endedBefore: before.ended,
-                  endedNow: before.ended + event.payload.ended,
+                  endedNow: after.ended,
                 },
               },
               now,

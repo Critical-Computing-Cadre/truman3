@@ -1,14 +1,15 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { readVideoInfo, videoLimitProblem } from "@truman3/core";
 import { type Database, schema } from "@truman3/db";
-import { bundleVersion, loadBundle, readBundle } from "@truman3/drafts";
+import { describeBundle, loadBundle, readBundle } from "@truman3/drafts";
 import type { Storage } from "@truman3/storage";
 import { and, eq, ne } from "drizzle-orm";
-import { zipSync } from "fflate";
 import { detectImageType, MAX_IMAGE_BYTES } from "../actions/images.ts";
 import { isWebVtt, MAX_CAPTIONS_BYTES } from "../actions/videos.ts";
 import type { ParticipantRouteDependencies } from "../participants/routes.ts";
 import { realClock } from "../participants/session.ts";
+import { streamOf } from "../zip.ts";
+import { bundleZip, TOO_BIG_FOR_A_ZIP } from "./bundle-zip.ts";
 import { loadVersion } from "./preview.ts";
 import { studiesForResearcher } from "./routes.ts";
 import { researcherFromRequest } from "./session.ts";
@@ -37,6 +38,7 @@ const downloadRoute = createRoute({
         "application/zip": { schema: z.any().openapi({ type: "string", format: "binary" }) },
       },
     },
+    400: errorResponse("It's more than one zip file can hold"),
     401: errorResponse("Not signed in"),
     404: errorResponse("No such version on this researcher's teams"),
   },
@@ -82,6 +84,7 @@ const loadRoute = createRoute({
     401: errorResponse("Not signed in"),
     403: errorResponse("This researcher can't start studies on that team"),
     409: errorResponse("That link name is taken"),
+    503: errorResponse("Too many large files are being unzipped at once"),
   },
 });
 
@@ -182,23 +185,19 @@ export function createBundleRoutes({
     if (!version || !allowed.some(({ study }) => study.id === version.studyId)) {
       return c.json({ error: "This isn't available." }, 404);
     }
-    const made = await bundleVersion(db, storage, versionId, clock());
+    const made = await describeBundle(db, storage, versionId, clock());
     if (!made) {
       return c.json({ error: "This isn't available." }, 404);
     }
-    // Pictures are already compressed, so they're stored as they are. The rest is small.
-    const zipped = zipSync(
-      Object.fromEntries(
-        [...made.files].map(([name, bytes]) => [
-          name,
-          [bytes, { level: name.startsWith("media/") ? 0 : 6 }] as [Uint8Array, { level: 0 | 6 }],
-        ]),
-      ),
-    );
-    return new Response(zipped as Uint8Array<ArrayBuffer>, {
+    const zip = bundleZip(storage, made);
+    if (!zip) {
+      return c.json({ error: TOO_BIG_FOR_A_ZIP }, 400);
+    }
+    return new Response(streamOf(zip.pieces()), {
       status: 200,
       headers: {
         "content-type": "application/zip",
+        "content-length": String(zip.length),
         "content-disposition": `attachment; filename="${fileName(made.bundle.slug, made.bundle.version)}"`,
       },
     }) as never;
@@ -218,28 +217,32 @@ export function createBundleRoutes({
     }
     const unzipped = zipFiles(new Uint8Array(await file.arrayBuffer()));
     if ("error" in unzipped) {
-      return c.json({ error: unzipped.error }, 400);
+      return c.json({ error: unzipped.error }, unzipped.busy ? 503 : 400);
     }
-    const bundle = readBundle(unzipped.files);
-    if ("problem" in bundle) {
-      return c.json({ error: bundle.message }, 400);
+    try {
+      const bundle = readBundle(unzipped.files);
+      if ("problem" in bundle) {
+        return c.json({ error: bundle.message }, 400);
+      }
+      const stored = await storePictures(
+        storage,
+        unzipped.files,
+        bundle.media.map(({ key }) => key),
+      );
+      const result = await loadBundle(db, bundle, {
+        teamId,
+        researcherId: researcher.id,
+        slug,
+        title,
+        stored,
+      });
+      if ("problem" in result) {
+        return c.json({ error: result.message }, result.problem === "in-use" ? 409 : 400);
+      }
+      return c.json({ ...result, from: `${bundle.title}, version ${bundle.version}` }, 200);
+    } finally {
+      unzipped.release();
     }
-    const stored = await storePictures(
-      storage,
-      unzipped.files,
-      bundle.media.map(({ key }) => key),
-    );
-    const result = await loadBundle(db, bundle, {
-      teamId,
-      researcherId: researcher.id,
-      slug,
-      title,
-      stored,
-    });
-    if ("problem" in result) {
-      return c.json({ error: result.message }, result.problem === "in-use" ? 409 : 400);
-    }
-    return c.json({ ...result, from: `${bundle.title}, version ${bundle.version}` }, 200);
   });
 
   return app;

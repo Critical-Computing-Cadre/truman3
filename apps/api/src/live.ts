@@ -36,12 +36,35 @@ export type LiveEvent =
 interface Listener {
   context: ParticipantContext;
   send: (event: LiveEvent) => void;
+  /** Ends their connection. */
+  close: () => void;
 }
+
+/**
+ * How many pages one participant can have listening at once. Opening another closes the oldest,
+ * which is most likely one that was lost without anyone hearing about it. A page that's still there
+ * connects again by itself.
+ */
+const MOST_FOR_ONE = 5;
+/** How often a quiet connection is reminded it's open, so nothing between closes it. */
+const HEARTBEAT_MS = 15_000;
+/** How often to check that whoever's listening is still signed in. */
+const RECHECK_MS = 5 * 60_000;
 
 /** How far back each look goes, so a row whose time was set just before it was saved is found. */
 const OVERLAP_MS = 10_000;
 
-export function createLive({ db, writer }: { db: Database; writer: Writer | null }) {
+export function createLive({
+  db,
+  writer,
+  heartbeatMs = HEARTBEAT_MS,
+  recheckMs = RECHECK_MS,
+}: {
+  db: Database;
+  writer: Writer | null;
+  heartbeatMs?: number;
+  recheckMs?: number;
+}) {
   const listeners = new Map<string, Set<Listener>>();
   /** When each world was last looked at. A world starts being looked at when someone listens. */
   const looked = new Map<string, number>();
@@ -51,14 +74,25 @@ export function createLive({ db, writer }: { db: Database; writer: Writer | null
    */
   const told = new Map<string, Map<string, number>>();
 
-  function listen(context: ParticipantContext, send: Listener["send"]) {
-    const listener = { context, send };
-    const world = listeners.get(context.worldId) ?? new Set();
+  function listen(
+    context: ParticipantContext,
+    send: Listener["send"],
+    close: Listener["close"] = () => {},
+  ) {
+    const listener = { context, send, close };
+    const world = listeners.get(context.worldId) ?? new Set<Listener>();
+    // A set keeps the order things were added in, so theirs are oldest first.
+    const theirs = [...world].filter((other) => other.context.actorId === context.actorId);
+    for (const oldest of theirs.slice(0, Math.max(0, theirs.length - MOST_FOR_ONE + 1))) {
+      world.delete(oldest);
+      oldest.close();
+    }
     world.add(listener);
     listeners.set(context.worldId, world);
     return () => {
-      world.delete(listener);
-      if (world.size === 0) {
+      const listening = world.delete(listener);
+      // This is called more than once, and by then the world may have someone else listening.
+      if (listening && world.size === 0) {
         listeners.delete(context.worldId);
         looked.delete(context.worldId);
         told.delete(context.worldId);
@@ -262,14 +296,13 @@ export function createLive({ db, writer }: { db: Database; writer: Writer | null
     listen,
     tick,
     start,
+    heartbeatMs,
+    recheckMs,
     listenersIn: (worldId: string) => listeners.get(worldId)?.size ?? 0,
   };
 }
 
 export type Live = ReturnType<typeof createLive>;
-
-/** How often a quiet connection is reminded it's open, so nothing between closes it. */
-const HEARTBEAT_MS = 15_000;
 
 /**
  * `GET /live`, for a signed-in participant in a shared world. Not in the OpenAPI document, since it
@@ -288,14 +321,28 @@ export async function liveStream(
     return c.body(null, 204);
   }
   return streamSSE(c, async (stream) => {
-    const stop = live.listen(context, (event) => {
-      void stream.writeSSE({ event: event.type, data: JSON.stringify(event) });
-    });
+    let open = true;
+    const stop = live.listen(
+      context,
+      (event) => {
+        void stream.writeSSE({ event: event.type, data: JSON.stringify(event) });
+      },
+      () => {
+        open = false;
+        void stream.close();
+      },
+    );
     stream.onAbort(stop);
-    while (!stream.aborted) {
-      await stream.sleep(HEARTBEAT_MS);
-      if (!stream.aborted) {
+    let checked = Date.now();
+    while (open && !stream.aborted) {
+      await stream.sleep(live.heartbeatMs);
+      if (open && !stream.aborted) {
         await stream.write(": still here\n\n");
+      }
+      if (Date.now() - checked >= live.recheckMs) {
+        checked = Date.now();
+        // Finished the study, or signed out. The page asks again, and is told so.
+        open = open && (await participantFromRequest(c, db, clock())) !== null;
       }
     }
     stop();
