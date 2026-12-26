@@ -63,8 +63,8 @@ const bundleSchema = z.object({
 });
 export type Bundle = z.infer<typeof bundleSchema>;
 
-/** The most values a bundle can hold. A post or a comment has about fifteen, so over 30,000. */
-const MAX_VALUES = 500_000;
+/** The most values a bundle can hold. A post or a comment has about sixteen, so over 20,000. */
+const MAX_VALUES = 375_000;
 
 /** Whether there's more than this many values in something, however deep they are. */
 function holdsMoreThan(most: number, value: unknown) {

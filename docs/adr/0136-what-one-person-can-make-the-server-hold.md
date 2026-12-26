@@ -19,9 +19,9 @@ Each copy of the API has 2 GB of memory and serves every lab. ADR 135 limited ho
 - **Other requests take room too,** 32 MB in all and 8 MB for one address, since they're read before anyone signs in.
 - **A request of up to 100 KB isn't counted as it arrives,** whatever it's for, so signing in and posting words always work.
 - **A zip is measured by the larger of the two sizes it gives for each file,** and can have 20,000 files. What's unzipped takes room as well, 200 MB in all.
-- **Up to 10 MB of an upload can be text,** which counts for twenty times its size in that room. A sheet can have 20,000 lines, and a bundle 500,000 values. A study with more than a bundle can hold is refused when its bundle is made, not when someone loads it. Eatsnap, our largest example, has under 0.1 MB of text and a few hundred rows.
+- **Up to 10 MB of an upload can be text,** which counts for twenty times its size in that room. A sheet can have 20,000 lines, and a bundle 375,000 values, which comes to over 20,000 posts and comments. A study with more text or values than that is refused when its bundle is made, not when someone loads it. Eatsnap, our largest example, has under 0.1 MB of text and a few hundred rows.
 - **A YAML file can be up to 200,000 characters, and a study can have 500 conditions.** The longest YAML in our examples has 5,000 characters. All of a study's YAML is read by `readYaml` in `packages/core`, which looks for repeated keys itself, since the library takes far longer the more there are.
-- **Checks go through a study's posts and people once,** not once for each of them.
+- **Checks go through a study's posts, comments and people once,** not once for each of them.
 - **Bundles are made as they're sent** (`apps/api/src/zip.ts`), and a copy from the library reads only the two files it needs. A bundle can be up to 4 GB, the most this kind of zip holds.
 - **A HEAD request closes whatever the GET would have sent,** for every route.
 - **A participant can have five live connections.** Opening another closes the oldest, and tells that page, which connects again when someone looks at it. Each checks every five minutes that they're still signed in.
@@ -42,11 +42,12 @@ Each copy of the API has 2 GB of memory and serves every lab. ADR 135 limited ho
 ## Consequences
 
 - **The room is for one copy of the API.** With several, there's more in all.
-- **All the room full at once would take most of the server's memory,** by our measurements about 1.4 GB of its 2 GB. It leaves little to spare, so raise one limit only by lowering another.
+- **All the room full at once could take nearly all of the server's 2 GB.** There's room for about 400 MB in all, and an upload takes up to five times its size. So raise one limit only by lowering another.
 - **Publishing a study with gigabytes of video can take longer than CloudFront waits.** The page then shows an error, though the study is published a little later.
 - **Room can run out.** Someone who sets out to can use it up for a while, and large uploads of that kind are refused until they stop. Before, the server would have stopped for everyone.
 - **While one lab sends a very large zip, other labs' zips wait.** They're asked to try again, for as long as the first takes to send. Pictures aren't affected.
 - **A simulation that a crash cuts off counts for its lab for half an hour.**
 - **A study saved before this is bundled the same way,** and one published before this can still be copied.
-- **Someone with many participants can still open many live connections.** Nothing limits them in all, or how many people can enter from one address.
+- **Live connections are limited for each participant,** not in all.
+- **A bundle can be made that's too large to load here.** One can hold 4 GB of pictures and videos, but an upload only 200 MB. A larger one is for keeping or sharing, and its study can still be copied from the library.
 - **A bundle's pictures aren't checked against their names as it's made.** They are when it's loaded.

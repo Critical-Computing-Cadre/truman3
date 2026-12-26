@@ -25,7 +25,7 @@ describe("a bundle with far more in it than a study has", () => {
 
   it("is refused before each part is checked, wherever they are", () => {
     // Checking makes a message for each wrong one, which would fill the server's memory.
-    const many = Array.from({ length: 500_001 }, () => ({}));
+    const many = Array.from({ length: 375_001 }, () => ({}));
     expect(read({ items: many })).toEqual(tooMuch);
     expect(read({ items: [{ data: { pictures: many } }] })).toEqual(tooMuch);
     expect(read({ settings: Object.fromEntries(many.map((_, i) => [i, 0])) })).toEqual(tooMuch);

@@ -57,6 +57,48 @@ describe("a study with a great many posts", () => {
     validateStudy(large);
     expect(performance.now() - from).toBeLessThan(2000);
   }, 60_000);
+
+  it("is checked in a moment when each comment replies to the last", () => {
+    const comments = Array.from({ length: 20_000 }, (_, i) => ({
+      ref: `c${i}`,
+      post: "1",
+      body: "hi",
+      actor: "ann",
+      timeMs: i,
+      ...(i > 0 ? { replyTo: `c${i - 1}` } : {}),
+    }));
+    const large = study({ comments });
+    const from = performance.now();
+    validateStudy(large);
+    expect(performance.now() - from).toBeLessThan(2000);
+  }, 60_000);
+});
+
+describe("circles of replies", () => {
+  it("are reported for each comment in one, and each that leads to one", () => {
+    const reply = (ref: string, replyTo?: string) => ({
+      ref,
+      post: "1",
+      body: "hi",
+      actor: "ann",
+      timeMs: 0,
+      ...(replyTo ? { replyTo } : {}),
+    });
+    const comments = [
+      reply("leads", "a"),
+      reply("a", "b"),
+      reply("b", "a"),
+      reply("itself", "itself"),
+      reply("fine"),
+      reply("also-fine", "fine"),
+    ];
+    const circles = messages(study({ comments })).filter((message) => message.includes("circle"));
+    expect(circles).toEqual(
+      ["leads", "a", "b", "itself"].map(
+        (ref) => `Comment "${ref}" is part of a circle of replies.`,
+      ),
+    );
+  });
 });
 
 describe("studySettingsSchema", () => {
