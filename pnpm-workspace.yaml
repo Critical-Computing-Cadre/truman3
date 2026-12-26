@@ -12,11 +12,10 @@ allowBuilds:
   esbuild: false
 
 # Versions forced on dependencies of dependencies, each to get a security fix its parent hasn't
-# picked up. Take one out when the parent asks for a fixed version itself.
+# picked up. Take one out when the parent asks for a fixed version itself. Name the parent as well,
+# as these do: a name on its own also holds back a package we ask for ourselves, so updating it in
+# package.json does nothing.
 overrides:
-  # The MCP SDK brings its own Hono. This keeps it on the one the API uses.
-  hono: 4.13.18
-  "@hono/node-server": 2.1.8
   # VitePress 1 asks for Vite 5, which has advisories against its dev server.
   "vitepress>vite": 6.4.6
   "@vitejs/plugin-vue>vite": 6.4.6
